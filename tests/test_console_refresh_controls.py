@@ -44,7 +44,7 @@ class ConsoleRefreshControlTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_refresh_button_sets_busy_state_and_forces_refresh(self) -> None:
-        self.run_console(("refreshFromStamp",), r"""
+        self.run_console(("forceRefreshConsole", "refreshFromStamp"), r"""
 let resolveRefresh;
 refreshResult = new Promise((resolve) => { resolveRefresh = resolve; });
 const button = {disabled: false, textContent: '最近刷新 12:00'};
@@ -59,7 +59,7 @@ assert.equal(dashboardError, '', 'clears dashboard error on success');
 """)
 
     def test_refresh_button_restores_text_and_toasts_on_failure(self) -> None:
-        self.run_console(("refreshFromStamp",), r"""
+        self.run_console(("forceRefreshConsole", "refreshFromStamp"), r"""
 refreshResult = Promise.reject(new Error('boom'));
 const button = {disabled: false, textContent: '最近刷新 12:00'};
 await refreshFromStamp(button);
@@ -71,12 +71,23 @@ assert.equal(toasts[0].type, 'error');
 """)
 
     def test_refresh_button_shows_login_on_unauthorized(self) -> None:
-        self.run_console(("refreshFromStamp",), r"""
+        self.run_console(("forceRefreshConsole", "refreshFromStamp"), r"""
 refreshResult = Promise.reject(new Error('Unauthorized'));
 const button = {disabled: false, textContent: '最近刷新 12:00'};
 await refreshFromStamp(button);
 assert.equal(loginShown, true);
 assert.equal(toasts.length, 0, 'no toast on unauthorized');
+""")
+
+    def test_force_refresh_console_reports_success_and_failure(self) -> None:
+        self.run_console(("forceRefreshConsole",), r"""
+refreshResult = Promise.resolve();
+assert.equal(await forceRefreshConsole(), true);
+assert.deepEqual(refreshCalls, [{force: true}]);
+refreshResult = Promise.reject(new Error('boom'));
+assert.equal(await forceRefreshConsole(), false);
+assert.equal(toasts.length, 1, 'failure toasts once');
+assert.ok(toasts[0].message.includes('boom'));
 """)
 
     def test_return_to_tab_refreshes_only_when_stale_and_visible(self) -> None:

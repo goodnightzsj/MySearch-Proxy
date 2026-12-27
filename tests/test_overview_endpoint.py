@@ -62,8 +62,8 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         log("mysearch", 1, self.now)  # Social 搜索记在 mysearch 下，token_id 可为空
         log("tavily", 1, self.now - timedelta(days=5))
         log("firecrawl", 0, self.now - timedelta(days=2), reason="rate_limited")
-        log("tavily", 0, self.now - timedelta(days=10), reason="upstream_error")  # 7 天失败窗外，仍在 30 天趋势内
-        log("tavily", 1, self.now - timedelta(days=40))  # 趋势与失败窗口外
+        log("tavily", 0, self.now - timedelta(days=10), reason="upstream_error")  # 7 天失败窗外，仍在 60 天趋势内
+        log("tavily", 1, self.now - timedelta(days=70))  # 趋势（60 天）与失败窗口外
         conn.commit()
 
     async def get_overview(self, headers=None):

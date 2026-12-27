@@ -77,6 +77,17 @@ class RecentUsageLogsTests(unittest.TestCase):
             self.assertRegex(row["created_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
             self.assertNotIn("token", row, "raw token value must never be returned")
             self.assertNotIn("key", row, "raw key value must never be returned")
+        self.assertEqual(result["summary"], {
+            "total": 2,
+            "success": 1,
+            "failed": 1,
+            "p50_ms": 120,
+            "p95_ms": 880,
+        })
+        self.assertEqual(result["top_endpoints"], [
+            {"endpoint": "v2/scrape", "count": 1},
+            {"endpoint": "v2/search", "count": 1},
+        ])
 
     def test_service_filter_mysearch_semantics_limit_and_window_clamps(self) -> None:
         for index in range(3):
@@ -92,10 +103,19 @@ class RecentUsageLogsTests(unittest.TestCase):
 
         limited = self.db.get_recent_usage_logs(service="tavily", limit=2, hours=168)
         self.assertEqual(len(limited["rows"]), 2)
+        self.assertEqual(limited["summary"]["total"], 4, "summary covers the whole window regardless of limit")
+        self.assertEqual(limited["summary"]["success"], 4)
+        self.assertEqual(limited["summary"]["failed"], 0)
+        self.assertEqual(limited["top_endpoints"], [
+            {"endpoint": "/api/search?0", "count": 1},
+            {"endpoint": "/api/search?1", "count": 1},
+            {"endpoint": "/api/search?2", "count": 1},
+        ])
 
         recent = self.db.get_recent_usage_logs(service="tavily", limit=10, hours=1)
         self.assertEqual(len(recent["rows"]), 3)
         self.assertTrue(all("old-tavily" not in row["endpoint"] for row in recent["rows"]))
+        self.assertEqual(recent["summary"]["total"], 3, "window hours narrows the summary too")
 
         # mysearch 与 get_usage_stats 一致：不按 service 过滤，返回全部 service 的记录。
         mysearch = self.db.get_recent_usage_logs(service="mysearch", limit=10, hours=168)
@@ -111,6 +131,29 @@ class RecentUsageLogsTests(unittest.TestCase):
         self.assertEqual(self.db.get_recent_usage_logs(hours=0)["hours"], 1)
         self.assertEqual(self.db.get_recent_usage_logs(hours=500)["hours"], 168)
         self.assertEqual(len(self.db.get_recent_usage_logs(limit=500)["rows"]), 7)
+
+    def test_summary_percentiles_group_endpoints_and_empty_window(self) -> None:
+        empty = self.db.get_recent_usage_logs(service="tavily", hours=24)
+        self.assertEqual(empty["rows"], [])
+        self.assertEqual(empty["summary"], {
+            "total": 0, "success": 0, "failed": 0, "p50_ms": None, "p95_ms": None,
+        })
+        self.assertEqual(empty["top_endpoints"], [])
+
+        for latency in (50, 100, 150, 200, 900):
+            self._log("tavily", 1, self.now - timedelta(minutes=5), endpoint="/api/search", latency=latency)
+        self._log("tavily", 0, self.now - timedelta(minutes=4), endpoint="/api/extract", latency=400,
+                  failure_reason="upstream_error")
+        result = self.db.get_recent_usage_logs(service="tavily", limit=2, hours=168)
+        # 最近秩：n=6 → p50 = ceil(3)-1 = 2 → 150；p95 = ceil(5.7)-1 = 5 → 900。
+        self.assertEqual(result["summary"], {
+            "total": 6, "success": 5, "failed": 1, "p50_ms": 150, "p95_ms": 900,
+        })
+        self.assertEqual(result["top_endpoints"], [
+            {"endpoint": "/api/search", "count": 5},
+            {"endpoint": "/api/extract", "count": 1},
+        ])
+        self.assertEqual(len(result["rows"]), 2, "rows stay truncated while summary is not")
 
     def test_usage_failures_group_by_service_and_reason(self) -> None:
         self._log("exa", 0, self.now - timedelta(hours=1), failure_reason="key_pool_empty")
@@ -164,6 +207,10 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(recent["rows"]), 1)
         self.assertEqual(recent["rows"][0]["endpoint"], "v2/scrape")
         self.assertEqual(recent["rows"][0]["service"], "firecrawl")
+        self.assertEqual(recent["summary"], {
+            "total": 1, "success": 1, "failed": 0, "p50_ms": 120, "p95_ms": 120,
+        })
+        self.assertEqual(recent["top_endpoints"], [{"endpoint": "v2/scrape", "count": 1}])
 
     async def test_social_dashboard_payload_carries_mysearch_recent_usage(self):
         server.db.log_usage(None, None, "social/search", 1, 90, service="mysearch")

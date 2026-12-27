@@ -1179,6 +1179,14 @@ def get_usage_trend(days=14, service=None, token_ids=None):
     return trend
 
 
+def _percentile(values, fraction):
+    """最近秩（nearest-rank）分位数；空列表返回 None。values 需已升序。"""
+    if not values:
+        return None
+    index = max(0, min(len(values) - 1, math.ceil(len(values) * fraction) - 1))
+    return values[index]
+
+
 def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False, endpoint=None):
     """最近 hours 小时内的代理调用记录（usage_logs），按时间倒序。
 
@@ -1186,6 +1194,10 @@ def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False
     字符串，前端按本地时区显示。service="mysearch" 默认与 get_usage_stats 一致不按
     service 过滤；exact_service=True 时严格按 service 过滤，endpoint 可选再按端点精确过滤
     （Social 面板取 service="mysearch" 且 endpoint="social/search" 的记录）。
+
+    除最近 limit 条 rows 外，还返回同窗口聚合：
+    summary = {total, success, failed, p50_ms, p95_ms}（耗时分位覆盖窗口内全部记录，不截断）
+    与 top_endpoints = [{endpoint, count}]（按次数倒序前 3）。
     """
     hours = max(1, min(int(hours), 168))
     limit = max(1, min(int(limit), 100))
@@ -1198,18 +1210,47 @@ def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False
     if endpoint:
         filters.append("u.endpoint = ?")
         params.append(endpoint)
+    where = " WHERE " + " AND ".join(filters)
     conn = get_conn()
     rows = conn.execute(
         "SELECT u.id, u.service, u.endpoint, u.success, u.latency_ms,"
         " strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at,"
         " u.failure_reason, u.upstream_status, u.token_id, COALESCE(t.name, '') AS token_name"
-        " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id"
-        " WHERE " + " AND ".join(filters) +
+        " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id" + where +
         " ORDER BY u.id DESC LIMIT ?",
         params + [limit],
     ).fetchall()
+    totals = conn.execute(
+        "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN u.success = 1 THEN 1 ELSE 0 END), 0) AS success"
+        " FROM usage_logs u" + where,
+        params,
+    ).fetchone()
+    latencies = sorted(
+        int(row["latency_ms"]) for row in conn.execute(
+            "SELECT u.latency_ms FROM usage_logs u" + where + " AND u.latency_ms IS NOT NULL",
+            params,
+        ).fetchall()
+    )
+    endpoint_rows = conn.execute(
+        "SELECT u.endpoint, COUNT(*) AS count FROM usage_logs u" + where +
+        " GROUP BY u.endpoint ORDER BY count DESC, u.endpoint LIMIT 3",
+        params,
+    ).fetchall()
+    total = int(totals["total"] or 0)
+    success = int(totals["success"] or 0)
     return {
         "hours": hours,
+        "summary": {
+            "total": total,
+            "success": success,
+            "failed": total - success,
+            "p50_ms": _percentile(latencies, 0.5),
+            "p95_ms": _percentile(latencies, 0.95),
+        },
+        "top_endpoints": [
+            {"endpoint": row["endpoint"] or "", "count": int(row["count"])}
+            for row in endpoint_rows
+        ],
         "rows": [
             {
                 "id": row["id"],

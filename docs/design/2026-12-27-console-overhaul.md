@@ -144,14 +144,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 系统总览工作台（第四轮）：`images/console-after-overview-light-1440.png`、
   `images/console-after-overview-dark.png`、`images/console-after-overview-mobile-390.png`
 - 最近调用（第五轮）：`images/console-after-recent-calls-light-1440.png`、`images/console-after-recent-calls-dark.png`
+- 命令面板与窗口聚合（第八轮）：`images/console-after-palette-light-1440.png`、
+  `images/console-after-palette-dark.png`、`images/console-after-palette-mobile-390.png`、
+  `images/console-after-trend-delta-1440.png`、`images/console-after-recent-summary-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,476 项全部通过（第七轮后；见
+- `python -m unittest discover -s tests`：1,488 项全部通过（第八轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
-- `ui_sweep.py`：104 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
-  Key 表不溢出（18）+ 设置弹窗 2 宽度 × 2 主题（4）+ `/mysearch` 5 宽度 × 2 主题（10）
+- `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
+  Key 表不溢出（18）+ 命令面板 18（第八轮）+ 设置弹窗 2 宽度 × 2 主题（4）+ `/mysearch` 5 宽度 × 2 主题（10）+
+  `/mysearch` 命令面板 10（第八轮）
   （无横向溢出、摘要带 6 格不溢出、面板/tab 不溢出、总览卡片/告警/接入条不溢出、kicker 与状态 pill 不竖排）。
 - 浏览器走查（Playwright）：Tavily / Firecrawl / Social 三个工作台、Token / API Key 表、
   请求诊断抽屉、设置弹窗三个 tab、`/mysearch`、浅/深主题、390 宽移动端；预览服务重启后
@@ -393,3 +397,62 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `build_social_dashboard` payload（共 5 项）；`tests/test_console_recent_usage.py` 补 Social 容器接线（共 5 项）；
   全量 **Ran 1476 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 104/104；
   axe-core 复查 Social 0 违规。
+
+
+## 10. 第八轮（2026-12-28 凌晨）：命令面板、趋势环比与最近调用窗口聚合
+
+### 10.1 命令面板（⌘K / Ctrl+K）
+
+- 前端（`proxy/static/js/console.js`）：新增 `getCommandPaletteItems` / `filterCommandPaletteItems` /
+  `renderCommandPalette` / `openCommandPalette` / `closeCommandPalette` / `toggleCommandPalette` /
+  `onCommandPaletteInput` / `moveCommandPaletteActive` / `handleCommandPaletteKey` / `runCommandPaletteItem`。
+  - 条目：工作台切换（`WORKSPACE_META` 全量）、当前工作台分区（provider 概览 / Token / API Key；Social 状态 / 接线）、
+    动作（刷新控制台数据 / 切换主题 / 请求诊断 / 控制台设置 / 打开 MySearch 接入台或返回控制台 / 复制 `.env`）、
+    Token 直达（`openTokenDetail`，label 带服务名，匿名 token 用 `maskToken` 掩码）。
+  - 过滤：label / hint / group / keywords 子串不区分大小写；渲染上限 12 条；空结果渲染「没有匹配的命令」。
+  - 键盘：全局 `Cmd/Ctrl+K` 切换开关（`#dashboard` 隐藏时不响应）；输入框内 ↑↓ 循环、Enter 执行、Esc 关闭；
+    ARIA combobox + listbox + `aria-activedescendant` + option `aria-selected`。
+  - 与既有 overlay 机制统一：`OVERLAY_PRIORITY` 首位加入 `command-palette`，复用 `syncOverlayState` /
+    `rememberOverlayFocus` / `restoreOverlayFocus` / `focusOverlay` / `trapOverlayFocus`；关闭时若隐藏输入框
+    仍持焦（Cmd+K 从 body 唤起的情况），焦点回落到可见的 `.palette-trigger, .palette-btn`。
+  - 模板：`console.html` 在 `switcher-head` 顶部加 `.switcher-head-top` + `.palette-trigger`（「搜索 ⌘K」，
+    ≤720 随 `switcher-head` 一起隐藏，不挤占移动端顶栏）；`mysearch.html` 在 `access-shell-actions` 加
+    `.palette-btn`；两页都新增 `#command-palette` 对话框壳（`.command-palette-shell.hidden`）。
+  - 非 Mac 平台由 `isMacPlatform()` 把 `.palette-kbd` 文案换成 `Ctrl K`。
+- 刷新动作与顶栏刷新按钮共用 `forceRefreshConsole()`（`refreshFromStamp` 改为薄封装）。
+- CSS：`.command-palette*` / `.command-option*` / `.palette-kbd` / `.palette-trigger` / `.switcher-head-top`；
+  移动端规则（≤720）在 `@media (max-width: 720px)` 块内（贴近顶部、隐藏 hint 与 footer）。
+
+### 10.2 用量趋势环比
+
+- 后端：`USAGE_TREND_DAYS` 30 → 60（`get_usage_trend` 上限 90 不变）；前端按所选 7/14/30 天切片，
+  取紧邻的等长上一周期（`allDays.slice(len - 2w, len - w)`），仅当上一周期完整且有调用时显示
+  「较前 N 天 ↑/↓ x% / → 持平」。切换窗口时环比随所选天数重新对齐。
+
+### 10.3 最近调用窗口聚合
+
+- 后端：`get_recent_usage_logs` 返回新增 `summary`（`{total, success, failed, p50_ms, p95_ms}`，
+  最近秩分位 `_percentile`，覆盖窗口内全部记录，不受 `limit` 截断）与 `top_endpoints`
+  （按次数倒序前 3，`[{endpoint, count}]`）；空窗口 `p50_ms` / `p95_ms` 为 `null`。
+- 前端：`renderRecentUsage` 在表头上方渲染 `.recent-usage-summary`（复用 `.usage-trend-summary`
+  样式）+ 端点 chips（`.recent-usage-endpoint`）；缺 `summary` 的旧 payload 不渲染该条（向后兼容）。
+
+### 10.4 测试与验证
+
+- 新增 `tests/test_console_command_palette.py`（8 项：条目/执行、过滤、渲染上限与空态、开关与 overlay 状态、
+  键盘导航、同步/异步失败 toast、overlay 优先级与快捷键接线、两页模板契约）。
+- `tests/test_console_refresh_controls.py` 抽出 `forceRefreshConsole` 并新增 1 项；
+  `tests/test_recent_usage_logs.py` 补 summary / top_endpoints / 分位 / 空窗口（+1 项，共 6 项）；
+  `tests/test_console_recent_usage.py` 补 summary 条与端点 chip 渲染（+1 项，共 6 项，并在移动端块检查加入
+  `.command-palette-foot`）；`tests/test_console_usage_trend.py` 补环比（+1 项，共 7 项）；
+  `tests/test_overview_endpoint.py` 把「窗口外」种子行改到 70 天（60 天趋势外）。
+- 全量 **Ran 1488 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 132/132
+  （新增命令面板：console 9 宽度 × 2 主题 + `/mysearch` 5 宽度 × 2 主题，检查对话框在视口内且不溢出）；
+  axe-core 4.10.2：console 关闭/打开命令面板、`/mysearch` 打开命令面板均 0 违规；Playwright 走查
+  真实 Meta+K、输入过滤、Enter 执行切换工作台、Esc 关闭与焦点回落、深色与 390 宽。
+- 文档：`proxy/README.md` 更新工作台 / 命令面板说明与 `/api/overview`、`/api/diagnostics`、`/api/stats`
+  的 trend / recent_usage 说明。
+- 截图：`images/console-after-palette-light-1440.png`、`console-after-palette-dark.png`、
+  `console-after-palette-mobile-390.png`、`console-after-trend-delta-1440.png`、
+  `console-after-recent-summary-1440.png`。
+- 资源版本 `?v=console-redesign-11`。

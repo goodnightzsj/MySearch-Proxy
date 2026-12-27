@@ -82,6 +82,42 @@ const escaped = containers['recent-usage-tavily'].innerHTML;
 assert.ok(!escaped.includes('<b>x</b>') && escaped.includes('&lt;b&gt;x&lt;/b&gt;'));
 """)
 
+    def test_summary_strip_and_endpoint_chips(self) -> None:
+        self.run_console(("formatUsageWindow", "renderRecentUsage"), r"""
+renderRecentUsage('tavily', {hours: 168,
+  summary: {total: 263, success: 250, failed: 13, p50_ms: 420, p95_ms: 1850},
+  top_endpoints: [{endpoint: '/api/search', count: 250}, {endpoint: '<b>x</b>', count: 3}],
+  rows: [{id: 1, endpoint: '/api/search', success: true, latency_ms: 376,
+    created_at: '2026-12-21T17:20:50Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''}],
+});
+const html = containers['recent-usage-tavily'].innerHTML;
+assert.ok(html.includes('近 7 天共 <b>263</b> 次'));
+assert.ok(html.includes('成功 <b>250</b>'));
+assert.ok(html.includes('失败 <b>13</b>'));
+assert.ok(html.includes('p50 <b>420</b> ms'));
+assert.ok(html.includes('p95 <b>1,850</b> ms'));
+assert.ok(html.includes('class="recent-usage-summary"'));
+assert.ok(html.includes('recent-usage-endpoint'));
+assert.ok(html.includes('×250') && html.includes('×3'));
+assert.ok(!html.includes('<b>x</b>') && html.includes('&lt;b&gt;x&lt;/b&gt;'), 'endpoint labels are escaped');
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+
+renderRecentUsage('tavily', {hours: 168,
+  summary: {total: 1, success: 1, failed: 0, p50_ms: null, p95_ms: null},
+  top_endpoints: [],
+  rows: [{id: 2, endpoint: '/api/search', success: true, latency_ms: null,
+    created_at: '2026-12-21T17:20:50Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''}],
+});
+const noLatency = containers['recent-usage-tavily'].innerHTML;
+assert.ok(noLatency.includes('近 7 天共 <b>1</b> 次'));
+assert.ok(!noLatency.includes('p50') && !noLatency.includes('p95'), 'null percentiles are omitted');
+assert.ok(!noLatency.includes('recent-usage-endpoints'), 'no endpoint chips when list is empty');
+
+renderRecentUsage('tavily', {hours: 168, rows: [{id: 3, endpoint: '/x', success: true, latency_ms: 5,
+  created_at: '2026-12-21T17:20:50Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''}]});
+assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-summary'), 'missing summary renders no strip');
+""")
+
     def test_empty_and_missing_states(self) -> None:
         self.run_console(("formatUsageWindow", "renderRecentUsage"), r"""
 renderRecentUsage('tavily', {hours: 24, rows: []});
@@ -123,7 +159,7 @@ assert.equal(formatUsageWindow(36), '36 小时');
                     break
             index += 1
         block = css[media_start:index + 1]
-        for selector in (".recent-usage-table thead", ".overview-alert", ".overview-access-stats"):
+        for selector in (".recent-usage-table thead", ".overview-alert", ".overview-access-stats", ".command-palette-foot"):
             self.assertIn(selector, block)
 
 

@@ -477,8 +477,9 @@ SERVICE_LABELS = {
     "exa": "Exa",
     "mysearch": "MySearch",
 }
-# 控制台「用量趋势」卡一次取 30 天（UTC 日），前端按 7 / 14 / 30 天切片。
-USAGE_TREND_DAYS = 30
+# 控制台「用量趋势」卡一次取 60 天（UTC 日）：前端按 7 / 14 / 30 天切片，
+# 并拿紧邻的等长上一周期算环比（如 14 天窗口对比前 14 天）。
+USAGE_TREND_DAYS = 60
 # 控制台「最近调用」卡：近 7 天、最多 10 条本地 usage_logs。
 RECENT_USAGE_HOURS = 168
 RECENT_USAGE_LIMIT = 10

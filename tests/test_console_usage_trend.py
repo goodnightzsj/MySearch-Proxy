@@ -145,6 +145,36 @@ assert.equal(usageTrendDays, 30, 'invalid range ignored');
         result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_trend_compares_against_previous_equal_window(self) -> None:
+        self.run_console(("formatTrendDate", "niceTrendMax", "renderUsageTrend"), r"""
+// 60 天：当前 14 天窗口是索引 46..59，上一等长周期是 32..45。
+const build = (previousIndex, previousCount, currentIndex, currentCount) => Array.from({length: 60}, (_, index) => ({
+  date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+  success: index === previousIndex ? previousCount : (index === currentIndex ? currentCount : 0),
+  failed: 0,
+}));
+renderUsageTrend('tavily', {trend: build(32, 10, 46, 14)});
+assert.ok(root.innerHTML.includes('14 天合计 <b>14</b> 次'));
+assert.ok(root.innerHTML.includes('较前 14 天 <b>↑ 40%</b>'), 'growth against previous 14 days');
+
+renderUsageTrend('tavily', {trend: build(33, 28, 50, 14)});
+assert.ok(root.innerHTML.includes('较前 14 天 <b>↓ 50%</b>'), 'decline against previous 14 days');
+
+renderUsageTrend('tavily', {trend: build(40, 5, 55, 5)});
+assert.ok(root.innerHTML.includes('较前 14 天 <b>→ 持平</b>'), 'flat delta');
+
+renderUsageTrend('tavily', {trend: build(40, 0, 55, 5)});
+assert.ok(!root.innerHTML.includes('较前'), 'zero previous window has no baseline');
+
+renderUsageTrend('tavily', {trend: Array.from({length: 14}, (_, index) => ({date: `2026-12-${index + 1}`, success: index === 13 ? 5 : 0, failed: 0}))});
+assert.ok(!root.innerHTML.includes('较前'), 'missing previous window shows no delta');
+
+// 切换窗口后环比按所选天数重新对齐：7 天窗口对比紧邻的前 7 天（索引 46..52 vs 53..59）。
+usageTrendDays = 7;
+renderUsageTrend('tavily', {trend: build(46, 4, 55, 8)});
+assert.ok(root.innerHTML.includes('较前 7 天 <b>↑ 100%</b>'));
+""")
+
     def test_format_trend_date_shortens_iso_dates(self) -> None:
         self.run_console(("formatTrendDate",), r"""
 assert.equal(formatTrendDate('2026-12-27'), '12-27');

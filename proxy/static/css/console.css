@@ -2184,6 +2184,34 @@ button.overview-failure-chip:focus-visible { outline: 2px solid var(--accent); o
   font-family: var(--display);
   font-size: 20px;
 }
+.recent-usage-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.recent-usage-endpoints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recent-usage-endpoint {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-size: 12px;
+  color: var(--text-soft);
+}
+.recent-usage-endpoint b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .recent-usage-table-wrap {
   overflow: auto;
   border-radius: var(--radius);
@@ -4058,6 +4086,218 @@ body.theme-dark .app-dialog {
   color: var(--info);
 }
 
+/* ── 命令面板（Cmd/Ctrl+K）────────────────────────────────── */
+.command-palette-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 24px;
+}
+
+.command-palette-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(27, 30, 35, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.command-palette {
+  position: relative;
+  z-index: 1;
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(72vh, 560px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background:
+    linear-gradient(160deg, rgba(255, 254, 250, 0.99), rgba(244, 241, 233, 0.98));
+  box-shadow: var(--shadow-lg);
+}
+
+body.theme-dark .command-palette {
+  background:
+    linear-gradient(160deg, rgba(28, 31, 36, 0.99), rgba(28, 31, 36, 0.97));
+}
+
+.command-palette-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.command-palette-input-row > svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.command-palette-input-row input.command-palette-input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.command-palette-input-row input.command-palette-input:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.palette-kbd,
+.command-palette-foot kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.command-palette-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+}
+
+.command-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.command-option:hover {
+  background: var(--surface-muted);
+}
+
+.command-option.is-active {
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+
+.command-option-main {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.command-option-group {
+  flex: 0 0 auto;
+  min-width: 44px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.command-option-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-option-hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-empty {
+  padding: 26px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.command-palette-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.command-palette-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.palette-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-glass);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.palette-trigger:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+.palette-trigger svg {
+  flex: 0 0 auto;
+}
+
+.switcher-head-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .toast-root {
   position: fixed;
   right: 20px;
@@ -4646,6 +4886,25 @@ body.theme-dark .app-dialog {
   .recent-usage-row.is-ok td[data-label="失败原因"] { display: none; }
   .recent-usage-row.is-fail td { background: transparent; }
   .recent-usage-row.is-fail { background: color-mix(in srgb, var(--danger) 5%, transparent); }
+
+  /* 命令面板：移动端贴近顶部并去掉右侧 hint，避免单行被挤成省略号。 */
+  .command-palette-shell {
+    padding: 10vh 8px 16px;
+  }
+  .command-palette {
+    width: calc(100vw - 16px);
+    max-height: 76dvh;
+  }
+  .command-palette-input-row {
+    padding: 12px;
+  }
+  .command-option {
+    padding: 10px;
+  }
+  .command-option-hint,
+  .command-palette-foot {
+    display: none;
+  }
 }
 
 /* Adapt to the workspace width, including tablet windows with the provider rail. */

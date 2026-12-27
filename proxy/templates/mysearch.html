@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MySearch Access Console</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230f172a'/%3E%3Cpath d='M13 14h8l6.5 11L34 14h8L31.5 34h-7L13 14Z' fill='%23f8fafc'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="{{ url_for('static', path='/css/console.css') }}?v=console-redesign-10">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/console.css') }}?v=console-redesign-11">
 </head>
 <body class="console-body">
 
@@ -49,6 +49,11 @@
           <p>把统一接入配置、安装命令和通用 Token 单独放在一页，让默认搜索控制台专注 provider 工作台，而这里专门负责客户端接入。</p>
         </div>
         <div class="access-shell-actions">
+          <button class="user-btn palette-btn" type="button" onclick="openCommandPalette()" aria-label="打开命令面板" aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog">
+            <svg aria-hidden="true" focusable="false" width="16" height="16" class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="action-label">命令</span>
+            <kbd class="palette-kbd" aria-hidden="true">⌘K</kbd>
+          </button>
           {% include 'components/_topbar_actions.html' %}
           <button class="user-btn" type="button" onclick="window.location.href='/'">返回搜索控制台</button>
         </div>
@@ -90,6 +95,23 @@
     </div>
   </div>
 
+  <div id="command-palette" class="command-palette-shell hidden" aria-hidden="true">
+    <div class="command-palette-backdrop" aria-hidden="true" onclick="closeCommandPalette()"></div>
+    <div class="command-palette card" role="dialog" aria-modal="true" aria-label="命令面板">
+      <div class="command-palette-input-row">
+        <svg aria-hidden="true" focusable="false" width="16" height="16" class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="command-palette-input" class="command-palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-palette-list" aria-autocomplete="list" aria-label="搜索命令" autocomplete="off" spellcheck="false" placeholder="搜索接入台分区或动作…" data-overlay-autofocus="true" oninput="onCommandPaletteInput(this.value)" onkeydown="handleCommandPaletteKey(event)">
+        <kbd class="palette-kbd" aria-hidden="true">Esc</kbd>
+      </div>
+      <div id="command-palette-list" class="command-palette-list" role="listbox" aria-label="命令列表"></div>
+      <div class="command-palette-foot" aria-hidden="true">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span>
+        <span><kbd>Enter</kbd> 执行</span>
+        <span><kbd>Esc</kbd> 关闭</span>
+      </div>
+    </div>
+  </div>
+
   <div id="toast-root" class="toast-root" role="status" aria-live="polite" aria-atomic="false"></div>
 
   <script>
@@ -97,6 +119,6 @@
   window.PAGE_KIND = "mysearch";
   window.EXA_ENABLED = {{ "true" if exa_enabled else "false" }};
   </script>
-  <script src="{{ url_for('static', path='/js/console.js') }}?v=console-redesign-10"></script>
+  <script src="{{ url_for('static', path='/js/console.js') }}?v=console-redesign-11"></script>
 </body>
 </html>

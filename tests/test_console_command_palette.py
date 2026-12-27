@@ -1,0 +1,349 @@
+"""命令面板（Cmd/Ctrl+K）行为与模板契约回归测试。"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CONSOLE = REPO_ROOT / "proxy/static/js/console.js"
+TEMPLATES = REPO_ROOT / "proxy/templates"
+
+HARNESS = r"""
+const assert = require('node:assert/strict');
+const window = {EXA_ENABLED: true, location: {href: ''}};
+const overlayCalls = [];
+const toasts = [];
+const showToast = (message, type) => toasts.push({message, type});
+function makeElement(id, {hidden = false} = {}) {
+  const classes = new Set(hidden ? ['hidden'] : []);
+  return {
+    id, value: '', innerHTML: '', attributes: {}, textContent: '',
+    classList: {
+      add: (...names) => names.forEach(name => classes.add(name)),
+      remove: (...names) => names.forEach(name => classes.delete(name)),
+      contains: name => classes.has(name),
+      toggle(name, force) { if (force) classes.add(name); else classes.delete(name); },
+    },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    removeAttribute(name) { delete this.attributes[name]; },
+    querySelector: () => null,
+  };
+}
+const elements = {
+  dashboard: makeElement('dashboard'),
+  'command-palette': makeElement('command-palette', {hidden: true}),
+  'command-palette-input': makeElement('command-palette-input'),
+  'command-palette-list': makeElement('command-palette-list'),
+};
+const document = {getElementById: id => elements[id] || null, querySelectorAll: () => []};
+const rememberOverlayFocus = id => { overlayCalls.push(['remember', id]); };
+const restoreOverlayFocus = id => { overlayCalls.push(['restore', id]); };
+const syncOverlayState = () => { overlayCalls.push(['sync']); };
+const focusOverlay = id => { overlayCalls.push(['focus', id]); };
+const escapeHtml = value => String(value ?? '')
+  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+const maskToken = token => (String(token || '').length > 12 ? `${String(token).slice(0, 5)}****${String(token).slice(-4)}` : '****');
+const storage = new Map();
+const localStorage = {
+  getItem: key => (storage.has(key) ? storage.get(key) : null),
+  setItem: (key, value) => storage.set(key, value),
+};
+const ACTIVE_SERVICE_KEY = 'workspace', STORAGE_KEY = 'password', LEGACY_STORAGE_KEY = 'old-password';
+let PAGE_KIND = 'console';
+let activeTheme = 'light';
+const getThemePreferenceLabel = () => '浅色模式';
+let latestServices = {};
+let latestSocial = {};
+let latestMySearch = {};
+const calls = [];
+const setActiveService = service => { calls.push(['setActiveService', service]); activeService = service; };
+const setWorkspaceTab = (service, tab) => { calls.push(['setWorkspaceTab', service, tab]); };
+const setQuickstartTab = tab => { calls.push(['setQuickstartTab', tab]); };
+const openTokenDetail = (service, id) => { calls.push(['openTokenDetail', service, id]); };
+const openRequestDiagnostics = () => { calls.push(['openRequestDiagnostics']); };
+const openSettingsModal = () => { calls.push(['openSettingsModal']); };
+const toggleTheme = () => { calls.push(['toggleTheme']); };
+const forceRefreshConsole = () => { calls.push(['forceRefreshConsole']); return Promise.resolve(true); };
+const copyMySearchEnv = button => { calls.push(['copyMySearchEnv', button]); return Promise.resolve(); };
+"""
+
+FUNCTIONS = (
+    "isShellVisible",
+    "getServiceDisplayLabel",
+    "getCommandPaletteItems",
+    "filterCommandPaletteItems",
+    "renderCommandPalette",
+    "openCommandPalette",
+    "closeCommandPalette",
+    "toggleCommandPalette",
+    "onCommandPaletteInput",
+    "moveCommandPaletteActive",
+    "handleCommandPaletteKey",
+    "runCommandPaletteItem",
+)
+
+SEED = r"""
+activeService = 'tavily';
+latestServices = {
+  tavily: {tokens: [
+    {id: 1, name: 'alpha', token: 'tvly-1234567890abcdef'},
+    {id: 2, name: '', token: 'tvly-abcdefghijklmnop'},
+  ]},
+  firecrawl: {tokens: []},
+  exa: {tokens: []},
+};
+latestMySearch = {tokens: [{id: 3, name: 'mcp', token: 'ms-1234567890abcdef'}]};
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
+class ConsoleCommandPaletteTests(unittest.TestCase):
+    def run_console(self, scenario: str, *, functions: tuple[str, ...] = FUNCTIONS) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        parts = [HARNESS, source[source.index("const SERVICE_META ="):source.index("let latestServices =")]]
+        for name in dict.fromkeys(functions):
+            match = re.search(rf"^(?:async )?function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            parts.append(source[start:end])
+        parts.append("(async () => {\n" + SEED + scenario + "\n})().catch(error => { console.error(error); process.exitCode = 1; });")
+        result = subprocess.run(["node"], input="\n".join(parts), text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_items_cover_workspaces_tabs_actions_and_tokens(self) -> None:
+        self.run_console(r"""
+const items = getCommandPaletteItems();
+const ids = items.map(item => item.id);
+for (const expected of [
+  'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
+  'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
+  'action-refresh', 'action-theme', 'action-diagnostics', 'action-settings', 'action-mysearch',
+  'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
+]) {
+  assert.ok(ids.includes(expected), `missing ${expected}`);
+}
+assert.ok(!ids.some(id => id.startsWith('tab-social-')), 'social tabs only when social is active');
+assert.equal(ids.filter(id => id.startsWith('workspace-')).length, 5, 'one workspace item per WORKSPACE_META entry');
+assert.ok(!items.some(item => item.id === 'action-console' || item.id === 'action-copy-env'), 'mysearch-only actions stay off console');
+
+const byId = Object.fromEntries(items.map(item => [item.id, item]));
+assert.equal(byId['workspace-firecrawl'].hint, '抽取与 credits');
+assert.ok(byId['token-tavily-1'].label.includes('alpha') && byId['token-tavily-1'].label.includes('Tavily'));
+assert.ok(byId['token-tavily-2'].label.includes('tvly-****mnop'), 'unnamed token falls back to masked value');
+assert.ok(byId['action-theme'].hint.includes('浅色模式'));
+
+calls.length = 0;
+byId['workspace-firecrawl'].run();
+assert.deepEqual(calls, [['setActiveService', 'firecrawl']]);
+calls.length = 0;
+byId['tab-tavily-keys'].run();
+assert.deepEqual(calls, [['setActiveService', 'tavily'], ['setWorkspaceTab', 'tavily', 'keys']]);
+calls.length = 0;
+byId['token-mysearch-3'].run();
+assert.deepEqual(calls, [['openTokenDetail', 'mysearch', 3]]);
+byId['action-mysearch'].run();
+assert.equal(window.location.href, '/mysearch');
+
+// Social 激活时出现 Social 分区，且不再出现 provider 分区。
+activeService = 'social';
+const socialIds = getCommandPaletteItems().map(item => item.id);
+assert.ok(socialIds.includes('tab-social-overview') && socialIds.includes('tab-social-integration'));
+assert.ok(!socialIds.some(id => id.startsWith('tab-tavily-')));
+const socialTab = getCommandPaletteItems().find(item => item.id === 'tab-social-integration');
+calls.length = 0;
+socialTab.run();
+assert.deepEqual(calls, [['setActiveService', 'social'], ['setWorkspaceTab', 'social', 'integration']]);
+
+// 总览没有分区标签。
+activeService = 'overview';
+assert.ok(!getCommandPaletteItems().some(item => item.group === '当前分区'));
+
+// MySearch 接入台页：分区 + 动作，不含工作台与 Token。
+PAGE_KIND = 'mysearch';
+activeService = 'tavily';
+const mysearchItems = getCommandPaletteItems();
+const mysearchIds = mysearchItems.map(item => item.id);
+assert.deepEqual(mysearchIds.slice(0, 3), ['quickstart-config', 'quickstart-install', 'quickstart-tokens']);
+assert.ok(mysearchIds.includes('action-console') && mysearchIds.includes('action-copy-env'));
+assert.ok(!mysearchIds.some(id => id.startsWith('workspace-') || id.startsWith('token-')));
+calls.length = 0;
+mysearchItems.find(item => item.id === 'quickstart-install').run();
+assert.deepEqual(calls, [['setQuickstartTab', 'install']]);
+mysearchItems.find(item => item.id === 'action-copy-env').run();
+assert.deepEqual(calls[1], ['copyMySearchEnv', null]);
+mysearchItems.find(item => item.id === 'action-console').run();
+assert.equal(window.location.href, '/');
+""")
+
+    def test_filtering_matches_label_hint_group_and_keywords(self) -> None:
+        self.run_console(r"""
+const items = getCommandPaletteItems();
+assert.equal(filterCommandPaletteItems(items, '').length, items.length);
+assert.equal(filterCommandPaletteItems(items, '   ').length, items.length);
+assert.equal(filterCommandPaletteItems(items, 'TAVILY')[0].id, 'workspace-tavily');
+assert.ok(filterCommandPaletteItems(items, '刷新').some(item => item.id === 'action-refresh'));
+assert.ok(filterCommandPaletteItems(items, 'REFRESH').some(item => item.id === 'action-refresh'), 'english keyword');
+assert.deepEqual(filterCommandPaletteItems(items, 'alpha').map(item => item.id), ['token-tavily-1']);
+assert.deepEqual(filterCommandPaletteItems(items, 'social').map(item => item.id).slice(0, 1), ['workspace-social']);
+assert.equal(filterCommandPaletteItems(items, 'zzz-no-match').length, 0);
+""")
+
+    def test_render_caps_results_marks_active_option_and_handles_empty(self) -> None:
+        self.run_console(r"""
+openCommandPalette();
+const list = elements['command-palette-list'];
+const input = elements['command-palette-input'];
+assert.equal((list.innerHTML.match(/role="option"/g) || []).length, 12, 'visible list capped at 12');
+assert.equal((list.innerHTML.match(/aria-selected="true"/g) || []).length, 1, 'single active option');
+assert.ok(list.innerHTML.includes('class="command-option is-active"'));
+assert.ok(list.innerHTML.includes('id="command-option-0"'));
+assert.equal(input.attributes['aria-activedescendant'], 'command-option-0');
+
+moveCommandPaletteActive(-1);
+assert.equal(input.attributes['aria-activedescendant'], 'command-option-11', 'arrow up wraps to last');
+assert.ok(list.innerHTML.includes('id="command-option-11"'));
+moveCommandPaletteActive(1);
+assert.equal(input.attributes['aria-activedescendant'], 'command-option-0', 'arrow down wraps back to first');
+
+onCommandPaletteInput('alpha');
+assert.equal((list.innerHTML.match(/role="option"/g) || []).length, 1);
+assert.ok(list.innerHTML.includes('alpha · Tavily'));
+assert.equal(input.attributes['aria-activedescendant'], 'command-option-0');
+
+onCommandPaletteInput('zzz-no-match');
+assert.equal(list.innerHTML, '<div class="command-empty">没有匹配的命令</div>');
+assert.equal(input.attributes['aria-activedescendant'], undefined, 'no active descendant when empty');
+""")
+
+    def test_open_close_toggle_and_overlay_state(self) -> None:
+        self.run_console(r"""
+assert.equal(isShellVisible('command-palette'), false);
+openCommandPalette();
+assert.equal(isShellVisible('command-palette'), true);
+assert.deepEqual(overlayCalls, [['remember', 'command-palette'], ['sync'], ['focus', 'command-palette']]);
+
+overlayCalls.length = 0;
+openCommandPalette();
+assert.deepEqual(overlayCalls, [], 'already-open palette does not reopen');
+
+closeCommandPalette();
+assert.equal(isShellVisible('command-palette'), false);
+assert.deepEqual(overlayCalls, [['sync'], ['restore', 'command-palette']]);
+
+toggleCommandPalette();
+assert.equal(isShellVisible('command-palette'), true);
+toggleCommandPalette();
+assert.equal(isShellVisible('command-palette'), false);
+
+// 未登录（#dashboard 隐藏）时不打开命令面板。
+elements.dashboard.classList.add('hidden');
+openCommandPalette();
+assert.equal(isShellVisible('command-palette'), false);
+
+// 打开前焦点在 body 时，关闭后隐藏输入框仍持焦 → 回落到可见触发按钮。
+elements.dashboard.classList.remove('hidden');
+elements['command-palette'].contains = element => element === elements['command-palette-input'];
+document.activeElement = elements['command-palette-input'];
+let triggerFocused = false;
+document.querySelector = () => ({focus: () => { triggerFocused = true; }});
+openCommandPalette();
+closeCommandPalette();
+assert.equal(triggerFocused, true, 'focus falls back to the visible palette trigger');
+""")
+
+    def test_keyboard_navigation_runs_and_closes(self) -> None:
+        self.run_console(r"""
+let prevented = 0;
+const key = name => ({key: name, preventDefault: () => { prevented += 1; }});
+
+openCommandPalette();
+onCommandPaletteInput('切换');
+const input = elements['command-palette-input'];
+input.value = '切换';
+handleCommandPaletteKey(key('ArrowDown'));
+assert.equal(prevented, 1);
+assert.equal(input.attributes['aria-activedescendant'], 'command-option-1');
+handleCommandPaletteKey(key('ArrowUp'));
+assert.equal(input.attributes['aria-activedescendant'], 'command-option-0');
+handleCommandPaletteKey(key('Enter'));
+assert.equal(prevented, 3);
+assert.equal(isShellVisible('command-palette'), false, 'enter closes the palette');
+assert.deepEqual(calls, [['setActiveService', 'overview']], 'enter runs the active option');
+
+calls.length = 0;
+openCommandPalette();
+onCommandPaletteInput('refresh');
+input.value = 'refresh';
+handleCommandPaletteKey(key('Enter'));
+assert.equal(isShellVisible('command-palette'), false);
+assert.deepEqual(calls, [['forceRefreshConsole']]);
+
+openCommandPalette();
+handleCommandPaletteKey(key('Escape'));
+assert.equal(isShellVisible('command-palette'), false, 'escape closes the palette');
+""")
+
+    def test_run_reports_sync_and_async_failures_as_toasts(self) -> None:
+        self.run_console(r"""
+openCommandPalette();
+commandPaletteVisible = [{run: () => { throw new Error('sync boom'); }}];
+runCommandPaletteItem(0);
+assert.equal(isShellVisible('command-palette'), false, 'closes before running');
+assert.equal(toasts.length, 1);
+assert.ok(toasts[0].message.includes('sync boom'));
+assert.equal(toasts[0].type, 'error');
+
+openCommandPalette();
+commandPaletteVisible = [{run: () => Promise.reject(new Error('async boom'))}];
+runCommandPaletteItem(0);
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.equal(toasts.length, 2);
+assert.ok(toasts[1].message.includes('async boom'));
+
+openCommandPalette();
+commandPaletteVisible = [];
+runCommandPaletteItem(0);  // 越界索引是 no-op
+assert.equal(toasts.length, 2);
+""")
+
+    def test_overlay_priority_and_shortcut_wiring(self) -> None:
+        js = CONSOLE.read_text(encoding="utf-8")
+        self.assertIn(
+            "const OVERLAY_PRIORITY = ['command-palette', 'app-dialog', 'detail-drawer', 'settings-modal'];",
+            js,
+        )
+        self.assertIn("(event.metaKey || event.ctrlKey) && !event.altKey && (event.key === 'k' || event.key === 'K')", js)
+        self.assertIn("if (isShellVisible('command-palette')) {\n    closeCommandPalette();", js)
+        self.assertIn("node.textContent = isMacPlatform() ? '⌘K' : 'Ctrl K';", js)
+
+    def test_templates_expose_palette_dialog_combobox_and_triggers(self) -> None:
+        for name in ("console.html", "mysearch.html"):
+            with self.subTest(page=name):
+                html = (TEMPLATES / name).read_text(encoding="utf-8")
+                self.assertIn('id="command-palette" class="command-palette-shell hidden"', html)
+                self.assertIn('role="dialog" aria-modal="true" aria-label="命令面板"', html)
+                self.assertIn('id="command-palette-input"', html)
+                self.assertIn('role="combobox" aria-expanded="true" aria-controls="command-palette-list"', html)
+                self.assertIn('aria-autocomplete="list" aria-label="搜索命令"', html)
+                self.assertIn('data-overlay-autofocus="true" oninput="onCommandPaletteInput(this.value)" onkeydown="handleCommandPaletteKey(event)"', html)
+                self.assertIn('id="command-palette-list" class="command-palette-list" role="listbox"', html)
+                self.assertIn('onclick="openCommandPalette()"', html)
+                self.assertIn('aria-keyshortcuts="Meta+K Control+K"', html)
+                self.assertIn('aria-haspopup="dialog"', html)
+        console = (TEMPLATES / "console.html").read_text(encoding="utf-8")
+        self.assertIn('class="switcher-head-top"', console)
+        self.assertIn('class="palette-trigger"', console)
+        self.assertIn('class="palette-kbd"', console)
+        mysearch = (TEMPLATES / "mysearch.html").read_text(encoding="utf-8")
+        self.assertIn('class="user-btn palette-btn"', mysearch)
+
+
+if __name__ == "__main__":
+    unittest.main()

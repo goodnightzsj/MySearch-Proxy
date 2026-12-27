@@ -175,7 +175,7 @@ let usageTrendDays = (() => {
   return [7, 14, 30].includes(stored) ? stored : 14;
 })();
 const overlayFocusMemory = {};
-const OVERLAY_PRIORITY = ['app-dialog', 'detail-drawer', 'settings-modal'];
+const OVERLAY_PRIORITY = ['command-palette', 'app-dialog', 'detail-drawer', 'settings-modal'];
 
 function isShellVisible(id) {
   const element = document.getElementById(id);
@@ -303,6 +303,262 @@ function handleSegmentedControlKey(event) {
     next.click();
   }
   return true;
+}
+
+// 命令面板（Cmd/Ctrl+K）：工作台切换、当前工作台分区、通用动作与 Token 直达。
+let commandPaletteItems = [];
+let commandPaletteVisible = [];
+let commandPaletteActiveIndex = 0;
+
+function isMacPlatform() {
+  if (typeof navigator === 'undefined') return true;
+  const platform = navigator.platform || navigator.userAgent || '';
+  return /Mac|iPhone|iPad|iPod/i.test(platform);
+}
+
+function getCommandPaletteItems() {
+  const items = [];
+  if (PAGE_KIND === 'console') {
+    Object.entries(WORKSPACE_META).forEach(([service, meta]) => {
+      items.push({
+        id: `workspace-${service}`,
+        group: '工作台',
+        label: `切换到 ${meta.label} 工作台`,
+        hint: meta.switcherFoot || '',
+        keywords: `workspace switch ${service} 工作台 切换`,
+        run: () => setActiveService(service),
+      });
+    });
+    const currentService = activeService;
+    if (currentService === 'social') {
+      [['overview', '状态'], ['integration', '接线']].forEach(([tab, label]) => {
+        items.push({
+          id: `tab-social-${tab}`,
+          group: '当前分区',
+          label: `Social / X · ${label}`,
+          hint: '',
+          keywords: `tab ${tab} 分区 标签`,
+          run: () => { setActiveService('social'); setWorkspaceTab('social', tab); },
+        });
+      });
+    } else if (SERVICE_META[currentService]) {
+      const serviceLabel = SERVICE_META[currentService].label;
+      [['overview', '概览'], ['tokens', 'Token'], ['keys', 'API Key']].forEach(([tab, label]) => {
+        items.push({
+          id: `tab-${currentService}-${tab}`,
+          group: '当前分区',
+          label: `${serviceLabel} · ${label}`,
+          hint: '',
+          keywords: `tab ${tab} 分区 标签`,
+          run: () => { setActiveService(currentService); setWorkspaceTab(currentService, tab); },
+        });
+      });
+    }
+  } else {
+    [['config', '接入配置'], ['install', '安装命令'], ['tokens', '通用 Token']].forEach(([tab, label]) => {
+      items.push({
+        id: `quickstart-${tab}`,
+        group: '接入台',
+        label: `打开 ${label}`,
+        hint: '',
+        keywords: `tab quickstart ${tab} 接入台`,
+        run: () => setQuickstartTab(tab),
+      });
+    });
+  }
+  items.push({
+    id: 'action-refresh',
+    group: '动作',
+    label: '刷新控制台数据',
+    hint: '强制重新读取全部状态',
+    keywords: 'refresh reload 刷新 重载',
+    run: () => forceRefreshConsole(),
+  });
+  items.push({
+    id: 'action-theme',
+    group: '动作',
+    label: '切换主题',
+    hint: `当前：${getThemePreferenceLabel(activeTheme)}`,
+    keywords: 'theme dark light 主题 夜间 浅色 自动',
+    run: () => toggleTheme(),
+  });
+  items.push({
+    id: 'action-diagnostics',
+    group: '动作',
+    label: '打开请求诊断',
+    hint: '最近请求与上游状态',
+    keywords: 'diagnostics request 诊断 请求',
+    run: () => openRequestDiagnostics(),
+  });
+  items.push({
+    id: 'action-settings',
+    group: '动作',
+    label: '打开控制台设置',
+    hint: '密码、Tavily、Social / X',
+    keywords: 'settings config 设置 配置',
+    run: () => openSettingsModal(),
+  });
+  if (PAGE_KIND === 'console') {
+    items.push({
+      id: 'action-mysearch',
+      group: '动作',
+      label: '打开 MySearch 接入台',
+      hint: '/mysearch',
+      keywords: 'mysearch access mcp 接入',
+      run: () => { window.location.href = '/mysearch'; },
+    });
+    const tokenSources = Object.keys(SERVICE_META).map((service) => [service, latestServices?.[service]]);
+    tokenSources.push(['mysearch', latestMySearch]);
+    tokenSources.forEach(([service, payload]) => {
+      (payload?.tokens || []).forEach((token) => {
+        items.push({
+          id: `token-${service}-${token.id}`,
+          group: 'Token',
+          label: `${token.name || maskToken(token.token)} · ${getServiceDisplayLabel(service)}`,
+          hint: '查看详情',
+          keywords: `token ${service} ${token.name || ''}`,
+          run: () => openTokenDetail(service, token.id),
+        });
+      });
+    });
+  } else {
+    items.push({
+      id: 'action-console',
+      group: '动作',
+      label: '返回搜索控制台',
+      hint: '/',
+      keywords: 'console home 控制台 返回',
+      run: () => { window.location.href = '/'; },
+    });
+    items.push({
+      id: 'action-copy-env',
+      group: '动作',
+      label: '复制 MySearch .env 配置',
+      hint: '包含通用 Token',
+      keywords: 'copy env 复制 配置',
+      run: () => copyMySearchEnv(null),
+    });
+  }
+  return items;
+}
+
+function filterCommandPaletteItems(items, query) {
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return items;
+  return items.filter((item) => `${item.label} ${item.hint || ''} ${item.group} ${item.keywords || ''}`.toLowerCase().includes(needle));
+}
+
+function renderCommandPalette(query) {
+  const list = document.getElementById('command-palette-list');
+  const input = document.getElementById('command-palette-input');
+  if (!list) return;
+  const visible = filterCommandPaletteItems(commandPaletteItems, query).slice(0, 12);
+  commandPaletteVisible = visible;
+  if (!visible.length) {
+    commandPaletteActiveIndex = 0;
+    list.innerHTML = '<div class="command-empty">没有匹配的命令</div>';
+    input?.removeAttribute('aria-activedescendant');
+    return;
+  }
+  if (commandPaletteActiveIndex >= visible.length) commandPaletteActiveIndex = 0;
+  list.innerHTML = visible.map((item, index) => {
+    const active = index === commandPaletteActiveIndex;
+    return `<div role="option" id="command-option-${index}" class="command-option${active ? ' is-active' : ''}" aria-selected="${active ? 'true' : 'false'}" onclick="runCommandPaletteItem(${index})">
+      <span class="command-option-main">
+        <span class="command-option-group">${escapeHtml(item.group)}</span>
+        <span class="command-option-label">${escapeHtml(item.label)}</span>
+      </span>
+      ${item.hint ? `<span class="command-option-hint">${escapeHtml(item.hint)}</span>` : ''}
+    </div>`;
+  }).join('');
+  input?.setAttribute('aria-activedescendant', `command-option-${commandPaletteActiveIndex}`);
+  const activeEl = typeof list.querySelector === 'function' ? list.querySelector('.command-option.is-active') : null;
+  if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+    activeEl.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function openCommandPalette() {
+  if (!isShellVisible('dashboard')) return;
+  const shell = document.getElementById('command-palette');
+  if (!shell || !shell.classList.contains('hidden')) return;
+  commandPaletteItems = getCommandPaletteItems();
+  commandPaletteActiveIndex = 0;
+  const input = document.getElementById('command-palette-input');
+  if (input) input.value = '';
+  renderCommandPalette('');
+  rememberOverlayFocus('command-palette');
+  shell.classList.remove('hidden');
+  syncOverlayState();
+  focusOverlay('command-palette');
+}
+
+function closeCommandPalette() {
+  const shell = document.getElementById('command-palette');
+  if (!shell || shell.classList.contains('hidden')) return;
+  shell.classList.add('hidden');
+  syncOverlayState();
+  restoreOverlayFocus('command-palette');
+  // 打开前焦点在 body（如 Cmd+K 直接唤起）时，隐藏输入框仍会持焦；回落到可见的触发按钮。
+  if (typeof shell.contains === 'function' && shell.contains(document.activeElement)) {
+    const trigger = document.querySelector('.palette-trigger, .palette-btn');
+    if (trigger && typeof trigger.focus === 'function') trigger.focus({ preventScroll: true });
+    else if (typeof document.activeElement?.blur === 'function') document.activeElement.blur();
+  }
+}
+
+function toggleCommandPalette() {
+  if (isShellVisible('command-palette')) closeCommandPalette();
+  else openCommandPalette();
+}
+
+function onCommandPaletteInput(value) {
+  commandPaletteActiveIndex = 0;
+  renderCommandPalette(value);
+}
+
+function moveCommandPaletteActive(delta) {
+  if (!commandPaletteVisible.length) return;
+  const count = commandPaletteVisible.length;
+  commandPaletteActiveIndex = (commandPaletteActiveIndex + delta + count) % count;
+  const input = document.getElementById('command-palette-input');
+  renderCommandPalette(input ? input.value : '');
+}
+
+function handleCommandPaletteKey(event) {
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    moveCommandPaletteActive(1);
+    return;
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    moveCommandPaletteActive(-1);
+    return;
+  }
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    runCommandPaletteItem(commandPaletteActiveIndex);
+    return;
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeCommandPalette();
+  }
+}
+
+function runCommandPaletteItem(index) {
+  const item = commandPaletteVisible[index];
+  if (!item) return;
+  closeCommandPalette();
+  try {
+    const result = item.run();
+    if (result && typeof result.catch === 'function') {
+      result.catch((error) => showToast(`命令执行失败：${error.message}`, 'error'));
+    }
+  } catch (error) {
+    showToast(`命令执行失败：${error.message}`, 'error');
+  }
 }
 
 function getServiceDisplayLabel(service) {
@@ -3910,6 +4166,19 @@ function renderUsageTrend(service, payload) {
   const totals = days.reduce((sum, day) => sum + day.total, 0);
   const successes = days.reduce((sum, day) => sum + day.success, 0);
   const failures = totals - successes;
+  // 环比：只有后端给了完整的紧邻上一周期（等长）且上期有调用时才显示。
+  const previousDays = allDays.length > windowDays
+    ? allDays.slice(Math.max(0, allDays.length - windowDays * 2), allDays.length - windowDays)
+    : [];
+  const previousTotals = previousDays.length === windowDays
+    ? previousDays.reduce((sum, day) => sum + day.total, 0)
+    : 0;
+  let deltaHtml = '';
+  if (previousTotals > 0) {
+    const change = Math.round(((totals - previousTotals) / previousTotals) * 100);
+    const label = change === 0 ? '→ 持平' : `${change > 0 ? '↑' : '↓'} ${Math.abs(change)}%`;
+    deltaHtml = `<span>较前 ${windowDays} 天 <b>${label}</b></span>`;
+  }
   const rangeButtons = [7, 14, 30].map((option) => {
     const active = option === requestedDays;
     return `<button type="button" class="mini-switch-btn${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setUsageTrendDays(${option})">${option} 天</button>`;
@@ -3964,6 +4233,7 @@ function renderUsageTrend(service, payload) {
       <div class="usage-trend-toolbar">
         <div class="usage-trend-summary">
           <span>${windowDays} 天合计 <b>${fmtNum(totals)}</b> 次</span>
+          ${deltaHtml}
           <span>成功率 <b>${rate}</b></span>
           <span>失败 <b>${fmtNum(failures)}</b> 次</span>
           <span>峰值 <b>${fmtNum(peak.total)}</b> 次（${formatTrendDate(peak.date)}）</span>
@@ -4057,6 +4327,30 @@ function renderRecentUsage(service, recent) {
       <td data-label="Token">${token}</td>
     </tr>`;
   }).join('');
+  // 窗口聚合（后端 summary）：总数/成功率与耗时 p50/p95 覆盖整个窗口，不受 rows 截断影响。
+  const summary = recent?.summary && typeof recent.summary === 'object' ? recent.summary : null;
+  const summaryParts = [];
+  let endpointHtml = '';
+  if (summary) {
+    summaryParts.push(`<span>近 ${windowLabel}共 <b>${fmtNum(summary.total || 0)}</b> 次</span>`);
+    summaryParts.push(`<span>成功 <b>${fmtNum(summary.success || 0)}</b></span>`);
+    summaryParts.push(`<span>失败 <b>${fmtNum(summary.failed || 0)}</b></span>`);
+    if (typeof summary.p50_ms === 'number' && Number.isFinite(summary.p50_ms)) {
+      summaryParts.push(`<span>p50 <b>${fmtNum(summary.p50_ms)}</b> ms</span>`);
+    }
+    if (typeof summary.p95_ms === 'number' && Number.isFinite(summary.p95_ms)) {
+      summaryParts.push(`<span>p95 <b>${fmtNum(summary.p95_ms)}</b> ms</span>`);
+    }
+    const endpoints = Array.isArray(recent.top_endpoints)
+      ? recent.top_endpoints.filter((item) => item && item.endpoint)
+      : [];
+    if (endpoints.length) {
+      endpointHtml = `<div class="recent-usage-endpoints">${endpoints.map((item) => `<span class="recent-usage-endpoint"><span class="mono">${escapeHtml(item.endpoint)}</span><b>×${fmtNum(item.count)}</b></span>`).join('')}</div>`;
+    }
+  }
+  const summaryHtml = summaryParts.length
+    ? `<div class="recent-usage-summary"><div class="usage-trend-summary">${summaryParts.join('')}</div>${endpointHtml}</div>`
+    : '';
   container.innerHTML = `
     <section class="subcard recent-usage-card">
       <div class="recent-usage-head">
@@ -4066,6 +4360,7 @@ function renderRecentUsage(service, recent) {
           <p class="desc">近 ${windowLabel}内最近 ${fmtNum(rows.length)} 条本地 usage_logs 记录（时间按本地时区显示）。</p>
         </div>
       </div>
+      ${summaryHtml}
       <div class="recent-usage-table-wrap">
         <table class="recent-usage-table">
           <colgroup>
@@ -4898,6 +5193,21 @@ async function refresh(options = {}) {
   }
 }
 
+async function forceRefreshConsole() {
+  try {
+    await refresh({ force: true });
+    setDashboardError('');
+    return true;
+  } catch (error) {
+    if (error.message === 'Unauthorized') {
+      showLogin();
+      return false;
+    }
+    showToast(`刷新失败：${error.message}`, 'error');
+    return false;
+  }
+}
+
 async function refreshFromStamp(button) {
   if (button?.disabled) return;
   const previousText = button ? button.textContent : '';
@@ -4906,15 +5216,8 @@ async function refreshFromStamp(button) {
     button.textContent = '刷新中…';
   }
   try {
-    await refresh({ force: true });
-    setDashboardError('');
-  } catch (error) {
-    if (error.message === 'Unauthorized') {
-      showLogin();
-      return;
-    }
-    if (button) button.textContent = previousText || '刷新失败';
-    showToast(`刷新失败：${error.message}`, 'error');
+    const ok = await forceRefreshConsole();
+    if (!ok && button) button.textContent = previousText || '刷新失败';
   } finally {
     if (button) button.disabled = false;
   }
@@ -5421,6 +5724,11 @@ async function copyTokenById(service, tokenId, button) {
 }
 
 document.addEventListener('keydown', (event) => {
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && (event.key === 'k' || event.key === 'K')) {
+    event.preventDefault();
+    toggleCommandPalette();
+    return;
+  }
   if (handleSegmentedControlKey(event)) {
     return;
   }
@@ -5428,6 +5736,10 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.key !== 'Escape') return;
+  if (isShellVisible('command-palette')) {
+    closeCommandPalette();
+    return;
+  }
   if (isShellVisible('app-dialog')) {
     closeAppDialog(false);
     return;
@@ -5455,6 +5767,9 @@ document.addEventListener('visibilitychange', () => {
 
 applyTheme(activeTheme);
 renderServiceShells();
+document.querySelectorAll('.palette-kbd').forEach((node) => {
+  node.textContent = isMacPlatform() ? '⌘K' : 'Ctrl K';
+});
 
 async function initConsole() {
   if (INITIAL_AUTHENTICATED) {
