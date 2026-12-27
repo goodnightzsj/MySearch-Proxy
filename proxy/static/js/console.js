@@ -3421,6 +3421,7 @@ function renderServiceShells() {
         <div class="overview-failures" id="overview-failures"></div>
         <div class="overview-grid" id="overview-grid"></div>
         <div id="trend-overview" class="usage-trend-shell"></div>
+        <div id="recent-usage-overview" class="recent-usage-shell"></div>
         <div id="overview-access"></div>
       </div>
     </section>
@@ -3652,6 +3653,7 @@ function renderServiceShells() {
         <section class="workspace-tab-panel is-active" id="workspace-social-overview" role="tabpanel" aria-labelledby="workspace-social-tab-overview" aria-hidden="false" data-workspace-panel="overview">
           <div class="stats-grid" id="overview-social"></div>
           <div class="subcard social-board" id="social-board"></div>
+          <div id="trend-social" class="usage-trend-shell"></div>
           <div id="recent-usage-social" class="recent-usage-shell"></div>
         </section>
         <section class="workspace-tab-panel hidden" id="workspace-social-integration" role="tabpanel" aria-labelledby="workspace-social-tab-integration" aria-hidden="true" data-workspace-panel="integration">
@@ -3818,6 +3820,31 @@ function setActiveService(service, options = {}) {
   }
 }
 
+function getWorkspaceSparkline(service, services, social) {
+  const payload = service === 'social' ? social : (services || {})[service];
+  const trend = Array.isArray(payload?.trend) ? payload.trend : [];
+  if (!trend.length) return null;
+  const days = trend.slice(-14).map((item) => {
+    const success = Math.max(0, Number(item?.success) || 0);
+    const failed = Math.max(0, Number(item?.failed) || 0);
+    return { date: String(item?.date || ''), total: success + failed };
+  });
+  const peak = days.reduce((best, day) => Math.max(best, day.total), 0);
+  const total = days.reduce((sum, day) => sum + day.total, 0);
+  return { days, peak, total };
+}
+
+function renderOverviewSparkline(service, services, social) {
+  const spark = getWorkspaceSparkline(service, services, social);
+  if (!spark) return '';
+  const label = `近 ${spark.days.length} 天调用共 ${fmtNum(spark.total)} 次${spark.peak ? `，峰值 ${fmtNum(spark.peak)} 次` : ''}`;
+  const bars = spark.days.map((day) => {
+    const height = spark.peak ? Math.round((day.total / spark.peak) * 100) : 0;
+    return `<i class="overview-spark-bar${day.total ? '' : ' is-zero'}" style="height: ${Math.max(height, 6)}%"></i>`;
+  }).join('');
+  return `<div class="overview-card-spark" role="img" aria-label="${escapeHtml(label)}">${bars}</div>`;
+}
+
 function renderSystemOverview(services = latestServices, social = latestSocial, mysearch = latestMySearch) {
   const alerts = document.getElementById('overview-alerts');
   if (!alerts) return;
@@ -3893,6 +3920,7 @@ function renderSystemOverview(services = latestServices, social = latestSocial, 
             <div><dt>今日调用</dt><dd>${fmtNum(snapshot.todayCount ?? 0)}</dd></div>
             <div><dt>Token</dt><dd>${fmtNum(snapshot.tokensCount ?? 0)}</dd></div>
           </dl>
+          ${renderOverviewSparkline(item.name, services, social)}
           <div class="overview-card-foot">${escapeHtml(foot)}</div>
           <button class="btn btn-soft btn-sm overview-card-action" type="button" onclick="setActiveService('${item.name}')">进入工作台</button>
         </article>`;
@@ -3900,6 +3928,7 @@ function renderSystemOverview(services = latestServices, social = latestSocial, 
   }
 
   renderUsageTrend('overview', latestOverview);
+  renderRecentUsage('overview', latestOverview?.recent_usage);
 
   const live = document.getElementById('overview-live-meta');
   if (live) {
@@ -4416,6 +4445,9 @@ function setUsageTrendDays(days) {
   if (typeof latestOverview === 'object' && latestOverview && document.getElementById('trend-overview')) {
     renderUsageTrend('overview', latestOverview);
   }
+  if (typeof latestSocial === 'object' && latestSocial && document.getElementById('trend-social')) {
+    renderUsageTrend('social', latestSocial);
+  }
 }
 
 function formatUsageWindow(hours) {
@@ -4649,6 +4681,7 @@ function renderOverview(service, payload) {
 }
 
 function renderSocialWorkspace(social) {
+  renderUsageTrend('social', social);
   renderRecentUsage('social', social?.recent_usage);
   const stats = social?.stats || {};
   const isV3Admin = social?.admin_api_version === 'v3' || stats.schema === 'grok2api_v3_accounts';

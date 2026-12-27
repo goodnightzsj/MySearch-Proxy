@@ -96,6 +96,35 @@ class UsageTrendTests(unittest.TestCase):
         self.assertEqual(len(empty), 14)
         self.assertTrue(all(item["total"] == 0 for item in empty))
 
+    def test_exact_service_filter_for_social_trend(self) -> None:
+        self._seed()
+        # exact_service=True 严格按 service 过滤：只统计 service='mysearch' 的记录（Social 趋势用）。
+        exact = self.db.get_usage_trend(days=14, service="mysearch", exact_service=True)
+        self.assertEqual(sum(item["total"] for item in exact), 1)
+        self.assertEqual(exact[-1]["success"], 1)
+        tavily_exact = self.db.get_usage_trend(days=14, service="tavily", exact_service=True)
+        self.assertEqual(sum(item["total"] for item in tavily_exact), 5)
+        with self.assertRaises(ValueError):
+            self.db.get_usage_trend(days=14, service="nope", exact_service=True)
+
+    def test_endpoint_filter_narrows_trend(self) -> None:
+        conn = self.db.get_conn()
+        now = self.now.strftime("%Y-%m-%d %H:%M:%S")
+        for service, endpoint in (("mysearch", "social/search"), ("mysearch", "/api/search"), ("tavily", "search")):
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at)"
+                " VALUES (?, NULL, ?, 1, 10, ?)",
+                (service, endpoint, now),
+            )
+        conn.commit()
+        social = self.db.get_usage_trend(
+            days=14, service="mysearch", exact_service=True, endpoint="social/search",
+        )
+        self.assertEqual(sum(item["total"] for item in social), 1)
+        self.assertEqual(social[-1]["success"], 1)
+        mysearch_only = self.db.get_usage_trend(days=14, service="mysearch", exact_service=True)
+        self.assertEqual(sum(item["total"] for item in mysearch_only), 2)
+
     def test_days_are_clamped(self) -> None:
         self.assertEqual(len(self.db.get_usage_trend(days=0)), 1)
         self.assertEqual(len(self.db.get_usage_trend(days=500)), 90)

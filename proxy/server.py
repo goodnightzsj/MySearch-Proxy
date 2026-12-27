@@ -1360,6 +1360,9 @@ async def build_social_dashboard():
         "upstream_visibility": visibility,
         "error": state["error"],
         # Social 搜索记在 usage_logs.service="mysearch"、endpoint="social/search" 下。
+        "trend": db.get_usage_trend(
+            days=USAGE_TREND_DAYS, service="mysearch", exact_service=True, endpoint="social/search",
+        ),
         "recent_usage": db.get_recent_usage_logs(
             service="mysearch", limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS,
             exact_service=True, endpoint="social/search",
@@ -2682,12 +2685,13 @@ async def stats(request: Request, _=Depends(verify_admin)):
 
 @app.get("/api/overview")
 async def overview(_=Depends(verify_admin)):
-    """全站每日用量趋势与近 7 天失败原因分布（全部 service，含记在 mysearch 下的 Social 搜索）。
+    """全站每日用量趋势、跨工作台最近调用与近 7 天失败原因分布（全部 service，含记在 mysearch 下的 Social 搜索）。
 
     独立于 /api/stats：/api/stats 的顶层键集合是既有契约（见 tests/test_scoped_stats.py）。
     """
     return {
         "trend": db.get_usage_trend(days=USAGE_TREND_DAYS),
+        "recent_usage": db.get_recent_usage_logs(limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS),
         "failures": db.get_usage_failures(hours=USAGE_FAILURE_HOURS, limit=USAGE_FAILURE_LIMIT),
     }
 

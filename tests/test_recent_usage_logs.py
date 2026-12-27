@@ -232,6 +232,11 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
         recent = payload["recent_usage"]
         self.assertEqual(recent["hours"], server.RECENT_USAGE_HOURS)
         self.assertEqual([row["endpoint"] for row in recent["rows"]], ["social/search"])
+        trend = payload["trend"]
+        self.assertEqual(len(trend), server.USAGE_TREND_DAYS)
+        # Social 趋势严格按 service=mysearch 过滤：/api/search（同为 mysearch 记录）与 tavily 都不计入。
+        self.assertEqual(sum(item["total"] for item in trend), 1)
+        self.assertEqual(trend[-1]["success"], 1)
 
 
 if __name__ == "__main__":

@@ -175,6 +175,45 @@ renderUsageTrend('tavily', {trend: build(46, 4, 55, 8)});
 assert.ok(root.innerHTML.includes('较前 7 天 <b>↑ 100%</b>'));
 """)
 
+    def test_social_trend_renders_and_range_toggle_rerenders_it(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        self.assertIn('id="trend-social" class="usage-trend-shell"', source)
+        self.assertIn("renderUsageTrend('social', social);", source)
+        self.assertIn("renderUsageTrend('social', latestSocial);", source)
+        functions = []
+        for name in ("formatTrendDate", "niceTrendMax", "renderUsageTrend", "setUsageTrendDays"):
+            match = re.search(rf"^function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            functions.append(source[start:end])
+        harness = r"""
+const assert = require('node:assert/strict');
+const containers = {'trend-social': {innerHTML: ''}};
+const document = {getElementById: id => containers[id] || null};
+const fmtNum = value => Number(value).toLocaleString('en-US');
+const escapeHtml = value => String(value ?? '');
+const localStorage = {store: {}, setItem(key, value) { this.store[key] = value; }};
+const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
+let usageTrendDays = 14;
+const SERVICE_META = {tavily: {label: 'Tavily'}};
+const latestServices = {};
+const latestMySearch = {};
+const latestSocial = {trend: Array.from({length: 30}, (_, index) => ({
+  date: `2026-12-${String(index + 1).padStart(2, '0')}`, success: index === 29 ? 6 : 0, failed: 0,
+}))};
+"""
+        scenario = r"""
+renderUsageTrend('social', latestSocial);
+assert.equal((containers['trend-social'].innerHTML.match(/class="trend-col[ "]/g) || []).length, 14);
+assert.ok(containers['trend-social'].innerHTML.includes('14 天合计 <b>6</b> 次'));
+setUsageTrendDays(7);
+assert.equal((containers['trend-social'].innerHTML.match(/class="trend-col[ "]/g) || []).length, 7, 'social trend follows range toggle');
+"""
+        script = harness + "\n".join(functions) + "\n" + scenario
+        result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_format_trend_date_shortens_iso_dates(self) -> None:
         self.run_console(("formatTrendDate",), r"""
 assert.equal(formatTrendDate('2026-12-27'), '12-27');

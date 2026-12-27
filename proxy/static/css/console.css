@@ -2120,6 +2120,24 @@ button.overview-failure-chip:focus-visible { outline: 2px solid var(--accent); o
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.overview-card-spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 30px;
+  border-bottom: 1px solid var(--border);
+}
+.overview-spark-bar {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--card-accent, var(--accent));
+  opacity: 0.82;
+}
+.overview-spark-bar.is-zero {
+  background: var(--border-strong);
+  opacity: 0.45;
+}
 .overview-card-foot {
   padding-top: 8px;
   border-top: 1px dashed var(--border);

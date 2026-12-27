@@ -147,10 +147,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 命令面板与窗口聚合（第八轮）：`images/console-after-palette-light-1440.png`、
   `images/console-after-palette-dark.png`、`images/console-after-palette-mobile-390.png`、
   `images/console-after-trend-delta-1440.png`、`images/console-after-recent-summary-1440.png`
+- 总览 sparkline 与跨工作台最近调用（第十轮）：`images/console-after-overview-sparklines-1440.png`、
+  `images/console-after-overview-recent-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,497 项全部通过（第九轮后；见
+- `python -m unittest discover -s tests`：1,501 项全部通过（第十轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -498,3 +500,40 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `setActiveService('social')` push `#/social`、切 tab replace `#/social/integration`、`history.back()`
   还原 `#/firecrawl/keys` + API Key 分区、趋势图 ←/→ 焦点与 tooltip、`/mysearch#/install` 深链、复制链接 toast。
 - 资源版本 `?v=console-redesign-12`。
+
+
+## 12. 第十轮（2026-12-28 凌晨）：总览卡片 sparkline、跨工作台最近调用与 Social 趋势卡
+
+### 12.1 后端
+
+- `get_usage_trend(days, service=None, token_ids=None, exact_service=False, endpoint=None)`：
+  新增 `exact_service` 与 `endpoint` 过滤（与 `get_recent_usage_logs` 同语义；`service="mysearch"`
+  默认仍不按 service 过滤）。
+- `build_social_dashboard` 增加 `trend`：`get_usage_trend(days=USAGE_TREND_DAYS, service="mysearch",
+  exact_service=True, endpoint="social/search")`，与 Social 最近调用同口径。
+- `GET /api/overview` 增加 `recent_usage`（无 service 过滤 → 跨工作台最近 10 条 + 窗口聚合），
+  响应为 `{"trend", "recent_usage", "failures"}`。
+
+### 12.2 前端
+
+- 总览卡片：`getWorkspaceSparkline(service, services, social)` 从各工作台 `trend` 取最近 14 天，
+  `renderOverviewSparkline` 渲染 `.overview-card-spark`（`role="img"` + aria-label「近 N 天调用共 X 次，峰值 Y 次」，
+  柱色取卡片 `--card-accent`，零调用日为 `is-zero` 基线短柱）。
+- 总览新增 `#recent-usage-overview`（`#trend-overview` 与 `#overview-access` 之间），
+  `renderSystemOverview` 调用 `renderRecentUsage('overview', latestOverview?.recent_usage)`，复用既有汇总条与表格样式。
+- Social 状态 tab 新增 `#trend-social`（`#social-board` 与 `#recent-usage-social` 之间），
+  `renderSocialWorkspace` 入口调用 `renderUsageTrend('social', social)`；`setUsageTrendDays` 同步重渲染 Social 趋势。
+- CSS：`.overview-card-spark` / `.overview-spark-bar` / `.is-zero`。
+
+### 12.3 测试与验证
+
+- `tests/test_usage_trend.py` 增 `exact_service` 与 `endpoint` 过滤（+2 项，共 6 项）；
+  `tests/test_overview_endpoint.py` 断言 `{"trend","recent_usage","failures"}` 与跨工作台 recent_usage 聚合；
+  `tests/test_recent_usage_logs.py` 补 Social dashboard `trend`（仅 social/search）；
+  `tests/test_console_overview.py` 补 sparkline 渲染与边界（缺失/短窗口/全零，+1 项）与总览最近调用卡；
+  `tests/test_console_usage_trend.py` 补 Social 趋势卡与范围切换（+1 项，共 9 项）。
+- 全量 **Ran 1501 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 132/132；
+  axe-core 1440 overview / social 0 违规；Playwright 走查总览卡片 sparkline（3 张卡片各 14 柱）、
+  总览最近调用（汇总条 + 3 端点 chip + 10 行）、Social 趋势空态与范围切换。
+- 截图：`images/console-after-overview-sparklines-1440.png`、`images/console-after-overview-recent-1440.png`。
+- 资源版本 `?v=console-redesign-13`。

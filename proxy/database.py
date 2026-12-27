@@ -1138,11 +1138,13 @@ def get_usage_stats(token_id=None, service=None):
         pass  # connection reused via thread-local
 
 
-def get_usage_trend(days=14, service=None, token_ids=None):
+def get_usage_trend(days=14, service=None, token_ids=None, exact_service=False, endpoint=None):
     """最近 days 天（UTC，含今天）的每日用量，缺失日期补零。
 
     每项为 {"date", "success", "failed", "total"}，按日期升序。
     过滤语义与 get_usage_stats 一致：service="mysearch" 不按 service 过滤；
+    exact_service=True 时严格按 service 过滤，endpoint 可选再按端点精确过滤
+    （Social 趋势取 service="mysearch" 且 endpoint="social/search" 的记录）；
     传入 token_ids 时只统计这些 token 的记录（空列表返回全零，不查库）。
     """
     days = max(1, min(int(days), 90))
@@ -1156,9 +1158,12 @@ def get_usage_trend(days=14, service=None, token_ids=None):
         if ids is not None:
             filters.append("token_id IN (" + ",".join("?" * len(ids)) + ")")
             params.extend(ids)
-        elif service and service != "mysearch":
+        elif service and (exact_service or service != "mysearch"):
             filters.append("service = ?")
-            params.append(normalize_service(service))
+            params.append(normalize_token_service(service) if exact_service else normalize_service(service))
+        if endpoint:
+            filters.append("endpoint = ?")
+            params.append(endpoint)
         conn = get_conn()
         rows = conn.execute(
             "SELECT substr(created_at, 1, 10) AS day,"

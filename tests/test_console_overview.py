@@ -39,16 +39,16 @@ const healthyServices = () => ({
   tavily: {
     routing: {mode: 'auto', effective_mode: 'upstream', mode_source: 'auto_upstream', upstream_api_key_configured: true},
     upstream_summary: {available: true, active_keys: 60, total_keys: 60, total_quota_remaining: 59952},
-    keys_active: 0, keys_total: 0, tokens: [], overview: {today_count: 7},
+    keys_active: 0, keys_total: 0, tokens: [], overview: {today_count: 7}, trend: makeTrend(),
   },
   firecrawl: {
     keys_active: 3, keys_total: 3, tokens: [{}, {}], overview: {today_count: 1},
-    real_quota: {total_remaining: 993},
+    real_quota: {total_remaining: 993}, trend: makeTrend(),
   },
-  exa: {keys_active: 2, keys_total: 2, tokens: [{}], overview: {today_count: 0}},
+  exa: {keys_active: 2, keys_total: 2, tokens: [{}], overview: {today_count: 0}, trend: makeTrend()},
 });
 const healthySocial = () => ({
-  mode: 'upstream', accepted_token_count: 1,
+  mode: 'upstream', accepted_token_count: 1, trend: makeTrend(),
   upstream_visibility: {
     can_proxy_search: true, upstream_api_key_count: 1, upstream_available_key_count: 1,
     accepted_token_count: 1, admin_connected: false, level: 'basic',
@@ -132,18 +132,30 @@ assert.ok(signal.summary.includes('其余工作台运行正常'));
     def test_render_system_overview_alerts_cards_trend_and_access(self) -> None:
         harness = HARNESS + r"""
 const elements = {};
-for (const id of ['overview-alerts', 'overview-failures', 'overview-grid', 'overview-live-meta', 'overview-access', 'trend-overview']) {
+for (const id of ['overview-alerts', 'overview-failures', 'overview-grid', 'overview-live-meta', 'overview-access', 'trend-overview', 'recent-usage-overview']) {
   elements[id] = {innerHTML: '', textContent: ''};
 }
 const document = {getElementById: id => elements[id] || null};
-latestOverview = {trend: makeTrend()};
+latestOverview = {
+  trend: makeTrend(),
+  recent_usage: {
+    hours: 168,
+    summary: {total: 3, success: 2, failed: 1, p50_ms: 100, p95_ms: 200},
+    top_endpoints: [{endpoint: '/api/search', count: 3}],
+    rows: [{id: 1, service: 'tavily', endpoint: '/api/search', success: true, latency_ms: 90,
+      created_at: '2026-12-27T00:00:00Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''}],
+  },
+};
 """
         self.run_console(
-            SIGNAL_FUNCTIONS + ("renderSystemOverview", "renderUsageTrend", "formatTrendDate", "niceTrendMax"),
+            SIGNAL_FUNCTIONS + (
+                "renderSystemOverview", "renderUsageTrend", "formatTrendDate", "niceTrendMax",
+                "renderRecentUsage", "formatUsageWindow", "getWorkspaceSparkline", "renderOverviewSparkline",
+            ),
             r"""
 const services = healthyServices();
-services.firecrawl = {keys_active: 0, keys_total: 0, tokens: [], overview: {}, real_quota: {total_remaining: 993}};
-const social = {mode: 'upstream', accepted_token_count: 0, upstream_visibility: {can_proxy_search: false, level: 'none'}};
+services.firecrawl = {keys_active: 0, keys_total: 0, tokens: [], overview: {}, real_quota: {total_remaining: 993}, trend: makeTrend()};
+const social = {mode: 'upstream', accepted_token_count: 0, trend: makeTrend(), upstream_visibility: {can_proxy_search: false, level: 'none'}};
 const mysearch = {token_count: 1, overview: {today_count: 2, today_success: 2, month_count: 18}};
 renderSystemOverview(services, social, mysearch);
 
@@ -165,6 +177,11 @@ assert.ok(grid.includes("setActiveService('tavily')"));
 assert.ok(grid.includes('进入工作台'));
 assert.ok(!grid.includes('NaN') && !grid.includes('undefined'));
 
+// 每张工作台卡片带近 14 天 sparkline（aria-label 概括总量与峰值）。
+assert.equal((grid.match(/class="overview-card-spark"/g) || []).length, 4);
+assert.equal((grid.match(/class="overview-spark-bar/g) || []).length, 56, '4 cards x 14 bars');
+assert.ok(grid.includes('aria-label="近 14 天调用共 329 次，峰值 30 次"'));
+
 const live = elements['overview-live-meta'].textContent;
 assert.ok(live.includes('已接通 2 / 4 个工作台'));
 assert.ok(live.includes('2 项需要关注'));
@@ -180,6 +197,11 @@ assert.ok(trend.includes('全站近 14 天用量'));
 assert.ok(trend.includes('全部工作台（含 Social）'));
 assert.equal((trend.match(/class="trend-col[ "]/g) || []).length, 14);
 
+const recent = elements['recent-usage-overview'].innerHTML;
+assert.ok(recent.includes('近 7 天共 <b>3</b> 次'));
+assert.ok(recent.includes('p50 <b>100</b> ms') && recent.includes('p95 <b>200</b> ms'));
+assert.ok(recent.includes('×3') && recent.includes('/api/search'));
+
 renderSystemOverview(healthyServices(), healthySocial(), {token_count: 0, overview: {}});
 assert.equal(elements['overview-alerts'].innerHTML, '', 'healthy workspaces render no alerts');
 assert.equal(elements['overview-failures'].innerHTML, '', 'no failures hides the failure block');
@@ -187,6 +209,27 @@ assert.ok(elements['overview-live-meta'].textContent.includes('全部运行正�
 assert.ok(elements['overview-access'].innerHTML.includes('还没有通用 Token'));
 """,
             harness=harness,
+        )
+
+    def test_overview_sparkline_handles_missing_short_and_empty_trends(self) -> None:
+        self.run_console(
+            ("getWorkspaceSparkline", "renderOverviewSparkline"),
+            r"""
+assert.equal(getWorkspaceSparkline('tavily', {}, {}), null, 'missing trend yields no sparkline');
+assert.equal(renderOverviewSparkline('tavily', {}, {}), '');
+const short = getWorkspaceSparkline('firecrawl', {firecrawl: {trend: [{date: 'd1', success: 2, failed: 1}, {date: 'd2', success: 0, failed: 0}]}}, {});
+assert.equal(short.days.length, 2);
+assert.equal(short.total, 3);
+assert.equal(short.peak, 3);
+const shortHtml = renderOverviewSparkline('firecrawl', {firecrawl: {trend: [{date: 'd1', success: 2, failed: 1}, {date: 'd2', success: 0, failed: 0}]}}, {});
+assert.ok(shortHtml.includes('aria-label="近 2 天调用共 3 次，峰值 3 次"'));
+assert.ok(shortHtml.includes('style="height: 100%"'));
+assert.ok(shortHtml.includes('overview-spark-bar is-zero') && shortHtml.includes('style="height: 6%"'), 'zero day keeps a baseline stub');
+const zeros = renderOverviewSparkline('social', {}, {trend: Array.from({length: 14}, (_, i) => ({date: `d${i}`, success: 0, failed: 0}))});
+assert.ok(zeros.includes('aria-label="近 14 天调用共 0 次"'), 'all-zero window omits peak text');
+assert.ok(!zeros.includes('峰值'));
+assert.ok(!zeros.includes('NaN') && !zeros.includes('undefined'));
+""",
         )
 
     def test_overview_failures_block_renders_service_chips(self) -> None:
@@ -205,7 +248,10 @@ latestOverview = {
 };
 """
         self.run_console(
-            SIGNAL_FUNCTIONS + ("renderSystemOverview", "renderUsageTrend", "formatTrendDate", "niceTrendMax", "formatUsageWindow"),
+            SIGNAL_FUNCTIONS + (
+                "renderSystemOverview", "renderUsageTrend", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
+                "renderRecentUsage", "getWorkspaceSparkline", "renderOverviewSparkline",
+            ),
             r"""
 renderSystemOverview(healthyServices(), healthySocial(), {token_count: 1, overview: {}});
 const html = elements['overview-failures'].innerHTML;

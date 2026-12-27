@@ -338,9 +338,9 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 
 控制台以「工作台」组织：左侧是工作台导航（总览 / Tavily / Exa / Firecrawl / Social / X），右侧一次只展开当前工作台：
 
-- 总览：跨工作台状态提醒、近 7 天失败原因、各工作台卡片、全站用量趋势（7 / 14 / 30 天，带上一周期环比）与 MySearch 接入条
+- 总览：跨工作台状态提醒、近 7 天失败原因、各工作台卡片（含近 14 天用量 sparkline）、全站用量趋势（7 / 14 / 30 天，带上一周期环比）、跨工作台最近调用（窗口聚合 + 最近 10 条）与 MySearch 接入条
 - Provider 工作台（Tavily / Exa / Firecrawl）：概览、Token、API Key 三个分区，概览里含用量趋势与最近调用（近 7 天汇总 + p50 / p95 耗时 + 最近 10 条）
-- Social / X：状态（含最近调用）与接线两个分区
+- Social / X：状态（含 Social 用量趋势与最近调用）与接线两个分区
 - 命令面板：`⌘K` / `Ctrl+K` 或导航栏「搜索」按钮打开，可切换工作台与分区、执行刷新 / 主题 / 设置 / 请求诊断 / 复制当前视图链接，并按名称直达 Token 详情
 - URL 深链：控制台地址栏 hash 与当前工作台 / 分区同步（如 `#/firecrawl/keys`、`#/social/integration`、`#/overview`），刷新、收藏或浏览器前进后退可还原；`/mysearch` 同步分区（`#/config`、`#/install`、`#/tokens`）
 - 趋势图支持键盘逐日浏览：Tab 进入图表后用方向键 / Home / End 在柱间移动并显示当日 tooltip
@@ -392,7 +392,7 @@ ADMIN_SESSION_MAX_AGE=2592000
 - `GET /api/stats`
   - 顶层键固定为 `services` / `social` / `mysearch` / `meta`；各工作台 payload 含 `trend`（60 天 UTC 日用量）与 `recent_usage`（近 7 天汇总 + 最近 10 条，不含凭证）。
 - `GET /api/overview`
-  - 总览专用：全站 `trend`（60 天，含所有 service）与近 7 天失败原因聚合 `failures`（`{hours, total, reasons: [{service, reason, count}]}`）。
+  - 总览专用：全站 `trend`（60 天，含所有 service）、跨工作台 `recent_usage`（近 7 天窗口聚合 + 最近 10 条）与近 7 天失败原因聚合 `failures`（`{hours, total, reasons: [{service, reason, count}]}`）。
 - `GET /api/diagnostics`
   - 当前工作台的请求诊断（逻辑请求 / 物理尝试 / 最近请求与失败原因）。
 - `GET /api/settings`

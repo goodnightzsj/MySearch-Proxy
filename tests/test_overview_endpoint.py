@@ -79,7 +79,7 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         response = await self.get_overview({"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(set(payload), {"trend", "failures"})
+        self.assertEqual(set(payload), {"trend", "recent_usage", "failures"})
         trend = payload["trend"]
         self.assertEqual(len(trend), server.USAGE_TREND_DAYS)
         dates = [item["date"] for item in trend]
@@ -90,6 +90,14 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trend[-1], {"date": dates[-1], "success": 3, "failed": 2, "total": 5})
         five_days_ago = (self.now - timedelta(days=5)).strftime("%Y-%m-%d")
         self.assertEqual(trend[dates.index(five_days_ago)]["total"], 1)
+        recent = payload["recent_usage"]
+        self.assertEqual(recent["hours"], server.RECENT_USAGE_HOURS)
+        self.assertEqual(len(recent["rows"]), 7, "only calls inside the 7-day window, across all services")
+        self.assertEqual({row["service"] for row in recent["rows"]}, {"tavily", "firecrawl", "exa", "mysearch"})
+        self.assertEqual(recent["summary"], {
+            "total": 7, "success": 4, "failed": 3, "p50_ms": 10, "p95_ms": 10,
+        })
+        self.assertEqual(recent["top_endpoints"], [{"endpoint": "/x", "count": 7}])
         failures = payload["failures"]
         self.assertEqual(failures["hours"], server.USAGE_FAILURE_HOURS)
         self.assertEqual(failures["total"], 3)
