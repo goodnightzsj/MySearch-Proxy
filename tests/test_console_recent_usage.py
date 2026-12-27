@@ -12,7 +12,11 @@ CONSOLE = REPO_ROOT / "proxy/static/js/console.js"
 
 HARNESS = r"""
 const assert = require('node:assert/strict');
-const containers = {'recent-usage-tavily': {innerHTML: ''}};
+const containers = {
+  'recent-usage-tavily': {innerHTML: ''},
+  'recent-usage-social': {innerHTML: ''},
+  'recent-usage-overview': {innerHTML: ''},
+};
 const document = {getElementById: id => containers[id] || null};
 const fmtNum = value => Number(value ?? 0).toLocaleString('en-US');
 const escapeHtml = value => String(value ?? '')
@@ -58,6 +62,9 @@ assert.ok(html.includes('880 ms') && html.includes('376 ms'));
 assert.ok(html.includes('upstream_error') && html.includes('HTTP 502'));
 assert.ok(html.includes('demo-bot'));
 assert.ok(html.includes('onclick="openRequestDiagnostics()"'), 'header links to request diagnostics');
+assert.ok(html.includes('href="/api/usage/export.csv?days=7&service=tavily"'), 'header links to CSV export');
+assert.ok(html.includes('下载') || html.includes('download'), 'export link downloads the file');
+assert.ok(html.includes('导出 CSV'));
 assert.ok(html.includes('T(2026-12-22T00:22:14Z)'));
 for (const label of ['时间', '端点', '结果', '耗时', '失败原因', 'Token']) {
   assert.ok(html.includes(`data-label="${label}"`), `mobile label ${label}`);
@@ -125,6 +132,12 @@ renderRecentUsage('tavily', {hours: 24, rows: []});
 assert.ok(containers['recent-usage-tavily'].innerHTML.includes('近 1 天内没有本地 usage_logs 记录'));
 assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-table'));
 assert.ok(containers['recent-usage-tavily'].innerHTML.includes('onclick="openRequestDiagnostics()"'), 'empty state still links to diagnostics');
+assert.ok(containers['recent-usage-tavily'].innerHTML.includes('/api/usage/export.csv?days=7&service=tavily'), 'empty state still offers export');
+
+renderRecentUsage('social', {hours: 168, rows: []});
+assert.ok(containers['recent-usage-social'].innerHTML.includes('service=social'), 'social exports its own scope');
+renderRecentUsage('overview', {hours: 168, rows: []});
+assert.ok(containers['recent-usage-overview'].innerHTML.includes('service=all'), 'overview exports all services');
 renderRecentUsage('tavily', {});
 assert.ok(containers['recent-usage-tavily'].innerHTML.includes('近 7 天内没有本地 usage_logs 记录'));
 renderRecentUsage('firecrawl', {rows: []});  // 容器不存在时不报错
@@ -161,7 +174,7 @@ assert.equal(formatUsageWindow(36), '36 小时');
                     break
             index += 1
         block = css[media_start:index + 1]
-        for selector in (".recent-usage-table thead", ".overview-alert", ".overview-access-stats", ".command-palette-foot"):
+        for selector in (".recent-usage-table thead", ".overview-alert", ".overview-access-stats", ".command-palette-foot", ".shortcut-help-shell"):
             self.assertIn(selector, block)
         self.assertNotIn("hero-focus-stamp {\n    display: none", block, '移动端保留刷新按钮')
         self.assertIn(".ops-current .hero-focus-stamp", block)

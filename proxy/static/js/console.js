@@ -175,7 +175,7 @@ let usageTrendDays = (() => {
   return [7, 14, 30].includes(stored) ? stored : 14;
 })();
 const overlayFocusMemory = {};
-const OVERLAY_PRIORITY = ['command-palette', 'app-dialog', 'detail-drawer', 'settings-modal'];
+const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'settings-modal'];
 
 function isShellVisible(id) {
   const element = document.getElementById(id);
@@ -398,6 +398,30 @@ function getCommandPaletteItems() {
     keywords: 'settings config 设置 配置',
     run: () => openSettingsModal(),
   });
+  items.push({
+    id: 'action-settings-tavily',
+    group: '动作',
+    label: '打开 Tavily 设置',
+    hint: '路由与上游 Gateway',
+    keywords: 'settings tavily 设置 路由 上游 gateway',
+    run: () => openSettingsModal('tavily'),
+  });
+  items.push({
+    id: 'action-settings-social',
+    group: '动作',
+    label: '打开 Social / X 设置',
+    hint: '模式、模型与 key 池',
+    keywords: 'settings social x 设置 模型 key',
+    run: () => openSettingsModal('social'),
+  });
+  items.push({
+    id: 'action-shortcuts',
+    group: '动作',
+    label: '查看键盘快捷键',
+    hint: '?',
+    keywords: 'shortcuts keyboard help 快捷键 帮助 键盘',
+    run: () => openShortcutHelp(),
+  });
   if (PAGE_KIND === 'console') {
     items.push({
       id: 'action-copy-link',
@@ -578,6 +602,35 @@ function runCommandPaletteItem(index) {
   } catch (error) {
     showToast(`命令执行失败：${error.message}`, 'error');
   }
+}
+
+// 键盘快捷键说明（? 或命令面板打开）。
+function isEditableTarget(target) {
+  if (!target || typeof target.closest !== 'function') return false;
+  return Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
+}
+
+function openShortcutHelp() {
+  if (!isShellVisible('dashboard')) return;
+  const shell = document.getElementById('shortcut-help');
+  if (!shell || !shell.classList.contains('hidden')) return;
+  rememberOverlayFocus('shortcut-help');
+  shell.classList.remove('hidden');
+  syncOverlayState();
+  focusOverlay('shortcut-help');
+}
+
+function closeShortcutHelp() {
+  const shell = document.getElementById('shortcut-help');
+  if (!shell || shell.classList.contains('hidden')) return;
+  shell.classList.add('hidden');
+  syncOverlayState();
+  restoreOverlayFocus('shortcut-help');
+}
+
+function toggleShortcutHelp() {
+  if (isShellVisible('shortcut-help')) closeShortcutHelp();
+  else openShortcutHelp();
 }
 
 function getServiceDisplayLabel(service) {
@@ -3385,10 +3438,12 @@ async function loadSettings() {
   }
 }
 
-async function openSettingsModal() {
+async function openSettingsModal(tabName) {
   rememberOverlayFocus('settings-modal');
   document.getElementById('settings-modal').classList.remove('hidden');
-  setActiveSettingsTab(document.querySelector('.settings-tab.is-active')?.dataset.settingsTab || 'console');
+  const allowedTabs = ['console', 'tavily', 'social'];
+  const fallbackTab = document.querySelector('.settings-tab.is-active')?.dataset.settingsTab || 'console';
+  setActiveSettingsTab(allowedTabs.includes(tabName) ? tabName : fallbackTab);
   syncOverlayState();
   focusOverlay('settings-modal');
   await loadSettings();
@@ -3867,7 +3922,10 @@ function renderSystemOverview(services = latestServices, social = latestSocial, 
         <strong>${escapeHtml(item.label)} · ${escapeHtml(item.status)}</strong>
         <span>${escapeHtml(item.summary)}</span>
       </div>
-      <button class="btn btn-soft btn-sm" type="button" onclick="setActiveService('${item.name}')">查看 ${escapeHtml(item.label)}</button>
+      <div class="overview-alert-actions">
+        ${['tavily', 'social'].includes(item.name) ? `<button class="btn btn-soft btn-sm" type="button" onclick="openSettingsModal('${item.name}')">去配置</button>` : ''}
+        <button class="btn btn-soft btn-sm" type="button" onclick="setActiveService('${item.name}')">查看 ${escapeHtml(item.label)}</button>
+      </div>
     </div>`).join('');
 
   const failures = document.getElementById('overview-failures');
@@ -4472,6 +4530,12 @@ function renderRecentUsage(service, recent) {
   if (!container) return;
   const rows = Array.isArray(recent?.rows) ? recent.rows : [];
   const windowLabel = formatUsageWindow(recent?.hours || 168);
+  const exportService = service === 'overview' ? 'all' : service;
+  const exportHref = `/api/usage/export.csv?days=7&service=${encodeURIComponent(exportService)}`;
+  const headerActions = `<div class="recent-usage-actions">
+            <a class="btn btn-soft btn-sm" href="${exportHref}" download title="导出近 7 天 usage_logs 明细（CSV，不含凭证）">导出 CSV</a>
+            <button class="btn btn-soft btn-sm" type="button" onclick="openRequestDiagnostics()">请求诊断</button>
+          </div>`;
   if (!rows.length) {
     container.innerHTML = `
       <section class="subcard recent-usage-card">
@@ -4481,7 +4545,7 @@ function renderRecentUsage(service, recent) {
             <h3>最近调用</h3>
             <p class="desc">近 ${windowLabel}内没有本地 usage_logs 记录；有代理调用后会在这里列出端点、结果、耗时与失败原因。</p>
           </div>
-          <button class="btn btn-soft btn-sm" type="button" onclick="openRequestDiagnostics()">请求诊断</button>
+          ${headerActions}
         </div>
       </section>`;
     return;
@@ -4539,7 +4603,7 @@ function renderRecentUsage(service, recent) {
           <h3>最近调用</h3>
           <p class="desc">近 ${windowLabel}内最近 ${fmtNum(rows.length)} 条本地 usage_logs 记录（时间按本地时区显示）。</p>
         </div>
-        <button class="btn btn-soft btn-sm" type="button" onclick="openRequestDiagnostics()">请求诊断</button>
+        ${headerActions}
       </div>
       ${summaryHtml}
       <div class="recent-usage-table-wrap">
@@ -5911,6 +5975,11 @@ document.addEventListener('keydown', (event) => {
     toggleCommandPalette();
     return;
   }
+  if (event.key === '?' && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {
+    event.preventDefault();
+    toggleShortcutHelp();
+    return;
+  }
   if (handleSegmentedControlKey(event)) {
     return;
   }
@@ -5920,6 +5989,10 @@ document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (isShellVisible('command-palette')) {
     closeCommandPalette();
+    return;
+  }
+  if (isShellVisible('shortcut-help')) {
+    closeShortcutHelp();
     return;
   }
   if (isShellVisible('app-dialog')) {

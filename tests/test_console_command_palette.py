@@ -68,7 +68,8 @@ const setQuickstartTab = tab => { calls.push(['setQuickstartTab', tab]); };
 const openTokenDetail = (service, id) => { calls.push(['openTokenDetail', service, id]); };
 const openKeyDetail = (service, id) => { calls.push(['openKeyDetail', service, id]); };
 const openRequestDiagnostics = () => { calls.push(['openRequestDiagnostics']); };
-const openSettingsModal = () => { calls.push(['openSettingsModal']); };
+const openSettingsModal = tab => { calls.push(['openSettingsModal', tab]); };
+const openShortcutHelp = () => { calls.push(['openShortcutHelp']); };
 const toggleTheme = () => { calls.push(['toggleTheme']); };
 const forceRefreshConsole = () => { calls.push(['forceRefreshConsole']); return Promise.resolve(true); };
 const copyCurrentViewLink = () => { calls.push(['copyCurrentViewLink']); return Promise.resolve(); };
@@ -133,6 +134,7 @@ for (const expected of [
   'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
   'action-refresh', 'action-theme', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
+  'action-settings-tavily', 'action-settings-social', 'action-shortcuts',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
   'key-tavily-11', 'key-tavily-12',
 ]) {
@@ -165,6 +167,18 @@ assert.deepEqual(calls, [['openKeyDetail', 'tavily', 11]]);
 calls.length = 0;
 byId['action-copy-link'].run();
 assert.deepEqual(calls, [['copyCurrentViewLink']]);
+calls.length = 0;
+byId['action-settings'].run();
+assert.deepEqual(calls, [['openSettingsModal', undefined]]);
+calls.length = 0;
+byId['action-settings-tavily'].run();
+assert.deepEqual(calls, [['openSettingsModal', 'tavily']]);
+calls.length = 0;
+byId['action-settings-social'].run();
+assert.deepEqual(calls, [['openSettingsModal', 'social']]);
+calls.length = 0;
+byId['action-shortcuts'].run();
+assert.deepEqual(calls, [['openShortcutHelp']]);
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 
@@ -210,6 +224,8 @@ assert.ok(filterCommandPaletteItems(items, 'REFRESH').some(item => item.id === '
 assert.deepEqual(filterCommandPaletteItems(items, 'alpha').map(item => item.id), ['token-tavily-1']);
 assert.deepEqual(filterCommandPaletteItems(items, 'ops@example').map(item => item.id), ['key-tavily-11']);
 assert.deepEqual(filterCommandPaletteItems(items, 'wxyz').map(item => item.id), ['key-tavily-12'], 'masked key text is searchable');
+assert.ok(filterCommandPaletteItems(items, '快捷键').some(item => item.id === 'action-shortcuts'));
+assert.ok(filterCommandPaletteItems(items, 'tavily 设置').some(item => item.id === 'action-settings-tavily'));
 assert.deepEqual(filterCommandPaletteItems(items, 'social').map(item => item.id).slice(0, 1), ['workspace-social']);
 assert.equal(filterCommandPaletteItems(items, 'zzz-no-match').length, 0);
 """)
@@ -335,7 +351,7 @@ assert.equal(toasts.length, 2);
     def test_overlay_priority_and_shortcut_wiring(self) -> None:
         js = CONSOLE.read_text(encoding="utf-8")
         self.assertIn(
-            "const OVERLAY_PRIORITY = ['command-palette', 'app-dialog', 'detail-drawer', 'settings-modal'];",
+            "const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'settings-modal'];",
             js,
         )
         self.assertIn("(event.metaKey || event.ctrlKey) && !event.altKey && (event.key === 'k' || event.key === 'K')", js)

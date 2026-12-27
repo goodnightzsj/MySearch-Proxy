@@ -341,7 +341,10 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - 总览：跨工作台状态提醒、近 7 天失败原因、各工作台卡片（含近 14 天用量 sparkline）、全站用量趋势（7 / 14 / 30 天，带上一周期环比）、跨工作台最近调用（窗口聚合 + 最近 10 条）与 MySearch 接入条
 - Provider 工作台（Tavily / Exa / Firecrawl）：概览、Token、API Key 三个分区，概览里含用量趋势与最近调用（近 7 天汇总 + p50 / p95 耗时 + 最近 10 条，卡片头可直达请求诊断）
 - Social / X：状态（含 Social 用量趋势与最近调用）与接线两个分区
-- 命令面板：`⌘K` / `Ctrl+K` 或导航栏「搜索」按钮打开，可切换工作台与分区、执行刷新 / 主题 / 设置 / 请求诊断 / 复制当前视图链接，并按名称直达 Token 与 API Key 详情
+- 命令面板：`⌘K` / `Ctrl+K` 或导航栏「搜索」按钮打开，可切换工作台与分区、执行刷新 / 主题 / 设置（含 Tavily / Social 独立设置入口）/ 请求诊断 / 复制当前视图链接，并按名称直达 Token 与 API Key 详情
+- 快捷键说明：按 `?` 或命令面板「查看键盘快捷键」打开快捷键对照表（`Esc` 关闭）
+- 最近调用卡：汇总条 + 端点 chip + 最近 10 条记录；卡片头可「导出 CSV」（`/api/usage/export.csv?days=7&service=…`）或打开「请求诊断」
+- 总览告警条：Tavily / Social 未接通时提供「去配置」直达设置弹窗对应 tab
 - URL 深链：控制台地址栏 hash 与当前工作台 / 分区同步（如 `#/firecrawl/keys`、`#/social/integration`、`#/overview`），刷新、收藏或浏览器前进后退可还原；`/mysearch` 同步分区（`#/config`、`#/install`、`#/tokens`）
 - 趋势图支持键盘逐日浏览：Tab 进入图表后用方向键 / Home / End 在柱间移动并显示当日 tooltip
 - MySearch 接入台（`/mysearch`）：统一接入配置、安装命令与通用 Token
@@ -395,6 +398,8 @@ ADMIN_SESSION_MAX_AGE=2592000
   - 总览专用：全站 `trend`（60 天，含所有 service）、跨工作台 `recent_usage`（近 7 天窗口聚合 + 最近 10 条）与近 7 天失败原因聚合 `failures`（`{hours, total, reasons: [{service, reason, count}]}`）。
 - `GET /api/diagnostics`
   - 当前工作台的请求诊断（逻辑请求 / 物理尝试 / 最近请求与失败原因）。
+- `GET /api/usage/export.csv?days=7&service=`
+  - 导出最近 `days`（1–90，UTC 日）usage_logs 明细 CSV（UTF-8 BOM，`Content-Disposition: attachment`）；`service` 取 `all`（默认）/ `tavily` / `firecrawl` / `exa` / `social`（= `mysearch` + `social/search`）。只含 id、时间、service、endpoint、success、latency_ms、failure_reason、upstream_status、token_id、token_name，不含任何凭证与请求内容；公式样式的文本单元格会前置 `'` 防注入。
 - `GET /api/settings`
 - `PUT /api/settings/social`
 - `GET /api/keys`

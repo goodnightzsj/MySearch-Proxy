@@ -149,10 +149,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `images/console-after-trend-delta-1440.png`、`images/console-after-recent-summary-1440.png`
 - 总览 sparkline 与跨工作台最近调用（第十轮）：`images/console-after-overview-sparklines-1440.png`、
   `images/console-after-overview-recent-1440.png`
+- 快捷键说明（第十二轮）：`images/console-after-shortcut-help-1440.png`、`images/console-after-shortcut-help-mobile-390.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,501 项全部通过（第十轮后；见
+- `python -m unittest discover -s tests`：1,511 项全部通过（第十二轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -555,3 +556,53 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   axe-core 390 宽 0 违规；Playwright 走查最近调用「请求诊断」打开 `Tavily 请求诊断`、面板搜索 `pending@example`
   直达 `Firecrawl Key #3` 抽屉、390 宽 stamp 可见且无横向溢出。
 - 资源版本 `?v=console-redesign-14`。
+
+
+## 14. 第十二轮（2026-12-28 凌晨）：usage CSV 导出、告警「去配置」与快捷键说明
+
+### 14.1 usage_logs CSV 导出
+
+- 后端：`db.export_usage_logs(days=7, service=None, limit=50000)`（UTC 日窗口，按 id 倒序；
+  `service="social"` 取 `mysearch + social/search`，`None`/`"all"` 不过滤；只含
+  id/created_at/service/endpoint/success/latency_ms/failure_reason/upstream_status/token_id/token_name）；
+  `GET /api/usage/export.csv?days=&service=`（管理员鉴权，非法 service → 400，days 夹取 1–90，
+  UTF-8 BOM、`text/csv; charset=utf-8`、`Content-Disposition: attachment; filename="mysearch-usage-<scope>-<days>d-<yyyymmdd>.csv"`；
+  `_csv_cell` 对 `= + - @ \t \r` 开头的文本单元格前置 `'` 防 CSV 公式注入）。
+- 前端：`renderRecentUsage` 头部动作组 `.recent-usage-actions`：`导出 CSV`（`<a download>`，
+  href `/api/usage/export.csv?days=7&service=<service|all>`，overview → all）+ `请求诊断`，空态同样显示。
+
+### 14.2 告警「去配置」与设置直达
+
+- `openSettingsModal(tabName)` 接受可选 tab（`console` / `tavily` / `social`，未知或缺省回落到当前 tab）。
+- 总览告警条按钮包进 `.overview-alert-actions`：Tavily / Social 告警额外给「去配置」按钮
+  （`openSettingsModal('tavily'|'social')`）；Firecrawl / Exa 无设置 tab 不显示。
+- 命令面板新增动作：「打开 Tavily 设置」「打开 Social / X 设置」「查看键盘快捷键」。
+
+### 14.3 键盘快捷键说明（`?`）
+
+- 新增 overlay `#shortcut-help`（`OVERLAY_PRIORITY` 第二，紧随 `command-palette`）：
+  `openShortcutHelp` / `closeShortcutHelp` / `toggleShortcutHelp`，复用 overlay 焦点回收；
+  `isEditableTarget(target)` 让输入框/textarea/select/contenteditable 里的 `?` 照常输入；
+  全局 keydown 处理 `?` 切换、`Esc` 依次关闭 command-palette → shortcut-help → app-dialog → drawer → settings。
+- 模板两页新增对话框壳（`role="dialog"` + `aria-labelledby="shortcut-help-title"`、`data-overlay-autofocus` 关闭按钮、
+  `kbd.palette-kbd` 随平台显示 ⌘K / Ctrl K）；CSS `.shortcut-help*` / `.shortcut-list*`，≤720 把说明折到按键下方。
+
+### 14.4 文案修正
+
+- 控制台 rail 的 Social Compatibility 说明里字面反引号改为 `<code>g2a_</code>` / `<code>/social/search</code>`（补 `.rail-note code` 样式）。
+- `.btn` 增加 `text-decoration: none`，让 `<a class="btn">` 导出链接与按钮一致。
+
+### 14.5 测试与验证
+
+- 新增 `tests/test_usage_export.py`（4 项：DB 导出字段/过滤/窗口夹取/无凭证；端点鉴权、非法 service 400、
+  CSV BOM/header/行值/公式注入中和/scope 文件名）。
+- 新增 `tests/test_console_shortcut_help.py`（6 项：开/关/toggle 与未登录守卫、可编辑目标判断、
+  `openSettingsModal(tab)` 回落、overlay 优先级与键盘接线、两页模板契约、rail 反引号修正）。
+- `tests/test_console_command_palette.py` 补 3 个新动作；`tests/test_console_overview.py` 补告警「去配置」；
+  `tests/test_console_recent_usage.py` 补导出链接（tavily / social / overview）与 720 块 `.shortcut-help-shell`。
+- 全量 **Ran 1511 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 132/132；
+  axe-core overview / tavily / 快捷键说明打开态 0 违规；Playwright 走查 `?` 打开（焦点在关闭按钮、dashboard inert）、
+  Esc 关闭、命令面板输入框内 `?` 不误触发、告警「去配置」→ settings social tab、面板「Tavily 设置」→ tavily tab、
+  `fetch('/api/usage/export.csv?days=7&service=tavily')` 200 + text/csv + attachment + 73 行。
+- 截图：`images/console-after-shortcut-help-1440.png`、`images/console-after-shortcut-help-mobile-390.png`。
+- 资源版本 `?v=console-redesign-15`。

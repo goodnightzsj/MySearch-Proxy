@@ -2,9 +2,11 @@
 多服务 API Proxy — FastAPI 主服务
 """
 import asyncio
+import csv
 import fcntl
 import hashlib
 import hmac
+import io
 import json
 import logging
 import math
@@ -2694,6 +2696,46 @@ async def overview(_=Depends(verify_admin)):
         "recent_usage": db.get_recent_usage_logs(limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS),
         "failures": db.get_usage_failures(hours=USAGE_FAILURE_HOURS, limit=USAGE_FAILURE_LIMIT),
     }
+
+
+USAGE_EXPORT_DAYS_DEFAULT = 7
+USAGE_EXPORT_MAX_ROWS = 50000
+USAGE_EXPORT_SERVICES = ("", "all", "tavily", "firecrawl", "exa", "social")
+
+
+def _csv_cell(value):
+    """CSV 公式注入防护：以 = + - @ 等开头的文本单元格前加单引号。"""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return "" if value is None else value
+
+
+@app.get("/api/usage/export.csv")
+async def export_usage_csv(days: int = USAGE_EXPORT_DAYS_DEFAULT, service: str = "", _=Depends(verify_admin)):
+    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用。"""
+    normalized = (service or "").strip().lower()
+    if normalized not in USAGE_EXPORT_SERVICES:
+        raise HTTPException(status_code=400, detail="unsupported service")
+    export = db.export_usage_logs(days=days, service=normalized or None, limit=USAGE_EXPORT_MAX_ROWS)
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow([
+        "id", "created_at", "service", "endpoint", "success", "latency_ms",
+        "failure_reason", "upstream_status", "token_id", "token_name",
+    ])
+    for row in export["rows"]:
+        writer.writerow([
+            row["id"], row["created_at"], row["service"], _csv_cell(row["endpoint"]),
+            1 if row["success"] else 0, row["latency_ms"], _csv_cell(row["failure_reason"]),
+            row["upstream_status"], row["token_id"], _csv_cell(row["token_name"]),
+        ])
+    scope = normalized or "all"
+    filename = f"mysearch-usage-{scope}-{export['days']}d-{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
+    return Response(
+        content="﻿" + buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.get("/api/settings")

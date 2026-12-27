@@ -1274,6 +1274,58 @@ def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False
     }
 
 
+def export_usage_logs(days=7, service=None, limit=50000):
+    """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
+
+    只返回对账需要的字段，不含任何凭证、请求内容或上游响应；token 只带名称。
+    service 支持 tavily / firecrawl / exa；"social" 取 service="mysearch" 且
+    endpoint="social/search"；None / "all" 不过滤。
+    返回 {"days", "since", "rows": [...]}，最多 limit 行。
+    """
+    days = max(1, min(int(days), 90))
+    limit = max(1, min(int(limit), 100000))
+    start = (datetime.now(timezone.utc).date() - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    filters = ["u.created_at >= ?"]
+    params = [start]
+    if service and service != "all":
+        if service == "social":
+            filters.append("u.service = ?")
+            filters.append("u.endpoint = ?")
+            params.extend(["mysearch", "social/search"])
+        else:
+            filters.append("u.service = ?")
+            params.append(normalize_service(service))
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT u.id, strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at, u.service, u.endpoint,"
+        " u.success, u.latency_ms, COALESCE(u.failure_reason, '') AS failure_reason,"
+        " u.upstream_status, u.token_id, COALESCE(t.name, '') AS token_name"
+        " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id"
+        " WHERE " + " AND ".join(filters) +
+        " ORDER BY u.id DESC LIMIT ?",
+        params + [limit],
+    ).fetchall()
+    return {
+        "days": days,
+        "since": start,
+        "rows": [
+            {
+                "id": row["id"],
+                "created_at": row["created_at"],
+                "service": row["service"],
+                "endpoint": row["endpoint"] or "",
+                "success": bool(row["success"]),
+                "latency_ms": row["latency_ms"],
+                "failure_reason": row["failure_reason"],
+                "upstream_status": row["upstream_status"],
+                "token_id": row["token_id"],
+                "token_name": row["token_name"],
+            }
+            for row in rows
+        ],
+    }
+
+
 def get_usage_failures(hours=168, limit=5):
     """最近 hours 小时内失败调用按 (service, failure_reason) 聚合，按次数倒序。
 

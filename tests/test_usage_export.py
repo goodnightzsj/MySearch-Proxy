@@ -1,0 +1,191 @@
+"""usage_logs CSV 导出（GET /api/usage/export.csv）与 db.export_usage_logs 的回归测试。"""
+
+from __future__ import annotations
+
+import csv
+import importlib.util
+import io
+import os
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROXY_ROOT = ROOT / "proxy"
+if str(PROXY_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROXY_ROOT))
+
+
+def _load_database_module(module_name: str):
+    spec = importlib.util.spec_from_file_location(module_name, PROXY_ROOT / "database.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class ExportUsageLogsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self._tmpdir.name) / "proxy.db"
+        self._env = patch.dict(os.environ, {"MYSEARCH_PROXY_DB_PATH": str(self.db_path)})
+        self._env.start()
+        self.db = _load_database_module("test_database_usage_export_module")
+        self.db.init_db()
+        self.now = datetime.now(timezone.utc)
+
+    def tearDown(self) -> None:
+        self._env.stop()
+        self._tmpdir.cleanup()
+
+    def _log(self, service, success, when, endpoint="/x", latency=100, token_id=None,
+             failure_reason="", upstream_status=None):
+        self.db.log_usage(
+            token_id, None, endpoint, success, latency, service=service,
+            failure_reason=failure_reason, upstream_status=upstream_status,
+        )
+        conn = self.db.get_conn()
+        conn.execute("UPDATE usage_logs SET created_at = ? WHERE id = (SELECT MAX(id) FROM usage_logs)",
+                     (when.strftime("%Y-%m-%d %H:%M:%S"),))
+        conn.commit()
+
+    def test_export_rows_newest_first_with_filters_and_no_credentials(self) -> None:
+        token = self.db.create_token("nightly", service="firecrawl")
+        self._log("firecrawl", 1, self.now - timedelta(hours=2), endpoint="v2/scrape", latency=120, token_id=token["id"])
+        self._log("firecrawl", 0, self.now - timedelta(hours=1), endpoint="v2/search", latency=880,
+                  failure_reason="upstream_error", upstream_status=502)
+        self._log("mysearch", 1, self.now - timedelta(hours=1), endpoint="social/search")
+        self._log("mysearch", 1, self.now - timedelta(hours=1), endpoint="/api/search")
+        self._log("tavily", 1, self.now - timedelta(days=10), endpoint="search")  # 7 天窗口外
+
+        export = self.db.export_usage_logs(days=7, service="firecrawl")
+        self.assertEqual(export["days"], 7)
+        self.assertEqual(export["since"], (self.now.date() - timedelta(days=6)).strftime("%Y-%m-%d"))
+        rows = export["rows"]
+        self.assertEqual([row["endpoint"] for row in rows], ["v2/search", "v2/scrape"])
+        newest = rows[0]
+        self.assertEqual(newest["success"], False)
+        self.assertEqual(newest["failure_reason"], "upstream_error")
+        self.assertEqual(newest["upstream_status"], 502)
+        self.assertEqual(newest["latency_ms"], 880)
+        self.assertRegex(newest["created_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+        self.assertEqual(rows[1]["token_name"], "nightly")
+        self.assertEqual(rows[1]["token_id"], token["id"])
+        for row in rows:
+            self.assertNotIn("token", row, "raw token value must never be exported")
+            self.assertNotIn("key", row, "raw key value must never be exported")
+
+        all_services = self.db.export_usage_logs(days=7, service=None)
+        self.assertEqual(sum(1 for row in all_services["rows"] if row["service"] == "firecrawl"), 2)
+        social = self.db.export_usage_logs(days=7, service="social")
+        self.assertEqual([row["endpoint"] for row in social["rows"]], ["social/search"])
+        self.assertEqual(self.db.export_usage_logs(days=7, service="all")["rows"], all_services["rows"])
+        self.assertEqual(len(self.db.export_usage_logs(days=7, limit=1)["rows"]), 1)
+        self.assertEqual(self.db.export_usage_logs(days=0)["days"], 1)
+        self.assertEqual(self.db.export_usage_logs(days=500)["days"], 90)
+        self.assertEqual(self.db.export_usage_logs(days=7, service="tavily")["rows"], [])
+
+    def test_export_days_window_includes_whole_days(self) -> None:
+        self._log("tavily", 1, self.now, endpoint="search")
+        self._log("tavily", 1, self.now - timedelta(days=1), endpoint="extract")
+        self._log("tavily", 1, self.now - timedelta(days=2), endpoint="crawl")
+        one_day = self.db.export_usage_logs(days=1)
+        self.assertEqual({row["endpoint"] for row in one_day["rows"]}, {"search"})
+        two_days = self.db.export_usage_logs(days=2)
+        self.assertEqual({row["endpoint"] for row in two_days["rows"]}, {"search", "extract"})
+        three_days = self.db.export_usage_logs(days=3)
+        self.assertEqual({row["endpoint"] for row in three_days["rows"]}, {"search", "extract", "crawl"})
+
+
+spec = importlib.util.spec_from_file_location("usage_export_test_server", PROXY_ROOT / "server.py")
+server = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(server)
+
+
+class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {"MYSEARCH_PROXY_DB_PATH": str(Path(self.directory.name) / "proxy.db")})
+        self.env.start()
+        server.db.close_conn()
+        server.db.init_db()
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app), base_url="http://test")
+
+    async def asyncTearDown(self):
+        await self.client.aclose()
+        server.db.close_conn()
+        self.env.stop()
+        self.directory.cleanup()
+
+    async def _get(self, path: str, headers=None):
+        with patch.object(server, "get_admin_password", return_value="admin-test"):
+            return await self.client.get(path, headers=headers)
+
+    async def test_requires_admin_and_rejects_unknown_service(self) -> None:
+        response = await self._get("/api/usage/export.csv")
+        self.assertEqual(response.status_code, 401)
+        response = await self._get("/api/usage/export.csv?service=nope", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(response.status_code, 400)
+
+    async def test_returns_csv_with_bom_headers_and_rows(self) -> None:
+        conn = server.db.get_conn()
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('tavily','tok-a','=cmd|calc')")
+        conn.commit()
+        token_id = conn.execute("SELECT id FROM tokens").fetchone()["id"]
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        conn.execute(
+            "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+            " VALUES ('tavily', ?, 'search', 1, 120, ?, '', NULL)",
+            (token_id, now),
+        )
+        conn.execute(
+            "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+            " VALUES ('firecrawl', NULL, 'v2/search', 0, 880, ?, 'rate_limited', 429)",
+            (now,),
+        )
+        conn.execute(
+            "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+            " VALUES ('mysearch', NULL, 'social/search', 1, 50, ?, '', NULL)",
+            (now,),
+        )
+        conn.commit()
+
+        response = await self._get("/api/usage/export.csv?days=7&service=all", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.headers["content-type"].startswith("text/csv"))
+        disposition = response.headers["content-disposition"]
+        self.assertIn("attachment;", disposition)
+        self.assertRegex(disposition, r'filename="mysearch-usage-all-7d-\d{8}\.csv"')
+        text = response.text
+        self.assertTrue(text.startswith("﻿"), "UTF-8 BOM for spreadsheet tools")
+        rows = list(csv.reader(io.StringIO(text.lstrip("﻿"))))
+        self.assertEqual(rows[0], [
+            "id", "created_at", "service", "endpoint", "success", "latency_ms",
+            "failure_reason", "upstream_status", "token_id", "token_name",
+        ])
+        self.assertEqual(len(rows), 4)
+        by_endpoint = {row[3]: row for row in rows[1:]}
+        self.assertEqual(by_endpoint["search"][2], "tavily")
+        self.assertEqual(by_endpoint["search"][4], "1")
+        self.assertEqual(by_endpoint["search"][9], "'=cmd|calc", "formula-like token name is neutralized")
+        self.assertEqual(by_endpoint["v2/search"][4], "0")
+        self.assertEqual(by_endpoint["v2/search"][6], "rate_limited")
+        self.assertEqual(by_endpoint["v2/search"][7], "429")
+        self.assertNotIn("tok-a", text, "raw token value must never be exported")
+
+        scoped = await self._get("/api/usage/export.csv?days=7&service=social", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(scoped.status_code, 200)
+        self.assertIn("mysearch-usage-social-7d-", scoped.headers["content-disposition"])
+        scoped_rows = list(csv.reader(io.StringIO(scoped.text.lstrip("﻿"))))
+        self.assertEqual([row[3] for row in scoped_rows[1:]], ["social/search"])
+
+
+if __name__ == "__main__":
+    unittest.main()

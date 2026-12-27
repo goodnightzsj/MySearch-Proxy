@@ -165,6 +165,9 @@ assert.ok(alerts.includes('overview-alert is-danger'));
 assert.ok(alerts.includes("setActiveService('firecrawl')"));
 assert.ok(alerts.includes("setActiveService('social')"));
 assert.ok(alerts.includes('查看 Social / X'));
+assert.ok(alerts.includes("openSettingsModal('social')"), 'social alert offers 去配置');
+assert.ok(!alerts.includes("openSettingsModal('firecrawl')"), 'firecrawl has no settings tab');
+assert.ok(alerts.includes('overview-alert-actions'));
 
 const grid = elements['overview-grid'].innerHTML;
 assert.equal((grid.match(/class="overview-card"/g) || []).length, 4);
