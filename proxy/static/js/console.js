@@ -1643,6 +1643,12 @@ function showDashboard(options = {}) {
   renderSettingsSummaries();
 }
 
+function updateDocumentTitleBadge(alertCount) {
+  if (PAGE_KIND !== 'console') return;
+  const count = Math.max(0, Number(alertCount) || 0);
+  document.title = count > 0 ? `(${count}) MySearch Proxy Console` : 'MySearch Proxy Console';
+}
+
 function showLogin() {
   const dashboard = document.getElementById('dashboard');
   const loginBox = document.getElementById('login-box');
@@ -1654,6 +1660,7 @@ function showLogin() {
   closeDetailDrawer();
   closeAppDialog(false);
   setLoginBusy(false);
+  updateDocumentTitleBadge(0);
 }
 
 async function fetchSession(method, path, body) {
@@ -4323,6 +4330,8 @@ curl -X POST ${baseUrl}/api/search \\
 function renderGlobalSummary(services, social) {
   const root = document.getElementById('global-summary');
   if (!root) return;
+  const overviewSummary = getOverviewSummary(services, social);
+  updateDocumentTitleBadge(overviewSummary.danger.length + overviewSummary.warn.length);
   const list = Object.values(services || {});
   const sum = (pick) => list.reduce((total, item) => total + Number(pick(item) || 0), 0);
   const todayCount = sum((item) => item.overview?.today_count);
@@ -4588,7 +4597,11 @@ function renderUsageTrend(service, payload) {
     const tip = `${item.stamp} · 共 ${fmtNum(item.total)} 次 · 成功 ${fmtNum(item.success)} · 失败 ${fmtNum(item.failed)}${previous ? ` · 上期${previousUnit} ${fmtNum(previous.total)} 次` : ''}`;
     return `<div class="trend-col${edge}" tabindex="${index === 0 ? '0' : '-1'}" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}" onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)">${ghost}<div class="trend-stack" style="height: ${height}%">${segments.join('')}</div></div>`;
   }).join('');
-  const rows = series.map((item) => `<tr><td>${escapeHtml(item.stamp)}</td><td>${fmtNum(item.success)}</td><td>${fmtNum(item.failed)}</td><td>${fmtNum(item.total)}</td></tr>`).join('');
+  const rows = series.map((item, index) => {
+    const previous = showPrevious ? previousSeries[index] : null;
+    const previousCell = showPrevious ? `<td>${fmtNum(previous ? previous.total : 0)}</td>` : '';
+    return `<tr><td>${escapeHtml(item.stamp)}</td><td>${fmtNum(item.success)}</td><td>${fmtNum(item.failed)}</td><td>${fmtNum(item.total)}</td>${previousCell}</tr>`;
+  }).join('');
   const middle = series[Math.floor(series.length / 2)];
   const desc = (hourlyMode
     ? `按 UTC 小时汇总${scopePart}，时间按本地时区显示；柱高为该小时调用总数，自下而上为成功与失败。`
@@ -4634,7 +4647,7 @@ function renderUsageTrend(service, payload) {
         <summary>查看数据表</summary>
         <div class="trend-table-wrap">
           <table>
-            <thead><tr><th scope="col">${tableHead}</th><th scope="col">成功</th><th scope="col">失败</th><th scope="col">合计</th></tr></thead>
+            <thead><tr><th scope="col">${tableHead}</th><th scope="col">成功</th><th scope="col">失败</th><th scope="col">合计</th>${showPrevious ? '<th scope="col">上期</th>' : ''}</tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>

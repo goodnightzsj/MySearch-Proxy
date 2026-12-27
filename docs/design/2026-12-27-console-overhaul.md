@@ -156,10 +156,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 24 小时环比（第十五轮）：`images/console-after-trend-hourly-delta-1440.png`
 - 命令面板「最近使用」（第十六轮）：`images/console-after-palette-recent-1440.png`
 - 趋势「上期」空心柱对照（第十七轮）：`images/console-after-trend-ghost-1440.png`、`images/console-after-trend-ghost-dark.png`
+- 趋势数据表「上期」列（第十八轮）：`images/console-after-trend-table-prev-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,525 项全部通过（第十七轮后；见
+- `python -m unittest discover -s tests`：1,525 项全部通过（第十八轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -741,3 +742,23 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览浅/深 1440 与 390 宽（ghost 可见、legend「成功 失败 上期」、tooltip 含上期值、无横向溢出）。
 - 截图：`images/console-after-trend-ghost-1440.png`、`images/console-after-trend-ghost-dark.png`。
 - 资源版本 `?v=console-redesign-22`。
+
+
+## 20. 第十八轮（2026-12-28 凌晨）：趋势数据表「上期」列与标签页告警计数
+
+### 20.1 行为
+
+- 趋势卡「查看数据表」：`showPrevious` 时表头追加 `<th scope="col">上期</th>`，每行追加第 5 列（上期同日 / 同小时总数，
+  无上期数据时为 `0`）；无上期时保持原 4 列。
+- 标签页告警计数：`updateDocumentTitleBadge(alertCount)` 在 `PAGE_KIND === 'console'` 时把 `document.title` 设为
+  `(N) MySearch Proxy Console`（N = `getOverviewSummary` 的 danger + warn 数），为 0 时恢复 `MySearch Proxy Console`；
+  `renderGlobalSummary` 每次刷新时调用，`showLogin()` 重置为 0；`/mysearch` 页标题不受影响。
+
+### 20.2 测试与验证
+
+- `tests/test_console_usage_trend.py` ghost 测试补数据表断言（上期表头、第 5 列值、无上期时 4 列、hourly 表 5 列）；
+  `tests/test_console_global_summary.py` 抽取 `updateDocumentTitleBadge` 并断言标题 `(3) …`、归零恢复、mysearch 页不改标题。
+- 全量 **Ran 1525 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；axe-core 0 违规；
+  Playwright 走查预览（标题 `(1) MySearch Proxy Console`、展开数据表见「时间/成功/失败/合计/上期」5 列）。
+- 截图：`images/console-after-trend-table-prev-1440.png`。
+- 资源版本 `?v=console-redesign-23`。

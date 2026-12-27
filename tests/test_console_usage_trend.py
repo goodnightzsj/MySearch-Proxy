@@ -392,6 +392,8 @@ assert.ok(html.includes('aria-label="12-47：成功 14，失败 0，上期同日
 assert.ok(html.includes('data-tip="2026-12-47 · 共 14 次 · 成功 14 · 失败 0 · 上期同日 10 次"'), 'tooltip carries previous value');
 assert.ok(html.includes('<span>20</span><span>10</span><span>0</span>'), 'axis covers previous peak too');
 assert.ok(html.includes('style="height: 70%"'), 'current bar at 14/20');
+assert.ok(html.includes('<th scope="col">上期</th>'), 'data table gains previous column');
+assert.ok(html.includes('<tr><td>2026-12-47</td><td>14</td><td>0</td><td>14</td><td>10</td></tr>'), 'table row carries previous value');
 
 // 上期为 0 时不画空心柱、不加图例、不出现在 tooltip。
 renderUsageTrend('tavily', {trend: build(40, 0, 55, 5)});
@@ -400,6 +402,7 @@ assert.ok(!empty.includes('trend-ghost'));
 assert.ok(!empty.includes('has-prev'));
 assert.ok(!empty.includes('trend-swatch-prev'));
 assert.ok(!empty.includes('上期'));
+assert.equal((empty.match(/<th scope="col">/g) || []).length, 4, 'table keeps 4 columns without previous period');
 
 // 上一周期峰值高于当前时，坐标轴以两者最大值取整。
 renderUsageTrend('tavily', {trend: build(33, 28, 50, 14)});
@@ -419,6 +422,7 @@ assert.ok(hourly.includes('class="trend-columns has-prev"'));
 assert.ok(hourly.includes('class="trend-ghost" style="height: 50%"'));
 assert.ok(hourly.includes('上期同小时 10 次'));
 assert.ok(hourly.includes('空心柱为前 24 小时同时段调用量'));
+assert.equal((hourly.match(/<th scope="col">/g) || []).length, 5, 'hourly table also carries previous column');
 usageTrendMode = 'daily';
 """)
 

@@ -13,7 +13,9 @@ CONSOLE = REPO_ROOT / "proxy/static/js/console.js"
 HARNESS = r"""
 const assert = require('node:assert/strict');
 const root = {innerHTML: ''};
-const document = {getElementById: () => root};
+const document = {title: '', getElementById: () => root};
+let PAGE_KIND = 'console';
+const getOverviewSummary = () => ({danger: [{}, {}], warn: [{}]});
 const fmtNum = value => String(value);
 const escapeHtml = value => String(value).replace(/[&<>]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[ch]));
 const latestMySearch = {token_count: 2};
@@ -29,11 +31,13 @@ const getQuickstartProviderCards = () => ([
 class GlobalSummaryTests(unittest.TestCase):
     def test_summary_aggregates_operational_signals_without_duplicating_hero(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
-        match = re.search(r"^function renderGlobalSummary\(", source, re.MULTILINE)
-        self.assertIsNotNone(match)
-        start = match.start()
-        end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
-        function = source[start:end]
+        functions = []
+        for name in ("renderGlobalSummary", "updateDocumentTitleBadge"):
+            match = re.search(rf"^function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            functions.append(source[start:end])
         scenario = r"""
 const services = {
   tavily: {overview: {today_count: 10, today_success: 9, today_failed: 1, month_count: 20}, keys_active: 3, keys_total: 4},
@@ -50,8 +54,15 @@ assert.ok(html.includes('>25<'), 'month count');
 assert.ok(html.includes('4 <span class="muted">/ 6</span>'), 'schedulable keys');
 assert.ok(html.includes('>2<'), 'mysearch token count');
 assert.ok(!html.includes('当前工作台'), 'hero already shows the current workspace');
+assert.equal(document.title, '(3) MySearch Proxy Console', 'document title carries alert count');
+
+updateDocumentTitleBadge(0);
+assert.equal(document.title, 'MySearch Proxy Console', 'title resets without alerts');
+PAGE_KIND = 'mysearch';
+updateDocumentTitleBadge(2);
+assert.equal(document.title, 'MySearch Proxy Console', 'mysearch page title is left alone');
 """
-        script = HARNESS + function + "\n" + scenario
+        script = HARNESS + "\n".join(functions) + "\n" + scenario
         result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
 
