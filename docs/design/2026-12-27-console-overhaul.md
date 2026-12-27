@@ -141,15 +141,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 控制台设置弹窗：`images/console-after-settings.png`
 - MySearch 接入台：`images/console-after-mysearch.png`
 - 近 30 天用量趋势（第三轮）：`images/console-after-trend-30.png`
+- 系统总览工作台（第四轮）：`images/console-after-overview-light-1440.png`、
+  `images/console-after-overview-dark.png`、`images/console-after-overview-mobile-390.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,446 项全部通过（第三轮后；见
+- `python -m unittest discover -s tests`：1,458 项全部通过（第四轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
-- `ui_sweep.py`：86 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 3 工作台（54）+
+- `ui_sweep.py`：104 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
   Key 表不溢出（18）+ 设置弹窗 2 宽度 × 2 主题（4）+ `/mysearch` 5 宽度 × 2 主题（10）
-  （无横向溢出、摘要带 6 格不溢出、面板/tab 不溢出、kicker 与状态 pill 不竖排）。
+  （无横向溢出、摘要带 6 格不溢出、面板/tab 不溢出、总览卡片/告警/接入条不溢出、kicker 与状态 pill 不竖排）。
 - 浏览器走查（Playwright）：Tavily / Firecrawl / Social 三个工作台、Token / API Key 表、
   请求诊断抽屉、设置弹窗三个 tab、`/mysearch`、浅/深主题、390 宽移动端；预览服务重启后
   `/`、`/mysearch` 均 200。
@@ -217,3 +219,57 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 浏览器走查（Playwright）：浅 / 深 / 390 宽截图、tooltip 夹边、键盘聚焦、数据表展开、
   7→14→30 切换与刷新后保持、刷新按钮时间戳更新、`/mysearch` 趋势切换。
 - `ui_sweep.py` 86/86 通过；全量测试 1,446 项通过；`ruff check .`、`node --check`、`check_sync.sh` 通过。
+
+## 6. 第四轮（2026-12-28 凌晨）：系统总览工作台
+
+前三轮分别解决视觉、结构、时间维度；这一轮补**空间维度**——控制台此前默认落在某个 provider 工作台，
+没有一页能同时回答「现在哪个工作台需要处理、各自水位如何、全站调用趋势怎样」。
+
+### 6.1 后端：全站用量趋势端点
+
+- `proxy/server.py` 新增 `GET /api/overview`（`verify_admin`）：返回
+  `{"trend": db.get_usage_trend(days=USAGE_TREND_DAYS)}`——`service=None` 汇总全部 service，
+  含记在 `mysearch` 下的 Social 搜索记录（`endpoint='social/search'`，`token_id` 可为空）。
+- 独立于 `/api/stats`：后者的顶层键集合 `{"services","social","mysearch","meta"}` 是既有契约
+  （`tests/test_scoped_stats.py` 精确断言），不往里塞新键。前端 `refresh()` 在 `scope.core`
+  时与 `/api/stats` 并行请求该端点（先发 stats 再发 overview，保持既有测试的请求顺序断言），
+  失败只丢弃趋势、不阻塞主刷新；响应沿用 `statsMetaGeneration` 的代次守卫，旧代次不覆盖新数据。
+
+### 6.2 前端：总览工作台
+
+- `WORKSPACE_META` 增加 `overview`（label `总览`，排在最前）；`activeService` 默认值由 `tavily`
+  改为 `overview`（未保存过偏好的新会话直接落到总览；已保存的偏好不变；非法/被禁用偏好仍回退 `tavily`）。
+- `getOverviewSummary(services, social)` 复用各工作台既有 `workspaceSignal` / `getWorkspaceSnapshot`，
+  汇总 danger / warn 列表、已接通数、今日调用、Key / Token 合计；`workspaceSignal('overview')`
+  给出聚合状态：有 danger → `${n} 项待接通`，否则有 warn → `${n} 项需关注`，否则 `全部正常`。
+- `renderSystemOverview()` 渲染四块：
+  1. **需要关注**（`#overview-alerts`）：仅 danger / warn 工作台，逐条给出状态、说明与「查看 X」按钮；全部正常时不渲染。
+  2. **工作台卡片**（`#overview-grid`）：Tavily / Exa / Firecrawl / Social 各一张，含状态 pill、
+     模式、主指标（上游活跃 Key / 可用账号 / 真实剩余等，取 `getWorkspaceSnapshot`）、今日调用、Token、
+     底部额度或 `活跃 Key X / Y`、进入工作台按钮。
+  3. **全站用量趋势**（`#trend-overview`）：复用 `renderUsageTrend('overview', latestOverview)`，
+     标题为「全站近 N 天用量」，说明注明「全部工作台（含 Social）」，7/14/30 切换同步重渲染。
+  4. **MySearch 接入**（`#overview-access`）：通用 Token 数、今日调用 / 成功率、本月调用与打开接入台按钮。
+- 头部 Live Status：`已接通 X / Y 个工作台 · N 项需要关注 · 最近刷新 …`；「刷新总览」按钮走
+  `runWithBusyButton` + `refresh({force: true})`。顶栏 hero 在总览下直接显示聚合摘要；
+  「请求诊断」在总览下打开「全站请求诊断」（`/api/diagnostics?service=mysearch` 即全 provider 范围）。
+- 样式：复用 `service-toggle-mark` / `service-chip` 配色并新增 `overview`（墨色），卡片顶边用各 provider
+  主色发丝线；`grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))`（1440 四列、1280 四列、
+  720 两列、390 单列）；告警条沿用 `dashboard-error` 的 `color-mix` 危险/警告底色约定；移动端
+  `总览` 切换项加宽到 196px，避免计数状态 pill 把「总览」挤成竖排。
+- 静态资源版本 `?v=console-redesign-7`。
+
+### 6.3 测试与验证
+
+- `tests/test_overview_endpoint.py`（2 项）：未认证 401；响应仅含 `trend`、30 天、零填充升序、
+  含 `mysearch`/Social 记录、窗口外不计。
+- `tests/test_console_overview.py`（6 项）：聚合信号与合计、总览渲染（告警 / 卡片 / 趋势 / 接入 / 空告警）、
+  7/14/30 同步重渲染总览趋势、默认落地与切换器首位、禁用 provider 仍回退 tavily、
+  `refresh()` 并行取 `/api/overview` 且失败不阻塞、非 core scope 不请求。
+- `tests/test_console_refresh_controls.py`（4 项，第三轮刷新按钮 / 返回自动刷新的行为回归，随本轮补入）。
+- 全量 **Ran 1458 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；
+  `ui_sweep.py` **104/104**（新增 overview 工作台 × 9 宽度 × 2 主题，并检查卡片 / 告警 / 接入条不溢出）。
+- 浏览器走查（Playwright）：默认落到总览、切换器首位与计数 pill、卡片 / 告警跳转、刷新按钮、
+  范围切换、全站诊断抽屉、浅 / 深 / 1440 / 1280 / 720 / 390 截图。
+- 截图：`images/console-after-overview-light-1440.png`、`images/console-after-overview-dark.png`、
+  `images/console-after-overview-mobile-390.png`。

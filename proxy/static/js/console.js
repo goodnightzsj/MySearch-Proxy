@@ -117,6 +117,17 @@ const SERVICE_META = {
 if (window.EXA_ENABLED !== true) delete SERVICE_META.exa;
 
 const WORKSPACE_META = {
+  overview: {
+    label: '总览',
+    emailPrefix: '—',
+    tokenPrefix: '—',
+    routeHint: '统一入口: MCP /mcp · /api/search · /exa/search · /firecrawl/* · /social/search',
+    quotaSource: '全部工作台状态与近 30 天全站用量趋势',
+    switcherRoute: '全部工作台',
+    switcherBadges: ['状态汇总', '用量趋势'],
+    switcherFoot: '全部工作台汇总',
+    spotlightDesc: '跨工作台总览：状态提醒、各工作台指标、全站用量趋势与 MySearch 接入。',
+  },
   ...SERVICE_META,
   social: {
     label: 'Social / X',
@@ -132,7 +143,7 @@ const WORKSPACE_META = {
 };
 
 let PWD = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY) || '';
-let activeService = localStorage.getItem(ACTIVE_SERVICE_KEY) || 'tavily';
+let activeService = localStorage.getItem(ACTIVE_SERVICE_KEY) || 'overview';
 if (!WORKSPACE_META[activeService]) {
   activeService = 'tavily';
   localStorage.setItem(ACTIVE_SERVICE_KEY, activeService);
@@ -140,6 +151,7 @@ if (!WORKSPACE_META[activeService]) {
 let latestServices = {};
 let latestSocial = {};
 let latestMySearch = {};
+let latestOverview = {};
 let latestSettings = {};
 let settingsLoadGeneration = 0;
 let latestStatsMeta = {};
@@ -852,9 +864,12 @@ async function loadRequestDiagnostics(service) {
 async function openRequestDiagnostics() {
   const service = PAGE_KIND === 'mysearch' ? 'mysearch'
     : ['tavily', 'exa', 'firecrawl', 'social'].includes(activeService) ? activeService : 'mysearch';
+  const title = PAGE_KIND === 'console' && activeService === 'overview'
+    ? '全站请求诊断'
+    : `${getServiceDisplayLabel(service)} 请求诊断`;
   openDetailDrawer({
     kicker: 'Request Diagnostics',
-    title: `${getServiceDisplayLabel(service)} 请求诊断`,
+    title,
     subtitle: '区分工具调用与上游尝试；不展示搜索词、页面地址或凭证。',
     bodyHtml: `<div class="drawer-grid drawer-grid-compact">
       <label for="diagnostics-hours">时间范围<select id="diagnostics-hours" onchange="loadRequestDiagnostics('${service}')">
@@ -1542,7 +1557,51 @@ function getQuickstartInstallHint(tokenCount, routeCards) {
   };
 }
 
+function getOverviewSummary(services, social) {
+  const names = Object.keys(WORKSPACE_META).filter((name) => name !== 'overview');
+  const signals = names.map((name) => {
+    const signal = workspaceSignal(name, services, social);
+    return {
+      name,
+      label: WORKSPACE_META[name].label,
+      tone: signal.tone,
+      status: signal.label,
+      summary: signal.summary,
+      snapshot: signal.snapshot || {},
+    };
+  });
+  const danger = signals.filter((item) => item.tone === 'danger');
+  const warn = signals.filter((item) => item.tone === 'warn');
+  const snapshots = signals.map((item) => item.snapshot);
+  const sum = (pick) => snapshots.reduce((total, item) => total + Number(pick(item) || 0), 0);
+  return {
+    signals,
+    danger,
+    warn,
+    connected: signals.length - danger.length,
+    total: signals.length,
+    keysTotal: sum((item) => item.keysTotal),
+    keysActive: sum((item) => item.keysActive),
+    tokensCount: sum((item) => item.tokensCount),
+    todayCount: sum((item) => item.todayCount),
+  };
+}
+
 function getWorkspaceSnapshot(service, services, social) {
+  if (service === 'overview') {
+    const summary = getOverviewSummary(services, social);
+    return {
+      keysTotal: summary.keysTotal,
+      keysActive: summary.keysActive,
+      tokensCount: summary.tokensCount,
+      todayCount: summary.todayCount,
+      remaining: null,
+      remainingLabel: '—',
+      primaryMetricLabel: '已接通',
+      primaryMetricValue: summary.connected,
+      modeLabel: '聚合视图',
+    };
+  }
   if (service === 'social') {
     const stats = social?.stats || {};
     const socialState = getSocialUpstreamState(social || {});
@@ -1617,6 +1676,32 @@ function getWorkspaceSnapshot(service, services, social) {
 function workspaceSignal(service, services, social) {
   const snapshot = getWorkspaceSnapshot(service, services, social);
   const meta = WORKSPACE_META[service] || {};
+
+  if (service === 'overview') {
+    const summary = getOverviewSummary(services, social);
+    if (summary.danger.length) {
+      return {
+        tone: 'danger',
+        label: `${summary.danger.length} 项待接通`,
+        summary: `${summary.danger.map((item) => item.label).join(' / ')} 尚未接通，需要先完成配置。`,
+        snapshot,
+      };
+    }
+    if (summary.warn.length) {
+      return {
+        tone: 'warn',
+        label: `${summary.warn.length} 项需关注`,
+        summary: `${summary.warn.map((item) => item.label).join(' / ')} 需要关注，其余工作台运行正常。`,
+        snapshot,
+      };
+    }
+    return {
+      tone: 'ok',
+      label: '全部正常',
+      summary: '所有已启用工作台都已接通并运行正常。',
+      snapshot,
+    };
+  }
 
   if (service === 'social') {
     const socialState = getSocialUpstreamState(social || {});
@@ -1730,7 +1815,9 @@ function renderHeroFocus(services, social) {
     focusStatus.className = `hero-focus-status is-${signal.tone}`;
   }
   if (focusDesc) {
-    focusDesc.textContent = `${signal.summary} 当前模式：${snapshot.modeLabel}。`;
+    focusDesc.textContent = activeService === 'overview'
+      ? signal.summary
+      : `${signal.summary} 当前模式：${snapshot.modeLabel}。`;
   }
   if (focusStamp) {
     focusStamp.textContent = latestStatsMeta.generated_at
@@ -2931,6 +3018,32 @@ function logoutFromSettings() {
 function renderServiceShells() {
   const servicesRoot = document.getElementById('services-root');
   if (!servicesRoot) return;
+  const overviewHtml = `
+    <section class="service-panel card" data-service="overview">
+      <div class="service-head">
+        <div class="service-head-copy">
+          <span class="service-chip" data-service="overview">Overview</span>
+          <h2>系统总览</h2>
+          <p>跨工作台汇总：先看需要处理的提醒，再看各工作台状态、全站用量趋势与 MySearch 接入；点击任一工作台卡片进入它的 Token 与 API Key 管理。</p>
+          <div class="service-head-route">
+            <span class="service-head-route-label">Route</span>
+            <span class="mono">统一入口: MCP /mcp · /api/search · /exa/search · /firecrawl/* · /social/search</span>
+          </div>
+        </div>
+        <div class="service-tools">
+          <div class="service-tool-kicker">Live Status</div>
+          <div id="overview-live-meta" class="service-sync-meta" aria-live="polite">等待同步状态...</div>
+          <button class="btn btn-soft" id="overview-refresh-btn" type="button" onclick="refreshOverview(this)">刷新总览</button>
+        </div>
+      </div>
+      <div class="service-body">
+        <div class="overview-alerts" id="overview-alerts"></div>
+        <div class="overview-grid" id="overview-grid"></div>
+        <div id="trend-overview" class="usage-trend-shell"></div>
+        <div id="overview-access"></div>
+      </div>
+    </section>
+  `;
   const providerHtml = Object.keys(SERVICE_META).map((service) => {
     const meta = SERVICE_META[service];
     return `
@@ -3165,7 +3278,7 @@ function renderServiceShells() {
     </section>
   `;
 
-  servicesRoot.innerHTML = providerHtml + socialHtml;
+  servicesRoot.innerHTML = overviewHtml + providerHtml + socialHtml;
   renderSocialBoard({});
   renderSocialIntegration({});
   renderSocialWorkspace({});
@@ -3198,11 +3311,12 @@ function renderServiceSwitcher(services, social) {
   if (!root) return;
   const html = Object.entries(WORKSPACE_META).map(([service, meta]) => {
     const isSocial = service === 'social';
+    const isOverview = service === 'overview';
     const snapshot = getWorkspaceSnapshot(service, services, social);
     const signal = workspaceSignal(service, services, social);
     const metricOneLabel = snapshot.primaryMetricLabel || (isSocial ? '可用 Token' : '活跃 Key');
-    const metricTwoLabel = isSocial ? '今日调用' : 'Token';
-    const metricTwoValue = isSocial ? fmtNum(snapshot.todayCount) : fmtNum(snapshot.tokensCount);
+    const metricTwoLabel = isSocial || isOverview ? '今日调用' : 'Token';
+    const metricTwoValue = isSocial || isOverview ? fmtNum(snapshot.todayCount) : fmtNum(snapshot.tokensCount);
     const footnote = snapshot.remaining !== null && snapshot.remaining !== undefined
       ? `${snapshot.remainingLabel} ${fmtNum(snapshot.remaining)}`
       : (meta.switcherFoot || (isSocial ? '统一 Social 路由' : '独立 Provider 池'));
@@ -3306,6 +3420,7 @@ function setActiveService(service) {
   if (!WORKSPACE_META[service]) return;
   activeService = service;
   localStorage.setItem(ACTIVE_SERVICE_KEY, service);
+  if (service === 'overview') renderSystemOverview(latestServices, latestSocial, latestMySearch);
   applyActiveService();
   animateWorkspacePanel(service);
   renderHeroFocus(latestServices, latestSocial);
@@ -3315,6 +3430,108 @@ function setActiveService(service) {
   if (panel) {
     const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     panel.scrollIntoView({ behavior, block: 'start' });
+  }
+}
+
+function renderSystemOverview(services = latestServices, social = latestSocial, mysearch = latestMySearch) {
+  const alerts = document.getElementById('overview-alerts');
+  if (!alerts) return;
+  const summary = getOverviewSummary(services, social);
+
+  alerts.innerHTML = [...summary.danger, ...summary.warn].map((item) => `
+    <div class="overview-alert is-${item.tone}">
+      <div class="overview-alert-copy">
+        <strong>${escapeHtml(item.label)} · ${escapeHtml(item.status)}</strong>
+        <span>${escapeHtml(item.summary)}</span>
+      </div>
+      <button class="btn btn-soft btn-sm" type="button" onclick="setActiveService('${item.name}')">查看 ${escapeHtml(item.label)}</button>
+    </div>`).join('');
+
+  const grid = document.getElementById('overview-grid');
+  if (grid) {
+    grid.innerHTML = summary.signals.map((item) => {
+      const snapshot = item.snapshot;
+      const meta = WORKSPACE_META[item.name] || {};
+      const hasRemaining = snapshot.remaining !== null && snapshot.remaining !== undefined;
+      const foot = hasRemaining
+        ? `${snapshot.remainingLabel || '剩余额度'} ${fmtNum(snapshot.remaining)}`
+        : `活跃 Key ${fmtNum(snapshot.keysActive ?? 0)} / ${fmtNum(snapshot.keysTotal ?? 0)}`;
+      const mark = item.name === 'social' ? 'X' : String(meta.label || item.name).slice(0, 1);
+      return `
+        <article class="overview-card" data-service="${item.name}">
+          <div class="overview-card-head">
+            <span class="service-toggle-mark" data-service="${item.name}" aria-hidden="true">${escapeHtml(mark)}</span>
+            <div class="overview-card-title">
+              <strong>${escapeHtml(meta.label || item.name)}</strong>
+              <span>${escapeHtml(snapshot.modeLabel || '')}</span>
+            </div>
+            <span class="overview-status is-${item.tone}"><span class="overview-status-dot" aria-hidden="true"></span>${escapeHtml(item.status)}</span>
+          </div>
+          <div class="overview-card-metric">
+            <span>${escapeHtml(snapshot.primaryMetricLabel || '活跃 Key')}</span>
+            <strong>${fmtNum(snapshot.primaryMetricValue ?? snapshot.keysActive ?? 0)}</strong>
+          </div>
+          <dl class="overview-card-stats">
+            <div><dt>今日调用</dt><dd>${fmtNum(snapshot.todayCount ?? 0)}</dd></div>
+            <div><dt>Token</dt><dd>${fmtNum(snapshot.tokensCount ?? 0)}</dd></div>
+          </dl>
+          <div class="overview-card-foot">${escapeHtml(foot)}</div>
+          <button class="btn btn-soft btn-sm overview-card-action" type="button" onclick="setActiveService('${item.name}')">进入工作台</button>
+        </article>`;
+    }).join('');
+  }
+
+  renderUsageTrend('overview', latestOverview);
+
+  const live = document.getElementById('overview-live-meta');
+  if (live) {
+    const attention = summary.danger.length + summary.warn.length;
+    const parts = [
+      `已接通 ${fmtNum(summary.connected)} / ${fmtNum(summary.total)} 个工作台`,
+      attention ? `${fmtNum(attention)} 项需要关注` : '全部运行正常',
+    ];
+    if (latestStatsMeta.generated_at) parts.push(`最近刷新 ${formatTime(latestStatsMeta.generated_at)}`);
+    live.textContent = parts.join(' · ');
+  }
+
+  const access = document.getElementById('overview-access');
+  if (access) {
+    const ms = mysearch || {};
+    const msOverview = ms.overview || {};
+    const tokenCount = Number(ms.token_count || 0);
+    const todayCount = Number(msOverview.today_count || 0);
+    const todaySuccess = Number(msOverview.today_success || 0);
+    const rate = todayCount ? `${Math.round((todaySuccess / todayCount) * 100)}%` : '暂无';
+    access.innerHTML = `
+      <section class="subcard overview-access-card">
+        <div class="overview-access-copy">
+          <div class="service-brief-note">MySearch Access</div>
+          <h3>MySearch 接入台</h3>
+          <p class="desc">${tokenCount ? `已签发 ${fmtNum(tokenCount)} 个通用 Token，可复制 .env 并执行安装脚本。` : '还没有通用 Token；创建后即可复制 .env 并执行安装脚本。'}</p>
+        </div>
+        <dl class="overview-access-stats">
+          <div><dt>通用 Token</dt><dd>${fmtNum(tokenCount)}</dd></div>
+          <div><dt>今日调用</dt><dd>${fmtNum(todayCount)}</dd></div>
+          <div><dt>今日成功率</dt><dd>${rate}</dd></div>
+          <div><dt>本月调用</dt><dd>${fmtNum(msOverview.month_count || 0)}</dd></div>
+        </dl>
+        <button class="btn btn-primary btn-sm" type="button" onclick="window.location.href='/mysearch'">打开 MySearch 接入台</button>
+      </section>`;
+  }
+}
+
+async function refreshOverview(button) {
+  try {
+    await runWithBusyButton(button, {
+      busyLabel: '刷新中...',
+      successLabel: '已刷新',
+      errorLabel: '刷新失败',
+    }, async () => {
+      await refresh({ force: true });
+      setDashboardError('');
+    });
+  } catch (error) {
+    if (error.message !== 'Unauthorized') showToast(`刷新失败：${error.message}`, 'error');
   }
 }
 
@@ -3671,18 +3888,20 @@ function renderUsageTrend(service, payload) {
     const active = option === requestedDays;
     return `<button type="button" class="mini-switch-btn${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setUsageTrendDays(${option})">${option} 天</button>`;
   }).join('');
+  const scopePrefix = service === 'overview' ? '全站' : '';
+  const scopeDesc = service === 'overview' ? '全部工作台（含 Social）' : '';
   if (!totals) {
     container.innerHTML = `
       <section class="subcard usage-trend-card">
         <div class="usage-trend-head">
           <div class="usage-trend-copy">
             <div class="service-brief-note">Usage Trend</div>
-            <h3>近 ${windowDays} 天用量</h3>
-            <p class="desc">按 UTC 日期汇总本地 usage_logs；产生调用后这里会按日展示成功 / 失败分布。</p>
+            <h3>${scopePrefix}近 ${windowDays} 天用量</h3>
+            <p class="desc">按 UTC 日期汇总${scopeDesc ? `${scopeDesc}的` : ''}本地 usage_logs；产生调用后这里会按日展示成功 / 失败分布。</p>
           </div>
         </div>
         <div class="usage-trend-toolbar">
-          <div class="trend-empty">近 ${windowDays} 天暂无调用记录。</div>
+          <div class="trend-empty">${scopePrefix}近 ${windowDays} 天暂无调用记录。</div>
           <div class="mini-switch trend-range" role="group" aria-label="用量时间范围">${rangeButtons}</div>
         </div>
       </section>`;
@@ -3708,8 +3927,8 @@ function renderUsageTrend(service, payload) {
       <div class="usage-trend-head">
         <div class="usage-trend-copy">
           <div class="service-brief-note">Usage Trend</div>
-          <h3 id="trend-title-${service}">近 ${windowDays} 天用量</h3>
-          <p class="desc">按 UTC 日期汇总本地 usage_logs；柱高为该日调用总数，自下而上为成功与失败。</p>
+          <h3 id="trend-title-${service}">${scopePrefix}近 ${windowDays} 天用量</h3>
+          <p class="desc">按 UTC 日期汇总${scopeDesc ? `${scopeDesc}的` : ''}本地 usage_logs；柱高为该日调用总数，自下而上为成功与失败。</p>
         </div>
         <div class="usage-trend-legend">
           <span class="trend-key"><i class="trend-swatch trend-swatch-ok"></i>成功</span>
@@ -3761,6 +3980,9 @@ function setUsageTrendDays(days) {
   }
   if (typeof latestMySearch === 'object' && latestMySearch && document.getElementById('trend-mysearch')) {
     renderUsageTrend('mysearch', latestMySearch);
+  }
+  if (typeof latestOverview === 'object' && latestOverview && document.getElementById('trend-overview')) {
+    renderUsageTrend('overview', latestOverview);
   }
 }
 
@@ -4531,6 +4753,7 @@ function renderDashboardScope(scope) {
     nextScope.services.forEach((service) => {
       renderProviderWorkspace(service, latestServices[service] || getBlankServicePayload());
     });
+    if (activeService === 'overview') renderSystemOverview(latestServices, latestSocial, latestMySearch);
     applyActiveService();
   }
 }
@@ -4548,7 +4771,10 @@ async function refresh(options = {}) {
   if (options.force) params.set('force', '1');
   if (options.scope) sections.forEach(section => params.append('service', section));
   const query = params.toString();
-  const payload = await api('GET', `/api/stats${query ? `?${query}` : ''}`);
+  const statsPromise = api('GET', `/api/stats${query ? `?${query}` : ''}`);
+  // 全站趋势独立于 /api/stats 的顶层键契约；失败不阻塞主刷新。
+  const overviewPromise = scope.core ? api('GET', '/api/overview').catch(() => null) : Promise.resolve(null);
+  const payload = await statsPromise;
   const updated = { core: scope.core, mysearch: false, social: false, services: [] };
   sections.forEach(section => {
     if (statsSectionRequests[section] !== generation) return;
@@ -4563,7 +4789,11 @@ async function refresh(options = {}) {
       updated.social = true;
     }
   });
+  const overviewPayload = await overviewPromise;
   if (updated.services.length || updated.mysearch || updated.social) {
+    if (overviewPayload && Array.isArray(overviewPayload.trend) && generation >= statsMetaGeneration) {
+      latestOverview = overviewPayload;
+    }
     if (payload.meta && generation >= statsMetaGeneration) {
       latestStatsMeta = payload.meta;
       statsMetaGeneration = generation;

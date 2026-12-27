@@ -2653,6 +2653,15 @@ async def stats(request: Request, _=Depends(verify_admin)):
         return payload
 
 
+@app.get("/api/overview")
+async def overview(_=Depends(verify_admin)):
+    """全站每日用量趋势（全部 service，含记在 mysearch 下的 Social 搜索）。
+
+    独立于 /api/stats：/api/stats 的顶层键集合是既有契约（见 tests/test_scoped_stats.py）。
+    """
+    return {"trend": db.get_usage_trend(days=USAGE_TREND_DAYS)}
+
+
 @app.get("/api/settings")
 async def get_settings(request: Request, _=Depends(verify_admin)):
     return await build_settings_payload()
