@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -83,6 +83,8 @@ class RecentUsageLogsTests(unittest.TestCase):
             self._log("tavily", 1, self.now - timedelta(minutes=index + 1), endpoint=f"/api/search?{index}")
         self._log("firecrawl", 1, self.now - timedelta(minutes=10), endpoint="v2/scrape")
         self._log("tavily", 1, self.now - timedelta(hours=5), endpoint="old-tavily")
+        self._log("mysearch", 1, self.now - timedelta(minutes=30), endpoint="social/search")
+        self._log("mysearch", 1, self.now - timedelta(minutes=20), endpoint="/api/search")
 
         tavily = self.db.get_recent_usage_logs(service="tavily", limit=10, hours=168)
         self.assertEqual(len(tavily["rows"]), 4)
@@ -97,11 +99,18 @@ class RecentUsageLogsTests(unittest.TestCase):
 
         # mysearch 与 get_usage_stats 一致：不按 service 过滤，返回全部 service 的记录。
         mysearch = self.db.get_recent_usage_logs(service="mysearch", limit=10, hours=168)
-        self.assertEqual(len(mysearch["rows"]), 5)
+        self.assertEqual(len(mysearch["rows"]), 7)
+        # exact_service=True 严格按 service 过滤；再给 endpoint 时按端点精确过滤。
+        exact = self.db.get_recent_usage_logs(service="mysearch", limit=10, hours=168, exact_service=True)
+        self.assertEqual([row["endpoint"] for row in exact["rows"]], ["/api/search", "social/search"])
+        social = self.db.get_recent_usage_logs(
+            service="mysearch", limit=10, hours=168, exact_service=True, endpoint="social/search",
+        )
+        self.assertEqual([row["endpoint"] for row in social["rows"]], ["social/search"])
 
         self.assertEqual(self.db.get_recent_usage_logs(hours=0)["hours"], 1)
         self.assertEqual(self.db.get_recent_usage_logs(hours=500)["hours"], 168)
-        self.assertEqual(len(self.db.get_recent_usage_logs(limit=500)["rows"]), 5)
+        self.assertEqual(len(self.db.get_recent_usage_logs(limit=500)["rows"]), 7)
 
     def test_usage_failures_group_by_service_and_reason(self) -> None:
         self._log("exa", 0, self.now - timedelta(hours=1), failure_reason="key_pool_empty")
@@ -155,6 +164,27 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(recent["rows"]), 1)
         self.assertEqual(recent["rows"][0]["endpoint"], "v2/scrape")
         self.assertEqual(recent["rows"][0]["service"], "firecrawl")
+
+    async def test_social_dashboard_payload_carries_mysearch_recent_usage(self):
+        server.db.log_usage(None, None, "social/search", 1, 90, service="mysearch")
+        server.db.log_usage(None, None, "/api/search", 1, 60, service="mysearch")
+        server.db.log_usage(None, None, "search", 1, 50, service="tavily")
+        state = {
+            "mode": "local", "mode_source": "configured", "model": "model-a", "fallback_model": "",
+            "fallback_min_results": 3, "token_source": "not_configured", "upstream_base_url": "http://example.invalid",
+            "upstream_responses_path": "/responses", "admin_base_url": "", "admin_configured": False,
+            "admin_connected": False, "admin_auth_mode": "", "admin_api_version": "", "resolved_upstream_api_key": "",
+            "accepted_tokens": [], "upstream_api_keys": [], "default_client_token": "", "stats": {}, "error": "",
+        }
+        visibility = {
+            "upstream_available_key_count": 0, "upstream_unavailable_key_count": 0, "upstream_unavailable_reasons": [],
+        }
+        with patch.object(server, "resolve_social_gateway_state", AsyncMock(return_value=state)), \
+                patch.object(server, "build_social_upstream_visibility", return_value=visibility):
+            payload = await server.build_social_dashboard()
+        recent = payload["recent_usage"]
+        self.assertEqual(recent["hours"], server.RECENT_USAGE_HOURS)
+        self.assertEqual([row["endpoint"] for row in recent["rows"]], ["social/search"])
 
 
 if __name__ == "__main__":

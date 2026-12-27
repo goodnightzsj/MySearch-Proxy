@@ -1179,20 +1179,25 @@ def get_usage_trend(days=14, service=None, token_ids=None):
     return trend
 
 
-def get_recent_usage_logs(service=None, limit=10, hours=168):
+def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False, endpoint=None):
     """最近 hours 小时内的代理调用记录（usage_logs），按时间倒序。
 
     只返回控制台需要的字段，不含任何凭证或请求内容；created_at 统一转成带 Z 的 ISO
-    字符串，前端按本地时区显示。service="mysearch" 与 get_usage_stats 一致，不按 service 过滤。
+    字符串，前端按本地时区显示。service="mysearch" 默认与 get_usage_stats 一致不按
+    service 过滤；exact_service=True 时严格按 service 过滤，endpoint 可选再按端点精确过滤
+    （Social 面板取 service="mysearch" 且 endpoint="social/search" 的记录）。
     """
     hours = max(1, min(int(hours), 168))
     limit = max(1, min(int(limit), 100))
     since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
     filters = ["u.created_at >= ?"]
     params = [since]
-    if service and service != "mysearch":
+    if service and (exact_service or service != "mysearch"):
         filters.append("u.service = ?")
-        params.append(normalize_service(service))
+        params.append(normalize_token_service(service) if exact_service else normalize_service(service))
+    if endpoint:
+        filters.append("u.endpoint = ?")
+        params.append(endpoint)
     conn = get_conn()
     rows = conn.execute(
         "SELECT u.id, u.service, u.endpoint, u.success, u.latency_ms,"

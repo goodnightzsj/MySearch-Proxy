@@ -1358,6 +1358,11 @@ async def build_social_dashboard():
         "stats": state["stats"],
         "upstream_visibility": visibility,
         "error": state["error"],
+        # Social 搜索记在 usage_logs.service="mysearch"、endpoint="social/search" 下。
+        "recent_usage": db.get_recent_usage_logs(
+            service="mysearch", limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS,
+            exact_service=True, endpoint="social/search",
+        ),
     }
 
 

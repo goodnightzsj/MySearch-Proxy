@@ -3262,6 +3262,7 @@ function renderServiceShells() {
         <section class="workspace-tab-panel is-active" id="workspace-social-overview" role="tabpanel" aria-labelledby="workspace-social-tab-overview" aria-hidden="false" data-workspace-panel="overview">
           <div class="stats-grid" id="overview-social"></div>
           <div class="subcard social-board" id="social-board"></div>
+          <div id="recent-usage-social" class="recent-usage-shell"></div>
         </section>
         <section class="workspace-tab-panel hidden" id="workspace-social-integration" role="tabpanel" aria-labelledby="workspace-social-tab-integration" aria-hidden="true" data-workspace-panel="integration">
           <div class="subcard api-shell" id="social-integration"></div>
@@ -4217,6 +4218,7 @@ function renderOverview(service, payload) {
 }
 
 function renderSocialWorkspace(social) {
+  renderRecentUsage('social', social?.recent_usage);
   const stats = social?.stats || {};
   const isV3Admin = social?.admin_api_version === 'v3' || stats.schema === 'grok2api_v3_accounts';
   const socialState = getSocialUpstreamState(social || {});

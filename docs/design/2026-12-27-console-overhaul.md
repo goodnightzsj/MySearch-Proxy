@@ -147,7 +147,7 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,474 项全部通过（第六轮后；见
+- `python -m unittest discover -s tests`：1,476 项全部通过（第七轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：104 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -373,3 +373,23 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   axe-core 19 个屏幕组合 0 违规；浏览器走查失败 chip 点击、Token 详情按钮 Enter 打开抽屉。
 - 截图刷新：`images/console-after-overview-light-1440.png`（含失败原因卡）、`console-after-overview-dark.png`、
   `console-after-overview-mobile-390.png`。
+
+
+## 9. 第七轮（2026-12-28 凌晨）：Social 最近调用与 llmdoc 同步
+
+- **Social 工作台最近调用**：`get_recent_usage_logs` 增加 `exact_service` 与 `endpoint` 过滤
+  （`service="mysearch"` 默认不按 service 过滤的语义保持不变；Social 面板按
+  `service="mysearch" AND endpoint="social/search"` 精确取数，避免把 mysearch token 打到
+  provider 路由的记录混进来）。`build_social_dashboard` payload 增加 `recent_usage`；
+  Social 状态 tab 在 `#social-board` 下方新增 `#recent-usage-social`，`renderSocialWorkspace`
+  入口处调用 `renderRecentUsage('social', social?.recent_usage)`（两个早返回分支之前，保证
+  任何状态都渲染）。无 `social/search` 记录时显示空态。
+- **llmdoc 同步**：`llmdoc/architecture/proxy-first.md` 的控制台条目与 `llmdoc/guides/common-workflows.md`
+  第 6–11 条更新为当前实现（默认落 `overview`、趋势卡 / 最近调用卡、summary-strip 六信号、
+  Token 行真实按钮、main 地标与 axe 清零），并新增第 12 条记录 `/api/stats` 顶层键契约、
+  `/api/overview`、gzip 与 `?v=` immutable 缓存。
+- 资源版本 `?v=console-redesign-10`。
+- 测试：`tests/test_recent_usage_logs.py` 补 `exact_service` / `endpoint` 过滤与
+  `build_social_dashboard` payload（共 5 项）；`tests/test_console_recent_usage.py` 补 Social 容器接线（共 5 项）；
+  全量 **Ran 1476 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 104/104；
+  axe-core 复查 Social 0 违规。

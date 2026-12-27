@@ -104,6 +104,11 @@ assert.equal(formatUsageWindow(undefined), '1 小时');
 assert.equal(formatUsageWindow(36), '36 小时');
 """)
 
+    def test_social_workspace_wires_recent_usage_container(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        self.assertIn('id="recent-usage-social"', source)
+        self.assertIn("renderRecentUsage('social', social?.recent_usage)", source)
+
     def test_mobile_rules_live_in_the_720_media_block(self) -> None:
         # 移动端覆盖必须落在 @media (max-width: 720px) 内；放进 @container 块里会静默失效。
         css = (REPO_ROOT / "proxy/static/css/console.css").read_text(encoding="utf-8")
