@@ -1138,6 +1138,47 @@ def get_usage_stats(token_id=None, service=None):
         pass  # connection reused via thread-local
 
 
+def get_usage_trend(days=14, service=None, token_ids=None):
+    """最近 days 天（UTC，含今天）的每日用量，缺失日期补零。
+
+    每项为 {"date", "success", "failed", "total"}，按日期升序。
+    过滤语义与 get_usage_stats 一致：service="mysearch" 不按 service 过滤；
+    传入 token_ids 时只统计这些 token 的记录（空列表返回全零，不查库）。
+    """
+    days = max(1, min(int(days), 90))
+    start = datetime.now(timezone.utc).date() - timedelta(days=days - 1)
+    dates = [(start + timedelta(days=offset)).strftime("%Y-%m-%d") for offset in range(days)]
+    by_day = {}
+    ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
+    if ids != []:
+        filters = ["created_at >= ?"]
+        params = [dates[0]]
+        if ids is not None:
+            filters.append("token_id IN (" + ",".join("?" * len(ids)) + ")")
+            params.extend(ids)
+        elif service and service != "mysearch":
+            filters.append("service = ?")
+            params.append(normalize_service(service))
+        conn = get_conn()
+        rows = conn.execute(
+            "SELECT substr(created_at, 1, 10) AS day,"
+            " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
+            " COUNT(*) AS total"
+            " FROM usage_logs WHERE " + " AND ".join(filters) +
+            " GROUP BY day",
+            params,
+        ).fetchall()
+        by_day = {
+            row["day"]: (int(row["success"] or 0), int(row["total"] or 0) - int(row["success"] or 0))
+            for row in rows
+        }
+    trend = []
+    for day in dates:
+        success, failed = by_day.get(day, (0, 0))
+        trend.append({"date": day, "success": success, "failed": failed, "total": success + failed})
+    return trend
+
+
 def get_token_usage_stats(token_ids, service=None):
     """批量获取多个 token 的用量统计，返回 {token_id: stats}。
 

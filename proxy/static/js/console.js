@@ -145,6 +145,7 @@ let settingsLoadGeneration = 0;
 let latestStatsMeta = {};
 let statsRefreshGeneration = 0;
 let statsMetaGeneration = 0;
+let lastStatsRefreshAt = 0;
 const statsSectionRequests = {};
 const pendingMutations = new Set();
 let activeTheme = localStorage.getItem(THEME_KEY) || 'light';
@@ -156,6 +157,11 @@ const tableControls = { tokens: {}, keys: {} };
 const KEY_PAGE_SIZE = 20;
 const MOBILE_KEY_PAGE_SIZE = 5;
 let activeQuickstartTab = 'config';
+const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
+let usageTrendDays = (() => {
+  const stored = Number(localStorage.getItem(TREND_DAYS_KEY));
+  return [7, 14, 30].includes(stored) ? stored : 14;
+})();
 const overlayFocusMemory = {};
 const OVERLAY_PRIORITY = ['app-dialog', 'detail-drawer', 'settings-modal'];
 
@@ -1333,6 +1339,7 @@ function getBlankServicePayload() {
     tokens: [],
     keys: [],
     overview: {},
+    trend: [],
     real_quota: {},
     usage_sync: {},
     keys_total: 0,
@@ -2227,6 +2234,7 @@ function renderMySearchQuickstart(mysearch, social) {
               <pre class="code-block mono" id="mysearch-proxy-env"></pre>
             </div>
           </div>
+          <div id="trend-mysearch" class="usage-trend-shell"></div>
         </section>
         <section class="subcard api-shell quickstart-card hidden" id="quickstart-panel-install" role="tabpanel" aria-labelledby="quickstart-tab-install" aria-hidden="true" data-quickstart-panel="install">
           <div class="quickstart-card-head">
@@ -2324,6 +2332,7 @@ function renderMySearchQuickstart(mysearch, social) {
   document.getElementById('mysearch-install-cmd').textContent = buildMySearchInstall();
   renderTokens('mysearch', tokens);
   renderPoolGlance('mysearch', mysearch || {});
+  renderUsageTrend('mysearch', mysearch || {});
   setQuickstartTab(activeQuickstartTab, false);
 }
 
@@ -2950,6 +2959,7 @@ function renderServiceShells() {
         <div class="service-body">
           <section class="workspace-tab-panel is-active" id="workspace-${service}-overview" role="tabpanel" aria-labelledby="workspace-${service}-tab-overview" aria-hidden="false" data-workspace-panel="overview">
             <div class="stats-grid" id="overview-${service}"></div>
+            <div id="trend-${service}" class="usage-trend-shell"></div>
 
             <div class="section-grid service-intake-grid">
               <div class="subcard api-shell">
@@ -3604,7 +3614,158 @@ function renderSyncMeta(service, payload) {
   document.getElementById(`sync-meta-${service}`).textContent = parts.join(' · ');
 }
 
+function formatTrendDate(dateText) {
+  const text = String(dateText || '');
+  return text.length >= 10 ? text.slice(5, 10) : text;
+}
+
+function niceTrendMax(value) {
+  const max = Math.max(1, Number(value) || 0);
+  const steps = [2, 4, 10, 20, 40, 100, 200, 400, 1000, 2000, 4000, 10000, 20000, 40000, 100000, 200000, 400000, 1000000];
+  return steps.find((step) => step >= max) || Math.ceil(max / 1000000) * 1000000;
+}
+
+function showTrendTip(column) {
+  const card = column?.closest?.('.usage-trend-card');
+  const tip = card?.querySelector?.('.trend-tip');
+  if (!card || !tip) return;
+  tip.textContent = column.getAttribute('data-tip') || '';
+  tip.hidden = false;
+  const cardRect = card.getBoundingClientRect();
+  const colRect = column.getBoundingClientRect();
+  const tipRect = tip.getBoundingClientRect();
+  const center = colRect.left - cardRect.left + colRect.width / 2;
+  const maxLeft = Math.max(8, cardRect.width - tipRect.width - 8);
+  const left = Math.max(8, Math.min(maxLeft, center - tipRect.width / 2));
+  const top = Math.max(6, colRect.top - cardRect.top - tipRect.height - 8);
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(top)}px`;
+}
+
+function hideTrendTip(column) {
+  const card = column?.closest?.('.usage-trend-card');
+  const tip = card?.querySelector?.('.trend-tip');
+  if (tip) tip.hidden = true;
+}
+
+function renderUsageTrend(service, payload) {
+  const container = document.getElementById(`trend-${service}`);
+  if (!container) return;
+  const rawTrend = Array.isArray(payload?.trend) ? payload.trend : [];
+  const allDays = rawTrend.map((item) => {
+    const success = Math.max(0, Number(item?.success) || 0);
+    const failed = Math.max(0, Number(item?.failed) || 0);
+    return { date: String(item?.date || ''), success, failed, total: success + failed };
+  });
+  if (!allDays.length) {
+    container.innerHTML = '';
+    return;
+  }
+  const requestedDays = typeof usageTrendDays === 'number' ? usageTrendDays : 14;
+  const days = allDays.slice(-Math.min(requestedDays, allDays.length));
+  const windowDays = days.length;
+  const totals = days.reduce((sum, day) => sum + day.total, 0);
+  const successes = days.reduce((sum, day) => sum + day.success, 0);
+  const failures = totals - successes;
+  const rangeButtons = [7, 14, 30].map((option) => {
+    const active = option === requestedDays;
+    return `<button type="button" class="mini-switch-btn${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setUsageTrendDays(${option})">${option} 天</button>`;
+  }).join('');
+  if (!totals) {
+    container.innerHTML = `
+      <section class="subcard usage-trend-card">
+        <div class="usage-trend-head">
+          <div class="usage-trend-copy">
+            <div class="service-brief-note">Usage Trend</div>
+            <h3>近 ${windowDays} 天用量</h3>
+            <p class="desc">按 UTC 日期汇总本地 usage_logs；产生调用后这里会按日展示成功 / 失败分布。</p>
+          </div>
+        </div>
+        <div class="usage-trend-toolbar">
+          <div class="trend-empty">近 ${windowDays} 天暂无调用记录。</div>
+          <div class="mini-switch trend-range" role="group" aria-label="用量时间范围">${rangeButtons}</div>
+        </div>
+      </section>`;
+    return;
+  }
+  const peak = days.reduce((best, day) => (day.total > best.total ? day : best), days[0]);
+  const axisMax = niceTrendMax(peak.total);
+  const rate = `${Math.round((successes / totals) * 100)}%`;
+  const columns = days.map((day, index) => {
+    const height = Math.round((day.total / axisMax) * 100);
+    const segments = [];
+    if (day.failed > 0) segments.push(`<i class="trend-seg trend-seg-fail" style="flex: ${day.failed}"></i>`);
+    if (day.success > 0) segments.push(`<i class="trend-seg trend-seg-ok" style="flex: ${day.success}"></i>`);
+    const edge = index === 0 ? ' is-first' : (index === days.length - 1 ? ' is-last' : '');
+    const label = `${formatTrendDate(day.date)}：成功 ${fmtNum(day.success)}，失败 ${fmtNum(day.failed)}`;
+    const tip = `${day.date} · 共 ${fmtNum(day.total)} 次 · 成功 ${fmtNum(day.success)} · 失败 ${fmtNum(day.failed)}`;
+    return `<div class="trend-col${edge}" tabindex="0" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}" onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)"><div class="trend-stack" style="height: ${height}%">${segments.join('')}</div></div>`;
+  }).join('');
+  const rows = days.map((day) => `<tr><td>${escapeHtml(day.date)}</td><td>${fmtNum(day.success)}</td><td>${fmtNum(day.failed)}</td><td>${fmtNum(day.total)}</td></tr>`).join('');
+  const middle = days[Math.floor(days.length / 2)];
+  container.innerHTML = `
+    <section class="subcard usage-trend-card" aria-labelledby="trend-title-${service}">
+      <div class="usage-trend-head">
+        <div class="usage-trend-copy">
+          <div class="service-brief-note">Usage Trend</div>
+          <h3 id="trend-title-${service}">近 ${windowDays} 天用量</h3>
+          <p class="desc">按 UTC 日期汇总本地 usage_logs；柱高为该日调用总数，自下而上为成功与失败。</p>
+        </div>
+        <div class="usage-trend-legend">
+          <span class="trend-key"><i class="trend-swatch trend-swatch-ok"></i>成功</span>
+          <span class="trend-key"><i class="trend-swatch trend-swatch-fail"></i>失败</span>
+        </div>
+      </div>
+      <div class="usage-trend-toolbar">
+        <div class="usage-trend-summary">
+          <span>${windowDays} 天合计 <b>${fmtNum(totals)}</b> 次</span>
+          <span>成功率 <b>${rate}</b></span>
+          <span>失败 <b>${fmtNum(failures)}</b> 次</span>
+          <span>峰值 <b>${fmtNum(peak.total)}</b> 次（${formatTrendDate(peak.date)}）</span>
+        </div>
+        <div class="mini-switch trend-range" role="group" aria-label="用量时间范围">${rangeButtons}</div>
+      </div>
+      <div class="trend-chart" role="group" aria-label="近 ${windowDays} 天每日调用量柱状图">
+        <div class="trend-yaxis" aria-hidden="true"><span>${fmtNum(axisMax)}</span><span>${fmtNum(axisMax / 2)}</span><span>0</span></div>
+        <div class="trend-plot">
+          <div class="trend-gridlines" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="trend-columns">${columns}</div>
+        </div>
+      </div>
+      <div class="trend-xaxis" aria-hidden="true"><span>${formatTrendDate(days[0].date)}</span><span>${formatTrendDate(middle.date)}</span><span>${formatTrendDate(days[days.length - 1].date)}</span></div>
+      <details class="trend-table">
+        <summary>查看数据表</summary>
+        <div class="trend-table-wrap">
+          <table>
+            <thead><tr><th scope="col">日期</th><th scope="col">成功</th><th scope="col">失败</th><th scope="col">合计</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </details>
+      <div class="trend-tip" role="tooltip" hidden></div>
+    </section>`;
+}
+
+function setUsageTrendDays(days) {
+  if (![7, 14, 30].includes(days)) return;
+  usageTrendDays = days;
+  try {
+    localStorage.setItem(TREND_DAYS_KEY, String(days));
+  } catch (error) {
+    // localStorage 不可用时只保留本次会话选择。
+  }
+  if (typeof latestServices === 'object' && latestServices) {
+    Object.keys(latestServices).forEach((service) => {
+      if (SERVICE_META[service]) renderUsageTrend(service, latestServices[service]);
+    });
+  }
+  if (typeof latestMySearch === 'object' && latestMySearch && document.getElementById('trend-mysearch')) {
+    renderUsageTrend('mysearch', latestMySearch);
+  }
+}
+
 function renderOverview(service, payload) {
+  renderUsageTrend(service, payload);
   const overview = payload.overview || {};
   const quota = payload.real_quota || {};
   const tavilyUpstream = service === 'tavily' ? getTavilyUpstreamSummary(payload) : null;
@@ -4408,7 +4569,37 @@ async function refresh(options = {}) {
       statsMetaGeneration = generation;
     }
     renderDashboardScope(updated);
+    lastStatsRefreshAt = Date.now();
   }
+}
+
+async function refreshFromStamp(button) {
+  if (button?.disabled) return;
+  const previousText = button ? button.textContent : '';
+  if (button) {
+    button.disabled = true;
+    button.textContent = '刷新中…';
+  }
+  try {
+    await refresh({ force: true });
+    setDashboardError('');
+  } catch (error) {
+    if (error.message === 'Unauthorized') {
+      showLogin();
+      return;
+    }
+    if (button) button.textContent = previousText || '刷新失败';
+    showToast(`刷新失败：${error.message}`, 'error');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function maybeRefreshOnReturn() {
+  if (typeof document !== 'undefined' && document.hidden) return;
+  if (!lastStatsRefreshAt || Date.now() - lastStatsRefreshAt < 20000) return;
+  if (typeof isShellVisible === 'function' && !isShellVisible('dashboard')) return;
+  refresh().catch(() => {});
 }
 
 async function refreshAfterMutation(message, options) {
@@ -4927,11 +5118,13 @@ document.addEventListener('keydown', (event) => {
 
 window.addEventListener('focus', () => {
   refreshAutoThemeFromClock();
+  maybeRefreshOnReturn();
 });
 
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     refreshAutoThemeFromClock();
+    maybeRefreshOnReturn();
   }
 });
 

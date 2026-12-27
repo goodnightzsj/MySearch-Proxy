@@ -26,6 +26,8 @@
   --warn: #9a5708;
   --danger: #b23a2e;
   --info: #1f4f9e;
+  --chart-ok: #0f7d5a;
+  --chart-fail: #c23c2c;
   --scrollbar-track: rgba(90, 80, 60, 0.1);
   --scrollbar-thumb: rgba(42, 48, 56, 0.34);
   --scrollbar-thumb-hover: rgba(27, 30, 35, 0.56);
@@ -66,6 +68,8 @@ body.theme-dark {
   --warn: #f0b24a;
   --danger: #f0857a;
   --info: #7fa8ee;
+  --chart-ok: #2fb878;
+  --chart-fail: #bf3a2a;
   --scrollbar-track: rgba(226, 219, 203, 0.1);
   --scrollbar-thumb: rgba(226, 219, 203, 0.26);
   --scrollbar-thumb-hover: rgba(239, 234, 224, 0.42);
@@ -982,6 +986,29 @@ textarea:focus {
   color: var(--muted);
 }
 
+button.hero-focus-stamp {
+  background: transparent;
+  border: 0;
+  padding: 3px 6px;
+  margin: -3px -6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+button.hero-focus-stamp:hover {
+  color: var(--text);
+  background: var(--surface-muted);
+}
+
+button.hero-focus-stamp:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
 .summary-box .label,
 .stat-box .label,
 .integration-summary-item .label,
@@ -1620,6 +1647,280 @@ textarea:focus {
   grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
   gap: 16px;
   align-items: start;
+}
+
+/* ── 近 14 天用量趋势（成功 / 失败堆叠柱） ─────────────────────────
+   配色经 dataviz validate_palette.js 校验：light #0f7d5a/#c23c2c 与
+   dark #2fb878/#bf3a2a 均过亮度带、色度、CVD 分离（≥8）与 3:1 对比度。 */
+.usage-trend-shell:empty {
+  display: none;
+}
+
+.usage-trend-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 16px;
+}
+
+.usage-trend-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.usage-trend-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.usage-trend-copy .service-brief-note {
+  align-self: flex-start;
+}
+
+.usage-trend-copy h3 {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.usage-trend-copy .desc {
+  margin: 0;
+  max-width: 64ch;
+}
+
+.usage-trend-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.trend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.trend-swatch-ok {
+  background: var(--chart-ok);
+}
+
+.trend-swatch-fail {
+  background: var(--chart-fail);
+}
+
+.usage-trend-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.usage-trend-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+
+.trend-range .mini-switch-btn {
+  min-height: 30px;
+  padding: 0 10px;
+}
+
+.usage-trend-toolbar .trend-empty {
+  padding: 4px 0;
+}
+
+.usage-trend-summary b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.trend-yaxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 30px;
+  text-align: right;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 132px;
+}
+
+.trend-gridlines {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.trend-gridlines i {
+  display: block;
+  height: 1px;
+  background: var(--border);
+}
+
+.trend-columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.trend-col {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 4px;
+  cursor: default;
+}
+
+.trend-col:hover .trend-stack {
+  filter: brightness(1.08);
+}
+
+.trend-col:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.trend-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+}
+
+.trend-seg {
+  display: block;
+  min-height: 2px;
+}
+
+.trend-seg-ok {
+  background: var(--chart-ok);
+}
+
+.trend-seg-fail {
+  background: var(--chart-fail);
+}
+
+.trend-xaxis {
+  display: flex;
+  justify-content: space-between;
+  margin-left: 38px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-tip {
+  position: absolute;
+  z-index: 40;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--bg);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+}
+
+.trend-empty {
+  padding: 18px 4px 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.trend-table {
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.trend-table summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--muted);
+}
+
+.trend-table summary:hover {
+  color: var(--text);
+}
+
+.trend-table-wrap {
+  margin-top: 8px;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.trend-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.trend-table th,
+.trend-table td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-strong);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.trend-table tr:last-child td {
+  border-bottom: 0;
 }
 
 .quickstart-grid {
@@ -4017,6 +4318,32 @@ body.theme-dark .app-dialog {
   .keys-table .key-actions-cell[data-label]::before { display: none; }
   .keys-table .key-quota-cell { text-align: left; }
   .keys-table .key-actions-cell { align-self: end; }
+
+  .usage-trend-card {
+    padding: 16px;
+  }
+  .usage-trend-head {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .trend-plot {
+    height: 104px;
+  }
+  .trend-yaxis {
+    min-width: 24px;
+    font-size: 10px;
+  }
+  .trend-xaxis {
+    margin-left: 32px;
+    font-size: 10px;
+  }
+  .usage-trend-summary {
+    gap: 4px 14px;
+    font-size: 12px;
+  }
+  .trend-columns {
+    gap: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

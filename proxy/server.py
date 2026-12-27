@@ -476,6 +476,8 @@ SERVICE_LABELS = {
     "exa": "Exa",
     "mysearch": "MySearch",
 }
+# 控制台「用量趋势」卡一次取 30 天（UTC 日），前端按 7 / 14 / 30 天切片。
+USAGE_TREND_DAYS = 30
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -1256,6 +1258,7 @@ async def build_service_dashboard(service, auto_sync=False):
         "service": service,
         "label": SERVICE_LABELS[service],
         "overview": overview,
+        "trend": db.get_usage_trend(days=USAGE_TREND_DAYS, service=service),
         "tokens": tokens,
         "keys": keys,
         "keys_total": len(keys),
@@ -1290,6 +1293,7 @@ async def build_mysearch_dashboard():
         "tokens": tokens,
         "token_count": len(tokens),
         "overview": overview,
+        "trend": db.get_usage_trend(days=USAGE_TREND_DAYS, token_ids=[token["id"] for token in tokens]),
     }
 
 

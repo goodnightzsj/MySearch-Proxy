@@ -140,10 +140,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - Firecrawl API Key 表：`images/console-after-firecrawl-keys.png`
 - 控制台设置弹窗：`images/console-after-settings.png`
 - MySearch 接入台：`images/console-after-mysearch.png`
+- 近 30 天用量趋势（第三轮）：`images/console-after-trend-30.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,436 项全部通过（见
+- `python -m unittest discover -s tests`：1,446 项全部通过（第三轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：86 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 3 工作台（54）+
@@ -165,3 +166,54 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 | 控制台 API 形状 | `/api/stats`、`/api/settings`、`/api/keys`、`/api/tokens` 四个大 payload | 前端仍做大量派生计算；若要「服务端视图模型」需同步改 JS 与测试 |
 
 `mysearch/clients.py` 的结构性上限见 `llmdoc/architecture/module-layout.md`，本轮未触碰。
+
+## 5. 第三轮（2026-12-27 深夜）：用量趋势与刷新体验
+
+前两轮解决「看起来怎么样」和「代码怎么分」；这一轮补控制台最缺的**时间维度**——
+此前所有用量数字都是「今日 / 本月」计数器，看不到趋势，也看不到失败分布。
+
+### 5.1 后端：每日用量趋势
+
+- `proxy/database.py` 新增 `get_usage_trend(days=14, service=None, token_ids=None)`：
+  按 UTC 日期 `substr(created_at, 1, 10)` 分组返回 `{date, success, failed, total}`，
+  升序、缺失日期补零；窗口用 `created_at >= 起始日` 走既有索引；
+  过滤语义与 `get_usage_stats` 一致（`service="mysearch"` 不按 service 过滤；
+  `token_ids=[]` 直接返回全零不查库）；`days` 夹在 1..90。
+- `proxy/server.py`：`USAGE_TREND_DAYS = 30`（一次取 30 天，前端按 7/14/30 切片）；
+  `build_service_dashboard` 加 `trend`（按 service 过滤），`build_mysearch_dashboard` 加
+  `trend`（按 mysearch token 集合过滤），随 `/api/stats` 的 8 秒缓存一起返回。
+
+### 5.2 前端：趋势卡（dataviz 规范）
+
+- `renderUsageTrend(service, payload)` 渲染在服务概览统计卡与「调用方式 / 接线摘要」之间，
+  `/mysearch` 页配置 tab 底部同样渲染（`#trend-mysearch`）。
+- 形式：成功 / 失败**堆叠柱**（成功在基线、失败在上），柱宽上限 24px、堆叠段 2px 表面间隙、
+  顶部 4px 圆角、发丝线网格（顶 / 中 / 0）、y 轴取整刻度 `niceTrendMax`（2/4/10/20/40/…，
+  峰值保留真实数值）、x 轴只标首 / 中 / 末日期。
+- 摘要行：N 天合计、成功率、失败次数、峰值（日期）；时间范围 **7 / 14 / 30 天** 切换
+  （复用 `.mini-switch` 分段控件，方向键可达），选择写入 `localStorage` 的
+  `mysearch_proxy_trend_days`，切换时重渲染所有可见工作台与 mysearch。
+- 交互：每根柱可聚焦（`role="img"` + `aria-label`），悬停 / 聚焦由 `showTrendTip` 显示
+  单行 tooltip 并**夹在卡片边界内**（避免窄屏横向溢出）；`<details>` 提供 14/30 行数据表。
+- 配色用 `dataviz/scripts/validate_palette.js` 实测通过（不是目测）：
+  light `#0f7d5a` / `#c23c2c`（CVD ΔE 8.9），dark `#2fb878` / `#bf3a2a`（ΔE 14.8），
+  亮度带、色度下限、3:1 对比度全部 PASS；令牌为 `--chart-ok` / `--chart-fail`。
+- 空数据：全零时只显示「近 N 天暂无调用记录」与范围切换，不画空图。
+
+### 5.3 刷新体验
+
+- 顶栏「最近刷新 …」从静态 `<span>` 改为按钮（`#hero-focus-stamp`）：点击 `refreshFromStamp`
+  强制刷新，刷新中显示「刷新中…」，失败恢复原文本并 toast。
+- 窗口重新获得焦点 / 标签页切回可见时，若距上次成功刷新超过 20 秒，`maybeRefreshOnReturn`
+  静默刷新一次（不打断、不报错）。
+- 静态资源版本 `?v=console-redesign-6`。
+
+### 5.4 测试与验证
+
+- `tests/test_usage_trend.py`（4 项）：零填充 / 升序 / 今日收尾、service 过滤与 mysearch 语义、
+  `token_ids` 过滤与空列表、`days` 夹取。
+- `tests/test_console_usage_trend.py`（6 项）：堆叠柱与摘要 / 数据表 / 无障碍属性、
+  空态与缺失态、`niceTrendMax` 取整、7/14/30 切换重渲染与 localStorage 持久化。
+- 浏览器走查（Playwright）：浅 / 深 / 390 宽截图、tooltip 夹边、键盘聚焦、数据表展开、
+  7→14→30 切换与刷新后保持、刷新按钮时间戳更新、`/mysearch` 趋势切换。
+- `ui_sweep.py` 86/86 通过；全量测试 1,446 项通过；`ruff check .`、`node --check`、`check_sync.sh` 通过。

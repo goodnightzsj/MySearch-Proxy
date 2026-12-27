@@ -1,0 +1,105 @@
+"""Proxy 每日用量趋势查询的回归测试。"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PROXY_ROOT = REPO_ROOT / "proxy"
+
+
+def _load_database_module(module_name: str):
+    spec = importlib.util.spec_from_file_location(module_name, PROXY_ROOT / "database.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class UsageTrendTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self._tmpdir.name) / "proxy.db"
+        self._env = patch.dict(os.environ, {"MYSEARCH_PROXY_DB_PATH": str(self.db_path)})
+        self._env.start()
+        self.db = _load_database_module("test_database_usage_trend_module")
+        self.db.init_db()
+        self.now = datetime.now(timezone.utc)
+
+    def tearDown(self) -> None:
+        self._env.stop()
+        self._tmpdir.cleanup()
+
+    def _seed(self):
+        conn = self.db.get_conn()
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('tavily','tok-a','A')")
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('mysearch','tok-b','B')")
+        conn.commit()
+        ids = [row["id"] for row in conn.execute("SELECT id FROM tokens ORDER BY id")]
+
+        def log(token_id, success, when, service="tavily"):
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at)"
+                " VALUES (?,?,?,?,?,?)",
+                (service, token_id, "/x", success, 10, when.strftime("%Y-%m-%d %H:%M:%S")),
+            )
+
+        log(ids[0], 1, self.now)
+        log(ids[0], 1, self.now)
+        log(ids[0], 0, self.now)
+        log(ids[0], 1, self.now - timedelta(days=3))
+        log(ids[0], 0, self.now - timedelta(days=3))
+        log(ids[0], 1, self.now - timedelta(days=20))  # 窗口外
+        log(ids[1], 1, self.now, service="mysearch")
+        log(ids[1], 1, self.now, service="firecrawl")
+        conn.commit()
+        return ids
+
+    def test_trend_is_zero_filled_ascending_and_ends_today(self) -> None:
+        self._seed()
+        trend = self.db.get_usage_trend(days=14, service="tavily")
+        self.assertEqual(len(trend), 14)
+        dates = [item["date"] for item in trend]
+        self.assertEqual(dates, sorted(dates))
+        self.assertEqual(dates[-1], self.now.strftime("%Y-%m-%d"))
+        self.assertEqual(dates[0], (self.now - timedelta(days=13)).strftime("%Y-%m-%d"))
+        self.assertEqual(trend[-1], {"date": dates[-1], "success": 2, "failed": 1, "total": 3})
+        three_days_ago = (self.now - timedelta(days=3)).strftime("%Y-%m-%d")
+        self.assertEqual(trend[dates.index(three_days_ago)]["total"], 2)
+        self.assertEqual(sum(item["total"] for item in trend), 5)  # 窗口外那条不计入
+        self.assertEqual(sum(item["total"] for item in trend[:-1]), 2)
+        for item in trend:
+            self.assertEqual(item["total"], item["success"] + item["failed"])
+
+    def test_service_filter_and_mysearch_semantics(self) -> None:
+        self._seed()
+        firecrawl = self.db.get_usage_trend(days=14, service="firecrawl")
+        self.assertEqual(sum(item["total"] for item in firecrawl), 1)
+        # mysearch 与 get_usage_stats 一致：不按 service 过滤，统计窗口内全部记录
+        mysearch = self.db.get_usage_trend(days=14, service="mysearch")
+        self.assertEqual(sum(item["total"] for item in mysearch), 7)
+
+    def test_token_ids_filter_and_empty_list_returns_zeros(self) -> None:
+        ids = self._seed()
+        by_token = self.db.get_usage_trend(days=14, token_ids=[ids[1]])
+        self.assertEqual(sum(item["total"] for item in by_token), 2)
+        empty = self.db.get_usage_trend(days=14, token_ids=[])
+        self.assertEqual(len(empty), 14)
+        self.assertTrue(all(item["total"] == 0 for item in empty))
+
+    def test_days_are_clamped(self) -> None:
+        self.assertEqual(len(self.db.get_usage_trend(days=0)), 1)
+        self.assertEqual(len(self.db.get_usage_trend(days=500)), 90)
+
+
+if __name__ == "__main__":
+    unittest.main()
