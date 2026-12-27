@@ -1223,6 +1223,36 @@ def get_recent_usage_logs(service=None, limit=10, hours=168):
     }
 
 
+def get_usage_failures(hours=168, limit=5):
+    """最近 hours 小时内失败调用按 (service, failure_reason) 聚合，按次数倒序。
+
+    返回 {"hours", "total", "reasons": [{"service", "reason", "count"}]}；
+    failure_reason 为空时归入 ""（前端显示为 unknown）。
+    """
+    hours = max(1, min(int(hours), 168))
+    limit = max(1, min(int(limit), 20))
+    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_conn()
+    total = conn.execute(
+        "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND success = 0", (since,)
+    ).fetchone()[0]
+    rows = conn.execute(
+        "SELECT service, COALESCE(failure_reason, '') AS failure_reason, COUNT(*) AS count"
+        " FROM usage_logs WHERE created_at >= ? AND success = 0"
+        " GROUP BY service, COALESCE(failure_reason, '')"
+        " ORDER BY count DESC, service, failure_reason LIMIT ?",
+        (since, limit),
+    ).fetchall()
+    return {
+        "hours": hours,
+        "total": int(total or 0),
+        "reasons": [
+            {"service": row["service"], "reason": row["failure_reason"] or "", "count": int(row["count"])}
+            for row in rows
+        ],
+    }
+
+
 def get_token_usage_stats(token_ids, service=None):
     """批量获取多个 token 的用量统计，返回 {token_id: stats}。
 

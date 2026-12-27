@@ -132,7 +132,7 @@ assert.ok(signal.summary.includes('其余工作台运行正常'));
     def test_render_system_overview_alerts_cards_trend_and_access(self) -> None:
         harness = HARNESS + r"""
 const elements = {};
-for (const id of ['overview-alerts', 'overview-grid', 'overview-live-meta', 'overview-access', 'trend-overview']) {
+for (const id of ['overview-alerts', 'overview-failures', 'overview-grid', 'overview-live-meta', 'overview-access', 'trend-overview']) {
   elements[id] = {innerHTML: '', textContent: ''};
 }
 const document = {getElementById: id => elements[id] || null};
@@ -182,8 +182,41 @@ assert.equal((trend.match(/class="trend-col[ "]/g) || []).length, 14);
 
 renderSystemOverview(healthyServices(), healthySocial(), {token_count: 0, overview: {}});
 assert.equal(elements['overview-alerts'].innerHTML, '', 'healthy workspaces render no alerts');
+assert.equal(elements['overview-failures'].innerHTML, '', 'no failures hides the failure block');
 assert.ok(elements['overview-live-meta'].textContent.includes('全部运行正常'));
 assert.ok(elements['overview-access'].innerHTML.includes('还没有通用 Token'));
+""",
+            harness=harness,
+        )
+
+    def test_overview_failures_block_renders_service_chips(self) -> None:
+        harness = HARNESS + r"""
+const elements = {};
+for (const id of ['overview-alerts', 'overview-failures', 'overview-grid', 'overview-live-meta', 'overview-access', 'trend-overview']) {
+  elements[id] = {innerHTML: '', textContent: ''};
+}
+const document = {getElementById: id => elements[id] || null};
+latestOverview = {
+  trend: makeTrend(),
+  failures: {hours: 168, total: 5, reasons: [
+    {service: 'exa', reason: 'key_pool_empty', count: 4},
+    {service: 'mysearch', reason: '', count: 1},
+  ]},
+};
+"""
+        self.run_console(
+            SIGNAL_FUNCTIONS + ("renderSystemOverview", "renderUsageTrend", "formatTrendDate", "niceTrendMax", "formatUsageWindow"),
+            r"""
+renderSystemOverview(healthyServices(), healthySocial(), {token_count: 1, overview: {}});
+const html = elements['overview-failures'].innerHTML;
+assert.ok(html.includes('近 7 天失败原因'));
+assert.ok(html.includes('共 5 次失败'));
+assert.equal((html.match(/class="overview-failure-chip"/g) || []).length, 2);
+assert.ok(html.includes('>Exa</span>') && html.includes('key_pool_empty') && html.includes('×4'));
+assert.ok(html.includes("setActiveService('exa')"));
+assert.ok(html.includes('>Social / X</span>') && html.includes('unknown') && html.includes('×1'));
+assert.ok(html.includes("setActiveService('social')"), 'mysearch failure chips navigate to Social');
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
 """,
             harness=harness,
         )

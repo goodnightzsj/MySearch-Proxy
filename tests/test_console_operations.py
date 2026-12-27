@@ -265,22 +265,22 @@ state.filter = 'all';
 assert.equal(getFilteredKeys('exa', keys).length, 4);
 """)
 
-    def test_row_keyboard_leaves_nested_button_activation_alone(self) -> None:
-        self.run_console(("handleTableRowKey",), r"""
-const opened = [];
-global.openTokenDetail = (...args) => opened.push(['token', ...args]);
-global.openKeyDetail = (...args) => opened.push(['key', ...args]);
-const row = node('row');
-for (const key of ['Enter', ' ']) {
-  let prevented = false;
-  handleTableRowKey({key, target: node('copy'), currentTarget: row, preventDefault() { prevented = true; }}, 'token', 'tavily', 1);
-  assert.equal(prevented, false);
-  assert.equal(opened.length, 0);
-}
-let prevented = false;
-handleTableRowKey({key: 'Enter', target: row, currentTarget: row, preventDefault() { prevented = true; }}, 'key', 'tavily', 2);
-assert.equal(prevented, true);
-assert.deepEqual(opened, [['key', 'tavily', 2]]);
+    def test_token_rows_use_detail_button_instead_of_row_button_role(self) -> None:
+        self.run_console(("renderTokens", "maskToken"), r"""
+global.syncTokenToolbar = () => {};
+global.getFilteredTokens = (service, tokens) => tokens;
+global.getTokenRowClass = () => '';
+global.renderTokenSummary = token => `<span>${token.id}</span>`;
+global.getServiceDisplayLabel = service => service;
+renderTokens('tavily', [{id: 3, token: 'tvly-abcdefghijklmnop', name: 'demo <bot>'}]);
+const row = node('tokens-body-tavily').innerHTML;
+assert.doesNotMatch(row, /role="button"|tabindex="0"/, 'row must not be a nested-interactive button');
+assert.match(row, /<button class="token-detail-button" type="button" aria-label=/);
+assert.ok(row.includes("openTokenDetail('tavily', 3)"));
+assert.ok(row.includes("event.stopPropagation(); openTokenDetail('tavily', 3)"));
+assert.ok(row.includes("event.stopPropagation(); copyTokenById('tavily', 3, this)"));
+assert.ok(row.includes('tvly-****mnop'), 'masked token shown');
+assert.ok(!row.includes('<bot>'));
 """)
 
     def test_password_change_keeps_only_the_server_session(self) -> None:

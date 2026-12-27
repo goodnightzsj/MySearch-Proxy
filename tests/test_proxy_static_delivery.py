@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -19,6 +20,13 @@ if str(ROOT / "proxy") not in sys.path:
 spec = importlib.util.spec_from_file_location("static_delivery_test_server", ROOT / "proxy/server.py")
 server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(server)
+
+
+def _asset_version() -> str:
+    template = (ROOT / "proxy/templates/console.html").read_text(encoding="utf-8")
+    match = re.search(r"console-redesign-\d+", template)
+    assert match is not None, "console.html must carry an asset version"
+    return match.group(0)
 
 
 class StaticDeliveryTests(unittest.IsolatedAsyncioTestCase):
@@ -38,7 +46,7 @@ class StaticDeliveryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_versioned_static_asset_is_gzip_and_immutable(self):
         css = (ROOT / "proxy/static/css/console.css").read_bytes()
-        response = await self.client.get("/static/css/console.css?v=console-redesign-8")
+        response = await self.client.get(f"/static/css/console.css?v={_asset_version()}")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers.get("content-encoding"), "gzip")
         self.assertEqual(response.headers.get("cache-control"), "public, max-age=31536000, immutable")
@@ -54,7 +62,7 @@ class StaticDeliveryTests(unittest.IsolatedAsyncioTestCase):
         html = await self.client.get("/")
         self.assertEqual(html.status_code, 200)
         self.assertEqual(html.headers.get("content-encoding"), "gzip")
-        self.assertIn("console-redesign-8", html.text)
+        self.assertIn(_asset_version(), html.text)
         health = await self.client.get("/health")
         self.assertEqual(health.status_code, 200)
         self.assertIsNone(health.headers.get("content-encoding"))

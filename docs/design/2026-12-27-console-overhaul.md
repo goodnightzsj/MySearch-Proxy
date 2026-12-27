@@ -147,7 +147,7 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,468 项全部通过（第五轮后；见
+- `python -m unittest discover -s tests`：1,474 项全部通过（第六轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：104 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -328,3 +328,48 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 全量 **Ran 1468 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 104/104。
 - 浏览器走查：tavily / firecrawl 概览的最近调用（失败行 / HTTP 502 / Token 名）、深色、390 宽两列三行、空态。
 - 截图：`images/console-after-recent-calls-light-1440.png`、`images/console-after-recent-calls-dark.png`。
+
+
+## 8. 第六轮（2026-12-28 凌晨）：总览失败原因与无障碍清零
+
+第五轮把 usage_logs 接到各工作台；这一轮把「失败」提到总览首屏，并用 axe-core 把控制台的
+无障碍违规清零（修复前 4 类、修复后 19 个屏幕/主题组合 0 违规）。
+
+### 8.1 总览：近 7 天失败原因
+
+- `proxy/database.py` 新增 `get_usage_failures(hours=168, limit=5)`：失败调用按
+  `(service, failure_reason)` 聚合、按次数倒序（并列按 service/reason 排序），`total` 始终是窗口内
+  全部失败数；`failure_reason` 为空归入 `""`（前端显示 `unknown`）。
+- `GET /api/overview` 响应扩展为 `{"trend", "failures"}`（端点第四轮新增，无既有契约包袱；
+  `USAGE_FAILURE_HOURS=168`、`USAGE_FAILURE_LIMIT=5`）。
+- 总览新增 `#overview-failures`（告警条与工作台卡片之间）：标题「近 7 天失败原因」+「共 N 次失败」，
+  每个 `service · reason ×count` 渲染为可点击 chip，点击跳到对应工作台（记在 mysearch 下的
+  Social 搜索失败跳到 Social 工作台）；无失败时不渲染。`overview-failures-card` 已纳入 `ui_sweep` 溢出检查。
+
+### 8.2 无障碍：axe-core 清零
+
+用 axe-core 4.10.2 对登录页、overview / tavily / firecrawl / social（浅/深）、Token / Key 表、
+诊断抽屉、设置弹窗三个 tab、`/mysearch` 三个 tab 共 19 个屏幕组合扫描，修复以下问题后全部为 0：
+
+| 问题 | 位置 | 修复 |
+|---|---|---|
+| `landmark-one-main` / `page-has-heading-one` / `region` | 登录页 | `#login-box` 由 `<div>` 改为 `<main>`，登录标题 `<h2>` → `<h1>`（CSS `.auth h2` → `.auth h1`） |
+| `landmark-one-main` / `region` | `/mysearch` | `#dashboard > .container` 改为 `<main class="container">` |
+| `aria-allowed-role`（minor） | 详情抽屉 | `<aside role="dialog">` 改为 `<div role="dialog">`（`aside` 不允许 `dialog` 角色） |
+| `scrollable-region-focusable`（serious） | `/mysearch` 与 Social 的 `.env` / 安装命令 / curl 代码块 | 5 个 `<pre class="code-block">` 加 `tabindex="0"` |
+| `nested-interactive`（serious） | Token 表行 | 行不再 `role="button"` + `tabindex`（内含「复制」按钮）；改为与 Key 表一致的 `token-detail-button` 真按钮（`aria-label` + `event.stopPropagation()`），行保留 `onclick` 供鼠标；删除因此失效的 `handleTableRowKey` |
+
+- 新增 `tests/test_console_accessibility_markup.py`（4 项）钉住登录 main/h1、抽屉 div dialog、mysearch main、代码块 tabindex。
+- `tests/test_console_operations.py` 的 `test_row_keyboard_leaves_nested_button_activation_alone` 随行键盘处理删除，
+  替换为 `test_token_rows_use_detail_button_instead_of_row_button_role`。
+- 资源版本 `?v=console-redesign-9`（CSS/JS 变化必须 bump，否则 `immutable` 缓存会一直返回旧资源）。
+
+### 8.3 测试与验证
+
+- `tests/test_overview_endpoint.py` 更新为断言 `{"trend", "failures"}` 与失败聚合（exa `key_pool_empty` ×2、
+  firecrawl `rate_limited` ×1，7 天窗外不计）；`tests/test_recent_usage_logs.py` 新增 `get_usage_failures` 聚合测试；
+  `tests/test_console_overview.py` 新增失败 chip 渲染 / 空态测试。
+- 全量 **Ran 1474 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 104/104；
+  axe-core 19 个屏幕组合 0 违规；浏览器走查失败 chip 点击、Token 详情按钮 Enter 打开抽屉。
+- 截图刷新：`images/console-after-overview-light-1440.png`（含失败原因卡）、`console-after-overview-dark.png`、
+  `console-after-overview-mobile-390.png`。

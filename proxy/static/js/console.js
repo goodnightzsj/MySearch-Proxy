@@ -605,17 +605,6 @@ function getFilteredKeys(service, keys) {
   return items;
 }
 
-function handleTableRowKey(event, kind, service, id) {
-  if (event.target !== event.currentTarget) return;
-  if (!['Enter', ' '].includes(event.key)) return;
-  event.preventDefault();
-  if (kind === 'token') {
-    openTokenDetail(service, id);
-    return;
-  }
-  openKeyDetail(service, id);
-}
-
 function closeAppDialog(result = false) {
   const shell = document.getElementById('app-dialog');
   if (!shell) return;
@@ -2204,12 +2193,12 @@ function renderSocialIntegration(social) {
       <div class="endpoint">Proxy 端环境变量。先补 g2a_ client key；需要管理统计时再补管理员密码。</div>
       <button class="btn btn-sm" type="button" onclick="copyCode('social-proxy-env', this)">复制 Proxy 配置</button>
     </div>
-    <pre class="code-block mono" id="social-proxy-env"></pre>
+    <pre class="code-block mono" id="social-proxy-env" tabindex="0"></pre>
     <div class="code-toolbar" style="margin-top:12px">
       <div class="endpoint">MySearch / MCP / Skill 端环境变量。现在更推荐直接使用 MySearch 通用 token，一次接上全部路由。</div>
       <button class="btn btn-sm" type="button" onclick="copyCode('social-mysearch-env', this)">复制 MySearch 配置</button>
     </div>
-    <pre class="code-block mono" id="social-mysearch-env"></pre>
+    <pre class="code-block mono" id="social-mysearch-env" tabindex="0"></pre>
   `;
 
   document.getElementById('social-proxy-env').textContent = buildSocialProxyEnv(social || {});
@@ -2319,7 +2308,7 @@ function renderMySearchQuickstart(mysearch, social) {
                 <div class="endpoint">复制到 <span class="mono">mysearch/.env</span> 就能用。默认已经包含统一 proxy 接法。</div>
                 <button class="btn btn-sm" type="button" onclick="copyMySearchEnv(this)">复制含 Token 的 .env</button>
               </div>
-              <pre class="code-block mono" id="mysearch-proxy-env"></pre>
+              <pre class="code-block mono" id="mysearch-proxy-env" tabindex="0"></pre>
             </div>
           </div>
           <div id="trend-mysearch" class="usage-trend-shell"></div>
@@ -2363,7 +2352,7 @@ function renderMySearchQuickstart(mysearch, social) {
                   <div class="endpoint">本地安装 / 远程启动命令，按仓库默认流程直接走。</div>
                   <button class="btn btn-sm" type="button" onclick="copyCode('mysearch-install-cmd', this)">复制命令</button>
                 </div>
-                <pre class="code-block mono" id="mysearch-install-cmd"></pre>
+                <pre class="code-block mono" id="mysearch-install-cmd" tabindex="0"></pre>
               </div>
             </div>
           </div>
@@ -3039,6 +3028,7 @@ function renderServiceShells() {
       </div>
       <div class="service-body">
         <div class="overview-alerts" id="overview-alerts"></div>
+        <div class="overview-failures" id="overview-failures"></div>
         <div class="overview-grid" id="overview-grid"></div>
         <div id="trend-overview" class="usage-trend-shell"></div>
         <div id="overview-access"></div>
@@ -3093,7 +3083,7 @@ function renderServiceShells() {
                   <div class="endpoint">${meta.quotaSource}</div>
                   <button class="btn btn-sm" type="button" onclick="copyCode('curl-example-${service}', this)">复制示例</button>
                 </div>
-                <pre class="code-block mono" id="curl-example-${service}"></pre>
+                <pre class="code-block mono" id="curl-example-${service}" tabindex="0"></pre>
               </details>
             </div>
 
@@ -3448,6 +3438,39 @@ function renderSystemOverview(services = latestServices, social = latestSocial, 
       </div>
       <button class="btn btn-soft btn-sm" type="button" onclick="setActiveService('${item.name}')">查看 ${escapeHtml(item.label)}</button>
     </div>`).join('');
+
+  const failures = document.getElementById('overview-failures');
+  if (failures) {
+    const failureData = latestOverview?.failures || {};
+    const reasons = Array.isArray(failureData.reasons) ? failureData.reasons : [];
+    if (!reasons.length) {
+      failures.innerHTML = '';
+    } else {
+      const windowLabel = formatUsageWindow(failureData.hours || 168);
+      failures.innerHTML = `
+        <section class="subcard overview-failures-card">
+          <div class="overview-failures-head">
+            <div>
+              <div class="service-brief-note">Recent Failures</div>
+              <h3>近 ${windowLabel}失败原因</h3>
+            </div>
+            <span class="overview-failures-total">共 ${fmtNum(failureData.total || 0)} 次失败</span>
+          </div>
+          <div class="overview-failures-list">
+            ${reasons.map((item) => {
+              const service = String(item.service || '');
+              const target = service === 'mysearch' ? 'social' : service;
+              const label = service === 'mysearch' ? 'Social / X' : (WORKSPACE_META[service]?.label || service || '未知');
+              const content = `<span class="overview-failure-service">${escapeHtml(label)}</span>
+                <span class="overview-failure-reason mono">${escapeHtml(item.reason || 'unknown')}</span>
+                <span class="overview-failure-count">×${fmtNum(item.count)}</span>`;
+              if (!WORKSPACE_META[target]) return `<span class="overview-failure-chip">${content}</span>`;
+              return `<button type="button" class="overview-failure-chip" onclick="setActiveService('${target}')">${content}</button>`;
+            }).join('')}
+          </div>
+        </section>`;
+    }
+  }
 
   const grid = document.getElementById('overview-grid');
   if (grid) {
@@ -4531,22 +4554,20 @@ function renderTokens(service, tokens) {
     return `
       <tr
         class="table-row-clickable ${rowClass}"
-        tabindex="0"
-        role="button"
-        aria-label="查看 ${escapeHtml(getServiceDisplayLabel(service))} token ${escapeHtml(token.name || String(token.id))} 详情"
         onclick="openTokenDetail('${service}', ${token.id})"
-        onkeydown="handleTableRowKey(event, 'token', '${service}', ${token.id})"
       >
         <td class="mono" data-label="Token">
-          ${maskToken(token.token)}
-          <div class="row-meta">点击查看详情</div>
+          <button class="token-detail-button" type="button" aria-label="查看 ${escapeHtml(getServiceDisplayLabel(service))} token ${escapeHtml(token.name || String(token.id))} 详情" onclick="event.stopPropagation(); openTokenDetail('${service}', ${token.id})">
+            <span class="token-value">${maskToken(token.token)}</span>
+            <span class="row-meta">点击查看详情</span>
+          </button>
         </td>
         <td data-label="名称">${escapeHtml(token.name || '-')}</td>
         <td data-label="运行摘要">${renderTokenSummary(token)}</td>
         <td data-label="操作">
           <div class="table-actions">
             <!-- r5 P0-2: 删除按钮已挪到抽屉的 Danger Zone（点击行展开），避免误删。 -->
-            <button class="btn btn-sm" onclick="event.stopPropagation(); copyTokenById('${service}', ${token.id}, this)">复制</button>
+            <button class="btn btn-sm" type="button" onclick="event.stopPropagation(); copyTokenById('${service}', ${token.id}, this)">复制</button>
           </div>
         </td>
       </tr>

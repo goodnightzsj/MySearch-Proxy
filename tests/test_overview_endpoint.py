@@ -48,19 +48,22 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         conn.commit()
         token_id = conn.execute("SELECT id FROM tokens").fetchone()["id"]
 
-        def log(service, success, when, token_id=None):
+        def log(service, success, when, token_id=None, reason=""):
             conn.execute(
-                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at)"
-                " VALUES (?,?,?,?,?,?)",
-                (service, token_id, "/x", success, 10, when.strftime("%Y-%m-%d %H:%M:%S")),
+                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason)"
+                " VALUES (?,?,?,?,?,?,?)",
+                (service, token_id, "/x", success, 10, when.strftime("%Y-%m-%d %H:%M:%S"), reason),
             )
 
         log("tavily", 1, self.now, token_id)
         log("firecrawl", 1, self.now)
-        log("exa", 0, self.now)
+        log("exa", 0, self.now, reason="key_pool_empty")
+        log("exa", 0, self.now, reason="key_pool_empty")
         log("mysearch", 1, self.now)  # Social 搜索记在 mysearch 下，token_id 可为空
         log("tavily", 1, self.now - timedelta(days=5))
-        log("tavily", 1, self.now - timedelta(days=40))  # 窗口外
+        log("firecrawl", 0, self.now - timedelta(days=2), reason="rate_limited")
+        log("tavily", 0, self.now - timedelta(days=10), reason="upstream_error")  # 7 天失败窗外，仍在 30 天趋势内
+        log("tavily", 1, self.now - timedelta(days=40))  # 趋势与失败窗口外
         conn.commit()
 
     async def get_overview(self, headers=None):
@@ -71,22 +74,29 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         response = await self.get_overview()
         self.assertEqual(response.status_code, 401)
 
-    async def test_returns_all_service_trend_with_exact_payload_shape(self):
+    async def test_returns_all_service_trend_and_failure_reasons(self):
         self._seed()
         response = await self.get_overview({"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(set(payload), {"trend"})
+        self.assertEqual(set(payload), {"trend", "failures"})
         trend = payload["trend"]
         self.assertEqual(len(trend), server.USAGE_TREND_DAYS)
         dates = [item["date"] for item in trend]
         self.assertEqual(dates, sorted(dates))
         self.assertEqual(dates[-1], self.now.strftime("%Y-%m-%d"))
-        self.assertEqual(sum(item["total"] for item in trend), 5)
-        self.assertEqual(sum(item["failed"] for item in trend), 1)
-        self.assertEqual(trend[-1], {"date": dates[-1], "success": 3, "failed": 1, "total": 4})
+        self.assertEqual(sum(item["total"] for item in trend), 8)
+        self.assertEqual(sum(item["failed"] for item in trend), 4)
+        self.assertEqual(trend[-1], {"date": dates[-1], "success": 3, "failed": 2, "total": 5})
         five_days_ago = (self.now - timedelta(days=5)).strftime("%Y-%m-%d")
         self.assertEqual(trend[dates.index(five_days_ago)]["total"], 1)
+        failures = payload["failures"]
+        self.assertEqual(failures["hours"], server.USAGE_FAILURE_HOURS)
+        self.assertEqual(failures["total"], 3)
+        self.assertEqual(failures["reasons"], [
+            {"service": "exa", "reason": "key_pool_empty", "count": 2},
+            {"service": "firecrawl", "reason": "rate_limited", "count": 1},
+        ])
 
 
 if __name__ == "__main__":

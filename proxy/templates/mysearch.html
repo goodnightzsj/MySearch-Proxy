@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MySearch Access Console</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230f172a'/%3E%3Cpath d='M13 14h8l6.5 11L34 14h8L31.5 34h-7L13 14Z' fill='%23f8fafc'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="{{ url_for('static', path='/css/console.css') }}?v=console-redesign-8">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/console.css') }}?v=console-redesign-9">
 </head>
 <body class="console-body">
 
 <a class="skip-link" href="#mysearch-quickstart">跳到接入配置</a>
 
-<div id="login-box" class="auth card{% if initial_authenticated %} hidden{% endif %}">
+<main id="login-box" class="auth card{% if initial_authenticated %} hidden{% endif %}">
   <div class="auth-orb auth-orb-a"></div>
   <div class="auth-orb auth-orb-b"></div>
   <div class="auth-kicker">MySearch Access</div>
@@ -19,7 +19,7 @@
     <span class="auth-context-signal" aria-hidden="true"></span>
     <span>管理员会话</span>
   </div>
-  <h2>登录 MySearch 接入台</h2>
+  <h1>登录 MySearch 接入台</h1>
   <p id="login-help">管理统一接入配置、安装命令和通用 Token。</p>
   <form class="stack" onsubmit="doLogin(event)">
     <input type="text" name="proxy-admin-user" value="admin" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;pointer-events:none;height:0;width:0">
@@ -33,10 +33,10 @@
     <span>Install config</span>
   </div>
   <p id="login-err" class="login-error hidden" role="alert" aria-live="assertive"></p>
-</div>
+</main>
 
 <div id="dashboard" class="{% if not initial_authenticated %}hidden{% endif %}">
-  <div class="container">
+  <main class="container">
     <div class="dashboard-error hidden" id="dashboard-error" role="alert" aria-live="assertive">
       <span id="dashboard-error-message"></span>
       <button class="btn btn-soft btn-sm" type="button" onclick="retryConsoleRefresh()">重试</button>
@@ -56,14 +56,14 @@
     </section>
 
     <section class="card mysearch-shell" id="mysearch-quickstart"></section>
-  </div>
+  </main>
 </div>
 
   {% include "components/_settings_modal.html" %}
 
   <div id="detail-drawer" class="detail-drawer-shell hidden" aria-hidden="true">
     <div class="detail-drawer-backdrop" aria-hidden="true" onclick="closeDetailDrawer()"></div>
-    <aside class="detail-drawer card" role="dialog" aria-modal="true" aria-labelledby="detail-drawer-title">
+    <div class="detail-drawer card" role="dialog" aria-modal="true" aria-labelledby="detail-drawer-title">
       <div class="detail-drawer-head">
         <div>
           <div class="detail-drawer-kicker" id="detail-drawer-kicker">Details</div>
@@ -75,7 +75,7 @@
       <div class="detail-drawer-summary" id="detail-drawer-summary"></div>
       <div class="detail-drawer-body" id="detail-drawer-body"></div>
       <div class="detail-drawer-actions" id="detail-drawer-actions"></div>
-    </aside>
+    </div>
   </div>
 
   <div id="app-dialog" class="app-dialog-shell hidden" aria-hidden="true">
@@ -97,6 +97,6 @@
   window.PAGE_KIND = "mysearch";
   window.EXA_ENABLED = {{ "true" if exa_enabled else "false" }};
   </script>
-  <script src="{{ url_for('static', path='/js/console.js') }}?v=console-redesign-8"></script>
+  <script src="{{ url_for('static', path='/js/console.js') }}?v=console-redesign-9"></script>
 </body>
 </html>

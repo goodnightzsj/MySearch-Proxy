@@ -410,7 +410,7 @@ body.theme-dark .auth {
   color: var(--muted);
 }
 
-.auth h2,
+.auth h1,
 .switcher-head h2,
 .service-head h2,
 .settings-head h2 {
@@ -418,7 +418,7 @@ body.theme-dark .auth {
   letter-spacing: 0;
 }
 
-.auth h2 {
+.auth h1 {
   max-width: 320px;
   font-size: 30px;
   margin: 20px 0 10px;
@@ -1964,6 +1964,60 @@ button.hero-focus-stamp:disabled {
 .overview-alert-copy span { color: var(--text-soft); }
 .overview-alert .btn { flex: 0 0 auto; }
 
+.overview-failures:empty { display: none; }
+.overview-failures-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-color: color-mix(in srgb, var(--danger) 22%, var(--border));
+}
+.overview-failures-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.overview-failures-head h3 {
+  margin: 4px 0 0;
+  font-family: var(--display);
+  font-size: 20px;
+}
+.overview-failures-total {
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.overview-failures-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.overview-failure-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--border));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface-strong));
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+}
+button.overview-failure-chip { cursor: pointer; }
+button.overview-failure-chip:hover { border-color: var(--danger); }
+button.overview-failure-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.overview-failure-service { font-weight: 600; }
+.overview-failure-reason { color: var(--text-soft); }
+.overview-failure-count {
+  color: var(--danger);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .overview-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -2551,6 +2605,24 @@ table td .mono {
 }
 .key-detail-button:hover .key-detail-link { text-decoration: underline; }
 .key-detail-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+.token-detail-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.token-detail-button .row-meta { margin-top: 6px; }
+.token-detail-button:hover .row-meta { color: var(--accent); }
+.token-detail-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .key-quota-cell { text-align: right; }
 .key-quota { font-size: 18px; font-weight: 600; }
 .key-sync-time {
@@ -4143,7 +4215,7 @@ body.theme-dark .app-dialog {
     right: 22px;
   }
 
-  .auth h2 {
+  .auth h1 {
     font-size: 26px;
   }
 

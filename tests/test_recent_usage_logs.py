@@ -103,6 +103,28 @@ class RecentUsageLogsTests(unittest.TestCase):
         self.assertEqual(self.db.get_recent_usage_logs(hours=500)["hours"], 168)
         self.assertEqual(len(self.db.get_recent_usage_logs(limit=500)["rows"]), 5)
 
+    def test_usage_failures_group_by_service_and_reason(self) -> None:
+        self._log("exa", 0, self.now - timedelta(hours=1), failure_reason="key_pool_empty")
+        self._log("exa", 0, self.now - timedelta(hours=2), failure_reason="key_pool_empty")
+        self._log("tavily", 0, self.now - timedelta(hours=3), failure_reason="rate_limited")
+        self._log("firecrawl", 0, self.now - timedelta(hours=4), failure_reason="")
+        self._log("tavily", 1, self.now - timedelta(hours=1))  # 成功不计入
+        self._log("tavily", 0, self.now - timedelta(days=10), failure_reason="old_failure")  # 7 天窗口外
+
+        result = self.db.get_usage_failures(hours=168, limit=5)
+        self.assertEqual(result["hours"], 168)
+        self.assertEqual(result["total"], 4)
+        self.assertEqual(result["reasons"], [
+            {"service": "exa", "reason": "key_pool_empty", "count": 2},
+            {"service": "firecrawl", "reason": "", "count": 1},
+            {"service": "tavily", "reason": "rate_limited", "count": 1},
+        ])
+        top = self.db.get_usage_failures(hours=168, limit=2)
+        self.assertEqual(len(top["reasons"]), 2)
+        self.assertEqual(top["total"], 4, "total counts all failures in window regardless of limit")
+        self.assertEqual(self.db.get_usage_failures(hours=0)["hours"], 1)
+        self.assertEqual(self.db.get_usage_failures(hours=500)["hours"], 168)
+
 
 if str(PROXY_ROOT) not in sys.path:
     sys.path.insert(0, str(PROXY_ROOT))
