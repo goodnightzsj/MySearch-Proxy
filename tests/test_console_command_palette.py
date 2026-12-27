@@ -70,6 +70,7 @@ const openRequestDiagnostics = () => { calls.push(['openRequestDiagnostics']); }
 const openSettingsModal = () => { calls.push(['openSettingsModal']); };
 const toggleTheme = () => { calls.push(['toggleTheme']); };
 const forceRefreshConsole = () => { calls.push(['forceRefreshConsole']); return Promise.resolve(true); };
+const copyCurrentViewLink = () => { calls.push(['copyCurrentViewLink']); return Promise.resolve(); };
 const copyMySearchEnv = button => { calls.push(['copyMySearchEnv', button]); return Promise.resolve(); };
 """
 
@@ -124,7 +125,7 @@ const ids = items.map(item => item.id);
 for (const expected of [
   'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
-  'action-refresh', 'action-theme', 'action-diagnostics', 'action-settings', 'action-mysearch',
+  'action-refresh', 'action-theme', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
 ]) {
   assert.ok(ids.includes(expected), `missing ${expected}`);
@@ -148,6 +149,9 @@ assert.deepEqual(calls, [['setActiveService', 'tavily'], ['setWorkspaceTab', 'ta
 calls.length = 0;
 byId['token-mysearch-3'].run();
 assert.deepEqual(calls, [['openTokenDetail', 'mysearch', 3]]);
+calls.length = 0;
+byId['action-copy-link'].run();
+assert.deepEqual(calls, [['copyCurrentViewLink']]);
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 

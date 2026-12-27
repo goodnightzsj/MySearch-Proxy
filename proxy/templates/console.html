@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MySearch Proxy Console</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230f172a'/%3E%3Cpath d='M13 14h8l6.5 11L34 14h8L31.5 34h-7L13 14Z' fill='%23f8fafc'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="{{ url_for('static', path='/css/console.css') }}?v=console-redesign-11">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/console.css') }}?v=console-redesign-12">
 </head>
 <body class="console-body">
 
@@ -43,7 +43,7 @@
     </div>
     {% include "components/_hero.html" %}
 
-    <section class="summary-strip" id="global-summary" aria-label="全局运行摘要"></section>
+    <section class="summary-strip" id="global-summary" aria-label="全局运行摘要" tabindex="0"></section>
 
     <div class="dashboard-flow">
       <aside class="switcher-shell card" aria-label="Provider 工作台导航">
@@ -140,6 +140,6 @@
   window.PAGE_KIND = "console";
   window.EXA_ENABLED = {{ "true" if exa_enabled else "false" }};
   </script>
-  <script src="{{ url_for('static', path='/js/console.js') }}?v=console-redesign-11"></script>
+  <script src="{{ url_for('static', path='/js/console.js') }}?v=console-redesign-12"></script>
 </body>
 </html>

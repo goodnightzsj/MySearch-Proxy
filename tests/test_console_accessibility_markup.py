@@ -35,6 +35,11 @@ class ConsoleAccessibilityMarkupTests(unittest.TestCase):
             self.assertIn(f'id="{element_id}" tabindex="0"', js)
         self.assertIn('id="curl-example-${service}" tabindex="0"', js)
 
+    def test_mobile_scrollable_summary_strip_is_keyboard_focusable(self):
+        # ≤720px 下 #global-summary 横向滚动；无 tabindex 会触发 axe scrollable-region-focusable。
+        html = (ROOT / "proxy/templates/console.html").read_text(encoding="utf-8")
+        self.assertIn('id="global-summary" aria-label="全局运行摘要" tabindex="0"', html)
+
 
 if __name__ == "__main__":
     unittest.main()

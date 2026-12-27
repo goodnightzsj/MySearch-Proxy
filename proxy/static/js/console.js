@@ -400,6 +400,14 @@ function getCommandPaletteItems() {
   });
   if (PAGE_KIND === 'console') {
     items.push({
+      id: 'action-copy-link',
+      group: '动作',
+      label: '复制当前视图链接',
+      hint: '含工作台与分区',
+      keywords: 'copy link url share 复制 链接 分享',
+      run: () => copyCurrentViewLink(),
+    });
+    items.push({
       id: 'action-mysearch',
       group: '动作',
       label: '打开 MySearch 接入台',
@@ -564,6 +572,132 @@ function runCommandPaletteItem(index) {
 function getServiceDisplayLabel(service) {
   if (service === 'mysearch') return 'MySearch';
   return WORKSPACE_META[service]?.label || SERVICE_META[service]?.label || service;
+}
+
+// URL hash 深链：#/tavily/tokens、#/social/integration、#/overview（console）；#/install 等（/mysearch）。
+function getWorkspaceTabNames(service) {
+  if (service === 'social') return ['overview', 'integration'];
+  if (SERVICE_META[service]) return ['overview', 'tokens', 'keys'];
+  return ['overview'];
+}
+
+function parseWorkspaceHash(hash) {
+  const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
+  const service = parts[0] || '';
+  if (!WORKSPACE_META[service]) return null;
+  const allowed = getWorkspaceTabNames(service);
+  const tab = allowed.includes(parts[1]) ? parts[1] : 'overview';
+  return { service, tab };
+}
+
+function buildWorkspaceHash(service, tab) {
+  if (!WORKSPACE_META[service]) return '';
+  if (service === 'overview') return '#/overview';
+  const allowed = getWorkspaceTabNames(service);
+  const safeTab = allowed.includes(tab) ? tab : 'overview';
+  return safeTab === 'overview' ? `#/${service}` : `#/${service}/${safeTab}`;
+}
+
+function getActiveWorkspaceTab(service) {
+  const panel = document.querySelector(`.service-panel[data-service="${service}"]`);
+  const active = panel?.querySelector('.workspace-tab.is-active');
+  return active?.dataset?.workspaceTab || 'overview';
+}
+
+function syncWorkspaceHash(service = activeService, options = {}) {
+  if (PAGE_KIND !== 'console') return;
+  const nextHash = buildWorkspaceHash(service, getActiveWorkspaceTab(service));
+  if (!nextHash || window.location.hash === nextHash) return;
+  if (options.push && typeof window.history?.pushState === 'function') {
+    window.history.pushState(null, '', nextHash);
+  } else if (typeof window.history?.replaceState === 'function') {
+    window.history.replaceState(null, '', nextHash);
+  }
+}
+
+function parseQuickstartHash(hash) {
+  const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
+  const tab = parts[0] || '';
+  return ['config', 'install', 'tokens'].includes(tab) ? tab : '';
+}
+
+function syncQuickstartHash(tab) {
+  if (PAGE_KIND !== 'mysearch') return;
+  const nextHash = `#/${tab}`;
+  if (window.location.hash === nextHash) return;
+  if (typeof window.history?.replaceState === 'function') {
+    window.history.replaceState(null, '', nextHash);
+  }
+}
+
+function applyWorkspaceHash(hash) {
+  if (PAGE_KIND === 'console') {
+    const parsed = parseWorkspaceHash(hash);
+    if (!parsed) return false;
+    if (parsed.service !== activeService) {
+      setActiveService(parsed.service, { fromHash: true });
+    }
+    setWorkspaceTab(parsed.service, parsed.tab);
+    return true;
+  }
+  const tab = parseQuickstartHash(hash);
+  if (!tab) return false;
+  setQuickstartTab(tab, false);
+  return true;
+}
+
+function initWorkspaceHash() {
+  if (PAGE_KIND === 'console') {
+    const parsed = parseWorkspaceHash(window.location.hash);
+    if (parsed) {
+      activeService = parsed.service;
+      try {
+        localStorage.setItem(ACTIVE_SERVICE_KEY, activeService);
+      } catch (error) {
+        // localStorage 不可用时只保留本次会话状态。
+      }
+      applyActiveService();
+      setWorkspaceTab(parsed.service, parsed.tab);
+    }
+    syncWorkspaceHash(activeService);
+    return;
+  }
+  const tab = parseQuickstartHash(window.location.hash);
+  if (tab) activeQuickstartTab = tab;
+  syncQuickstartHash(activeQuickstartTab);
+}
+
+async function copyCurrentViewLink() {
+  try {
+    await writeClipboardText(window.location.href);
+    showToast('已复制当前视图链接', 'success');
+  } catch (error) {
+    showToast(`复制失败：${error.message}`, 'error');
+  }
+}
+
+function handleTrendChartKey(event) {
+  const isPrev = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+  const isNext = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+  const isHome = event.key === 'Home';
+  const isEnd = event.key === 'End';
+  if (!isPrev && !isNext && !isHome && !isEnd) return false;
+  const chart = event.target?.closest?.('.trend-chart');
+  if (!chart) return false;
+  const columns = Array.from(chart.querySelectorAll('.trend-col'));
+  const index = columns.indexOf(event.target);
+  if (index === -1) return false;
+  event.preventDefault();
+  let target = index;
+  if (isHome) target = 0;
+  else if (isEnd) target = columns.length - 1;
+  else if (isPrev) target = (index - 1 + columns.length) % columns.length;
+  else target = (index + 1) % columns.length;
+  columns.forEach((column, columnIndex) => {
+    column.tabIndex = columnIndex === target ? 0 : -1;
+  });
+  columns[target].focus();
+  return true;
 }
 
 function getServicePayload(service) {
@@ -3553,6 +3687,7 @@ function setWorkspaceTab(service, tabName) {
     item.classList.toggle('is-active', isActive);
     item.setAttribute('aria-hidden', isActive ? 'false' : 'true');
   });
+  if (service === activeService) syncWorkspaceHash(service);
 }
 
 function renderServiceSwitcher(services, social) {
@@ -3665,7 +3800,7 @@ function animateWorkspacePanel(service) {
   }
 }
 
-function setActiveService(service) {
+function setActiveService(service, options = {}) {
   if (!WORKSPACE_META[service]) return;
   activeService = service;
   localStorage.setItem(ACTIVE_SERVICE_KEY, service);
@@ -3675,6 +3810,7 @@ function setActiveService(service) {
   renderHeroFocus(latestServices, latestSocial);
   renderGlobalSummary(latestServices, latestSocial);
   renderSettingsSummaries();
+  if (!options.fromHash) syncWorkspaceHash(service, { push: true });
   const panel = document.querySelector(`.service-panel[data-service="${service}"]`);
   if (panel) {
     const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -4213,7 +4349,7 @@ function renderUsageTrend(service, payload) {
     const edge = index === 0 ? ' is-first' : (index === days.length - 1 ? ' is-last' : '');
     const label = `${formatTrendDate(day.date)}：成功 ${fmtNum(day.success)}，失败 ${fmtNum(day.failed)}`;
     const tip = `${day.date} · 共 ${fmtNum(day.total)} 次 · 成功 ${fmtNum(day.success)} · 失败 ${fmtNum(day.failed)}`;
-    return `<div class="trend-col${edge}" tabindex="0" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}" onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)"><div class="trend-stack" style="height: ${height}%">${segments.join('')}</div></div>`;
+    return `<div class="trend-col${edge}" tabindex="${index === 0 ? '0' : '-1'}" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}" onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)"><div class="trend-stack" style="height: ${height}%">${segments.join('')}</div></div>`;
   }).join('');
   const rows = days.map((day) => `<tr><td>${escapeHtml(day.date)}</td><td>${fmtNum(day.success)}</td><td>${fmtNum(day.failed)}</td><td>${fmtNum(day.total)}</td></tr>`).join('');
   const middle = days[Math.floor(days.length / 2)];
@@ -4240,7 +4376,7 @@ function renderUsageTrend(service, payload) {
         </div>
         <div class="mini-switch trend-range" role="group" aria-label="用量时间范围">${rangeButtons}</div>
       </div>
-      <div class="trend-chart" role="group" aria-label="近 ${windowDays} 天每日调用量柱状图">
+      <div class="trend-chart" role="group" aria-label="近 ${windowDays} 天每日调用量柱状图" onkeydown="handleTrendChartKey(event)">
         <div class="trend-yaxis" aria-hidden="true"><span>${fmtNum(axisMax)}</span><span>${fmtNum(axisMax / 2)}</span><span>0</span></div>
         <div class="trend-plot">
           <div class="trend-gridlines" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -5770,6 +5906,13 @@ renderServiceShells();
 document.querySelectorAll('.palette-kbd').forEach((node) => {
   node.textContent = isMacPlatform() ? '⌘K' : 'Ctrl K';
 });
+initWorkspaceHash();
+window.addEventListener('popstate', () => {
+  applyWorkspaceHash(window.location.hash);
+});
+window.addEventListener('hashchange', () => {
+  applyWorkspaceHash(window.location.hash);
+});
 
 async function initConsole() {
   if (INITIAL_AUTHENTICATED) {
@@ -5838,6 +5981,7 @@ function setQuickstartTab(tabName, focus = true) {
     panel.classList.toggle('hidden', !isActive);
     panel.setAttribute('aria-hidden', isActive ? 'false' : 'true');
   });
+  syncQuickstartHash(nextTab);
 }
 
 

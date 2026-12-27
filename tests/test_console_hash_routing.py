@@ -1,0 +1,309 @@
+"""URL hash 深链（工作台/分区/接入台分区）与趋势图键盘导航的回归测试。"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CONSOLE = REPO_ROOT / "proxy/static/js/console.js"
+
+HARNESS = r"""
+const assert = require('node:assert/strict');
+const storage = new Map();
+const localStorage = {
+  getItem: key => (storage.has(key) ? storage.get(key) : null),
+  setItem: (key, value) => storage.set(key, value),
+};
+const ACTIVE_SERVICE_KEY = 'workspace', STORAGE_KEY = 'password', LEGACY_STORAGE_KEY = 'old-password';
+const historyCalls = [];
+const window = {
+  EXA_ENABLED: true,
+  location: {hash: '', href: 'http://127.0.0.1:9874/'},
+  history: {
+    pushState: (state, title, url) => { historyCalls.push(['push', url]); window.location.hash = url; window.location.href = 'http://127.0.0.1:9874/' + url; },
+    replaceState: (state, title, url) => { historyCalls.push(['replace', url]); window.location.hash = url; window.location.href = 'http://127.0.0.1:9874/' + url; },
+  },
+};
+let PAGE_KIND = 'console';
+let activeQuickstartTab = 'config';
+const toasts = [];
+const showToast = (message, type) => toasts.push({message, type});
+let clipboard = [];
+let clipboardError = null;
+const writeClipboardText = async text => { if (clipboardError) throw clipboardError; clipboard.push(text); };
+function makeClassList(initial = []) {
+  const set = new Set(initial);
+  return {
+    add: (...names) => names.forEach(name => set.add(name)),
+    remove: (...names) => names.forEach(name => set.delete(name)),
+    contains: name => set.has(name),
+    toggle(name, force) {
+      if (force === undefined) { if (set.has(name)) set.delete(name); else set.add(name); }
+      else if (force) set.add(name); else set.delete(name);
+    },
+  };
+}
+function makePanel(service, tabs) {
+  const buttons = tabs.map(tab => ({
+    dataset: {workspaceTab: tab},
+    classList: makeClassList(tab === 'overview' ? ['is-active'] : []),
+    setAttribute() {},
+  }));
+  const panels = tabs.map(tab => ({
+    dataset: {workspacePanel: tab},
+    classList: makeClassList(tab === 'overview' ? ['is-active'] : []),
+    setAttribute() {},
+  }));
+  return {
+    buttons, panels,
+    scrollIntoView() {},
+    querySelector(selector) {
+      if (selector === '.workspace-tab.is-active') return buttons.find(button => button.classList.contains('is-active')) || null;
+      const match = selector.match(/data-workspace-panel="([^"]+)"/);
+      if (match) return panels.find(panel => panel.dataset.workspacePanel === match[1]) || null;
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (selector === '.workspace-tab') return buttons;
+      if (selector === '.workspace-tab-panel') return panels;
+      return [];
+    },
+  };
+}
+const panels = {
+  overview: makePanel('overview', ['overview']),
+  tavily: makePanel('tavily', ['overview', 'tokens', 'keys']),
+  firecrawl: makePanel('firecrawl', ['overview', 'tokens', 'keys']),
+  social: makePanel('social', ['overview', 'integration']),
+};
+const document = {
+  querySelector(selector) {
+    const match = selector.match(/\.service-panel\[data-service="([^"]+)"\]/);
+    if (match) return panels[match[1]] || null;
+    return null;
+  },
+  querySelectorAll() { return []; },
+};
+const calls = [];
+let latestServices = {};
+let latestSocial = {};
+let latestMySearch = {};
+const setQuickstartTab = (tab, focus) => { calls.push(['setQuickstartTab', tab, focus]); activeQuickstartTab = tab; };
+const renderSystemOverview = () => {};
+const applyActiveService = () => {};
+const animateWorkspacePanel = () => {};
+const renderHeroFocus = () => {};
+const renderGlobalSummary = () => {};
+const renderSettingsSummaries = () => {};
+"""
+
+FUNCTIONS = (
+    "getWorkspaceTabNames",
+    "parseWorkspaceHash",
+    "buildWorkspaceHash",
+    "getActiveWorkspaceTab",
+    "syncWorkspaceHash",
+    "parseQuickstartHash",
+    "syncQuickstartHash",
+    "applyWorkspaceHash",
+    "setWorkspaceTab",
+    "setActiveService",
+    "copyCurrentViewLink",
+    "handleTrendChartKey",
+)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
+class ConsoleHashRoutingTests(unittest.TestCase):
+    def run_console(self, scenario: str, *, functions: tuple[str, ...] = FUNCTIONS) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        parts = [HARNESS, source[source.index("const SERVICE_META ="):source.index("let latestServices =")]]
+        for name in dict.fromkeys(functions):
+            match = re.search(rf"^(?:async )?function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            parts.append(source[start:end])
+        parts.append("(async () => {\n" + scenario + "\n})().catch(error => { console.error(error); process.exitCode = 1; });")
+        result = subprocess.run(["node"], input="\n".join(parts), text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_parse_and_build_workspace_hash(self) -> None:
+        self.run_console(r"""
+assert.deepEqual(parseWorkspaceHash('#/tavily/tokens'), {service: 'tavily', tab: 'tokens'});
+assert.deepEqual(parseWorkspaceHash('#/tavily/keys'), {service: 'tavily', tab: 'keys'});
+assert.deepEqual(parseWorkspaceHash('#/firecrawl'), {service: 'firecrawl', tab: 'overview'});
+assert.deepEqual(parseWorkspaceHash('#/social/integration'), {service: 'social', tab: 'integration'});
+assert.deepEqual(parseWorkspaceHash('#/social/keys'), {service: 'social', tab: 'overview'}, 'social has no keys tab');
+assert.deepEqual(parseWorkspaceHash('#/social/tokens'), {service: 'social', tab: 'overview'});
+assert.deepEqual(parseWorkspaceHash('#/tavily/bogus'), {service: 'tavily', tab: 'overview'}, 'unknown tab falls back');
+assert.deepEqual(parseWorkspaceHash('#/tavily/tokens/extra'), {service: 'tavily', tab: 'tokens'});
+assert.deepEqual(parseWorkspaceHash('#/overview/tokens'), {service: 'overview', tab: 'overview'}, 'overview has no tabs');
+assert.deepEqual(parseWorkspaceHash('/tavily/tokens'), {service: 'tavily', tab: 'tokens'}, 'tolerates missing #');
+assert.equal(parseWorkspaceHash('#/nope'), null);
+assert.deepEqual(parseWorkspaceHash('#/exa'), {service: 'exa', tab: 'overview'}, 'enabled exa is linkable');
+assert.equal(parseWorkspaceHash(''), null);
+assert.equal(parseWorkspaceHash('#'), null);
+
+assert.equal(buildWorkspaceHash('tavily', 'tokens'), '#/tavily/tokens');
+assert.equal(buildWorkspaceHash('tavily', 'overview'), '#/tavily');
+assert.equal(buildWorkspaceHash('tavily', 'bogus'), '#/tavily');
+assert.equal(buildWorkspaceHash('overview', 'tokens'), '#/overview');
+assert.equal(buildWorkspaceHash('social', 'integration'), '#/social/integration');
+assert.equal(buildWorkspaceHash('social', 'tokens'), '#/social');
+assert.equal(buildWorkspaceHash('nope', 'overview'), '');
+assert.deepEqual(getWorkspaceTabNames('tavily'), ['overview', 'tokens', 'keys']);
+assert.deepEqual(getWorkspaceTabNames('social'), ['overview', 'integration']);
+assert.deepEqual(getWorkspaceTabNames('overview'), ['overview']);
+
+delete WORKSPACE_META.exa;  // 生产默认 EXA_ENABLED=false 时的状态
+assert.equal(parseWorkspaceHash('#/exa'), null, 'disabled service is not a valid deep link');
+assert.equal(buildWorkspaceHash('exa', 'overview'), '');
+""")
+
+    def test_parse_quickstart_hash(self) -> None:
+        self.run_console(r"""
+assert.equal(parseQuickstartHash('#/install'), 'install');
+assert.equal(parseQuickstartHash('#/tokens'), 'tokens');
+assert.equal(parseQuickstartHash('#/config'), 'config');
+assert.equal(parseQuickstartHash('#/bogus'), '');
+assert.equal(parseQuickstartHash(''), '');
+assert.equal(parseQuickstartHash('#/install/extra'), 'install');
+""")
+
+    def test_sync_workspace_hash_pushes_or_replaces(self) -> None:
+        self.run_console(r"""
+activeService = 'tavily';
+window.location.hash = '';
+syncWorkspaceHash('tavily');
+assert.deepEqual(historyCalls, [['replace', '#/tavily']], 'default uses replaceState');
+
+historyCalls.length = 0;
+syncWorkspaceHash('tavily');
+assert.deepEqual(historyCalls, [], 'same hash is a no-op');
+
+syncWorkspaceHash('firecrawl', {push: true});
+assert.deepEqual(historyCalls, [['push', '#/firecrawl']]);
+assert.equal(window.location.hash, '#/firecrawl');
+
+activeService = 'firecrawl';
+historyCalls.length = 0;
+setWorkspaceTab('firecrawl', 'keys');
+assert.equal(getActiveWorkspaceTab('firecrawl'), 'keys');
+assert.deepEqual(historyCalls, [['replace', '#/firecrawl/keys']], 'tab switch replaces the hash');
+
+historyCalls.length = 0;
+setWorkspaceTab('tavily', 'tokens');
+assert.deepEqual(historyCalls, [], 'inactive service tab change does not touch the hash');
+
+PAGE_KIND = 'mysearch';
+historyCalls.length = 0;
+syncWorkspaceHash('tavily', {push: true});
+assert.deepEqual(historyCalls, [], 'console hash sync is a no-op on mysearch page');
+""")
+
+    def test_apply_workspace_hash_drives_service_and_tab(self) -> None:
+        self.run_console(r"""
+activeService = 'overview';
+window.location.hash = '#/tavily/tokens';
+historyCalls.length = 0;
+assert.equal(applyWorkspaceHash('#/tavily/tokens'), true);
+assert.equal(activeService, 'tavily');
+assert.equal(getActiveWorkspaceTab('tavily'), 'tokens', 'tab applied after service');
+assert.deepEqual(historyCalls, [], 'hash-driven navigation never pushes history');
+
+assert.equal(applyWorkspaceHash('#/tavily/keys'), true);
+assert.equal(activeService, 'tavily');
+assert.equal(getActiveWorkspaceTab('tavily'), 'keys');
+
+window.location.hash = '#/social/integration';
+historyCalls.length = 0;
+assert.equal(applyWorkspaceHash('#/social/integration'), true);
+assert.equal(activeService, 'social');
+assert.equal(getActiveWorkspaceTab('social'), 'integration');
+assert.deepEqual(historyCalls, [], 'same hash as URL means no replaceState');
+
+assert.equal(applyWorkspaceHash('#/nope'), false);
+assert.equal(activeService, 'social', 'invalid hash leaves state untouched');
+
+PAGE_KIND = 'mysearch';
+calls.length = 0;
+assert.equal(applyWorkspaceHash('#/install'), true);
+assert.deepEqual(calls, [['setQuickstartTab', 'install', false]]);
+calls.length = 0;
+assert.equal(applyWorkspaceHash('#/bogus'), false);
+assert.deepEqual(calls, []);
+""")
+
+    def test_set_active_service_hash_side_effects(self) -> None:
+        self.run_console(r"""
+activeService = 'overview';
+window.location.hash = '#/overview';
+historyCalls.length = 0;
+setActiveService('firecrawl');
+assert.deepEqual(historyCalls, [['push', '#/firecrawl']], 'user navigation pushes history');
+
+historyCalls.length = 0;
+setActiveService('social', {fromHash: true});
+assert.deepEqual(historyCalls, [], 'hash-driven navigation does not push');
+assert.equal(activeService, 'social');
+""")
+
+    def test_copy_current_view_link_reports_success_and_failure(self) -> None:
+        self.run_console(r"""
+window.location.href = 'http://127.0.0.1:9874/#/tavily/tokens';
+await copyCurrentViewLink();
+assert.deepEqual(clipboard, ['http://127.0.0.1:9874/#/tavily/tokens']);
+assert.equal(toasts.length, 1);
+assert.equal(toasts[0].type, 'success');
+
+clipboardError = new Error('denied');
+await copyCurrentViewLink();
+assert.equal(toasts.length, 2);
+assert.ok(toasts[1].message.includes('denied'));
+assert.equal(toasts[1].type, 'error');
+""")
+
+    def test_trend_chart_arrow_keys_move_between_bars(self) -> None:
+        self.run_console(r"""
+function makeColumn(index) {
+  return {index, tabIndex: index === 0 ? 0 : -1, focused: false, focus() { this.focused = true; }};
+}
+const columns = [0, 1, 2, 3].map(makeColumn);
+const chart = {querySelectorAll: selector => (selector === '.trend-col' ? columns : [])};
+columns.forEach(column => { column.closest = selector => (selector === '.trend-chart' ? chart : null); });
+let prevented = 0;
+const press = (target, key) => handleTrendChartKey({key, target, preventDefault: () => { prevented += 1; }});
+
+assert.equal(press(columns[0], 'ArrowRight'), true);
+assert.equal(columns[1].focused, true, 'right moves to next bar');
+assert.deepEqual(columns.map(column => column.tabIndex), [-1, 0, -1, -1], 'roving tabindex follows focus');
+assert.equal(press(columns[1], 'End'), true);
+assert.equal(columns[3].focused, true);
+assert.equal(press(columns[3], 'ArrowRight'), true);
+assert.equal(columns[0].focused, true, 'wraps from last to first');
+assert.equal(press(columns[0], 'ArrowLeft'), true);
+assert.equal(columns[3].focused, true, 'wraps from first to last');
+assert.equal(press(columns[3], 'Home'), true);
+assert.equal(columns[0].focused, true);
+assert.equal(press(columns[0], 'a'), false, 'other keys are ignored');
+assert.equal(press({closest: () => null}, 'ArrowRight'), false, 'outside chart is ignored');
+assert.equal(prevented, 5);
+""")
+
+    def test_trend_render_uses_roving_tabindex_and_keyboard_handler(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        self.assertIn("tabindex=\"${index === 0 ? '0' : '-1'}\" role=\"img\"", source)
+        self.assertIn('onkeydown="handleTrendChartKey(event)"', source)
+        self.assertIn("initWorkspaceHash();", source)
+        self.assertIn("window.addEventListener('popstate', () => {", source)
+        self.assertIn("window.addEventListener('hashchange', () => {", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

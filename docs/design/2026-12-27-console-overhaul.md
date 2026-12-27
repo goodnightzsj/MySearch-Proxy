@@ -150,7 +150,7 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,488 项全部通过（第八轮后；见
+- `python -m unittest discover -s tests`：1,497 项全部通过（第九轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -456,3 +456,45 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `console-after-palette-mobile-390.png`、`console-after-trend-delta-1440.png`、
   `console-after-recent-summary-1440.png`。
 - 资源版本 `?v=console-redesign-11`。
+
+
+## 11. 第九轮（2026-12-28 凌晨）：URL 深链、趋势图键盘导航与移动端 a11y 补漏
+
+### 11.1 URL hash 深链
+
+- 控制台：hash 与 `activeService` + 当前 workspace tab 双向同步。
+  - 格式：`#/overview`、`#/tavily`（概览）、`#/tavily/tokens`、`#/firecrawl/keys`、`#/social/integration`；
+    `parseWorkspaceHash` 对未知 service 返回 `null`（禁用/未知服务不生效），未知 tab 回退 `overview`；
+    `buildWorkspaceHash` 生成规范形式（overview tab 省略）。
+  - 同步策略：用户切工作台（`setActiveService`）`history.pushState`（浏览器后退可回到上一个工作台）；
+    切分区（`setWorkspaceTab`）与初始规范化 `history.replaceState`（不污染历史）；
+    hash 驱动的切换（`{fromHash: true}`）不再 push。
+  - 启动：`initWorkspaceHash()` 在 `renderServiceShells()` 之后运行；合法 hash 覆盖 localStorage 偏好并
+    `applyActiveService()` + `setWorkspaceTab()`；无 hash 时把当前工作台写成规范 hash。
+  - 前进/后退：监听 `popstate` 与 `hashchange` → `applyWorkspaceHash(location.hash)`。
+- `/mysearch`：`#/config` / `#/install` / `#/tokens` 与 quickstart tab 同步（启动时设置
+  `activeQuickstartTab`，`setQuickstartTab` 用 `replaceState` 写回）。
+- 命令面板新增动作「复制当前视图链接」（`copyCurrentViewLink`，成功 toast「已复制当前视图链接」）。
+
+### 11.2 趋势图键盘导航
+
+- `.trend-col` 改为 roving tabindex（仅首柱 `tabindex="0"`，其余 `-1`），`.trend-chart` 绑定
+  `onkeydown="handleTrendChartKey(event)"`：←/↑ 上一柱、→/↓ 下一柱（首尾循环）、Home/End 首尾，
+  移动后更新 roving tabindex 并 focus（触发既有 `showTrendTip` onfocus）。
+
+### 11.3 移动端 a11y 补漏
+
+- 390 宽 axe 扫描发现 `#global-summary`（≤720px 横向滚动）无焦点内容触发 `scrollable-region-focusable`；
+  给 `#global-summary` 加 `tabindex="0"` 后，390 宽 4 工作台 + tavily Token/Key + 命令面板 7 个状态全部 0 违规。
+
+### 11.4 测试与验证
+
+- 新增 `tests/test_console_hash_routing.py`（8 项：parse/build、quickstart hash、sync push/replace、
+  applyWorkspaceHash、setActiveService 的 push 语义、copyCurrentViewLink 成功/失败、趋势图方向键、源码接线）。
+- `tests/test_console_command_palette.py` 补 `action-copy-link`；`tests/test_console_accessibility_markup.py`
+  补 `#global-summary` tabindex。
+- 全量 **Ran 1497 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 132/132；
+  axe-core：390 宽 7 个状态 + 1440 命令面板 0 违规；Playwright 走查 `#/firecrawl/keys` 深链冷启动、
+  `setActiveService('social')` push `#/social`、切 tab replace `#/social/integration`、`history.back()`
+  还原 `#/firecrawl/keys` + API Key 分区、趋势图 ←/→ 焦点与 tooltip、`/mysearch#/install` 深链、复制链接 toast。
+- 资源版本 `?v=console-redesign-12`。

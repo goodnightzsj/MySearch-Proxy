@@ -341,7 +341,9 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - 总览：跨工作台状态提醒、近 7 天失败原因、各工作台卡片、全站用量趋势（7 / 14 / 30 天，带上一周期环比）与 MySearch 接入条
 - Provider 工作台（Tavily / Exa / Firecrawl）：概览、Token、API Key 三个分区，概览里含用量趋势与最近调用（近 7 天汇总 + p50 / p95 耗时 + 最近 10 条）
 - Social / X：状态（含最近调用）与接线两个分区
-- 命令面板：`⌘K` / `Ctrl+K` 或导航栏「搜索」按钮打开，可切换工作台与分区、执行刷新 / 主题 / 设置 / 请求诊断，并按名称直达 Token 详情
+- 命令面板：`⌘K` / `Ctrl+K` 或导航栏「搜索」按钮打开，可切换工作台与分区、执行刷新 / 主题 / 设置 / 请求诊断 / 复制当前视图链接，并按名称直达 Token 详情
+- URL 深链：控制台地址栏 hash 与当前工作台 / 分区同步（如 `#/firecrawl/keys`、`#/social/integration`、`#/overview`），刷新、收藏或浏览器前进后退可还原；`/mysearch` 同步分区（`#/config`、`#/install`、`#/tokens`）
+- 趋势图支持键盘逐日浏览：Tab 进入图表后用方向键 / Home / End 在柱间移动并显示当日 tooltip
 - MySearch 接入台（`/mysearch`）：统一接入配置、安装命令与通用 Token
 
 这样做的目的是：
