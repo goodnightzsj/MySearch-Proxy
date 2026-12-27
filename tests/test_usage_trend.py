@@ -208,6 +208,20 @@ class UsageHourlyTests(unittest.TestCase):
         self.assertEqual(len(self.db.get_usage_hourly(hours=0)), 1)
         self.assertEqual(len(self.db.get_usage_hourly(hours=500)), 168)
 
+    def test_hourly_supports_48_hour_window(self) -> None:
+        conn = self.db.get_conn()
+        current = self.now.replace(minute=0, second=0, microsecond=0)
+        self._log(conn, "tavily", 1, self.now)
+        self._log(conn, "tavily", 1, current - timedelta(hours=30))
+        self._log(conn, "tavily", 1, current - timedelta(hours=48))
+        conn.commit()
+        hourly = self.db.get_usage_hourly(hours=48, service="tavily")
+        self.assertEqual(len(hourly), 48)
+        self.assertEqual(hourly[0]["hour"], (current - timedelta(hours=47)).strftime("%Y-%m-%dT%H:00Z"))
+        self.assertEqual(sum(item["total"] for item in hourly), 2)  # 48 小时前那条在窗口外
+        thirty = (current - timedelta(hours=30)).strftime("%Y-%m-%dT%H:00Z")
+        self.assertEqual(hourly[[item["hour"] for item in hourly].index(thirty)]["total"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

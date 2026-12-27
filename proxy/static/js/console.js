@@ -4460,12 +4460,23 @@ function renderUsageTrend(service, payload) {
       container.innerHTML = '';
       return;
     }
-    series = rawHours.map((item) => {
+    const allHours = rawHours.map((item) => {
       const success = Math.max(0, Number(item?.success) || 0);
       const failed = Math.max(0, Number(item?.failed) || 0);
       const hour = String(item?.hour || '');
       return { stamp: formatTrendHourStamp(hour), axis: formatTrendHour(hour), success, failed, total: success + failed };
     });
+    series = allHours.slice(-24);
+    // 环比：后端给满 48 小时时，用紧邻的前 24 小时对比当前 24 小时。
+    if (allHours.length >= 48) {
+      const previousTotals = allHours.slice(-48, -24).reduce((sum, item) => sum + item.total, 0);
+      const currentTotals = series.reduce((sum, item) => sum + item.total, 0);
+      if (previousTotals > 0) {
+        const change = Math.round(((currentTotals - previousTotals) / previousTotals) * 100);
+        const label = change === 0 ? '→ 持平' : `${change > 0 ? '↑' : '↓'} ${Math.abs(change)}%`;
+        deltaHtml = `<span>较前 24 小时 <b>${label}</b></span>`;
+      }
+    }
   } else {
     const rawTrend = Array.isArray(payload?.trend) ? payload.trend : [];
     const allDays = rawTrend.map((item) => {
@@ -4539,9 +4550,7 @@ function renderUsageTrend(service, payload) {
   const desc = hourlyMode
     ? `按 UTC 小时汇总${scopePart}，时间按本地时区显示；柱高为该小时调用总数，自下而上为成功与失败。`
     : `按 UTC 日期汇总${scopePart}；柱高为该日调用总数，自下而上为成功与失败。`;
-  const summary = hourlyMode
-    ? `<span>${windowSize} 小时合计 <b>${fmtNum(totals)}</b> 次</span>`
-    : `<span>${windowSize} 天合计 <b>${fmtNum(totals)}</b> 次</span>${deltaHtml}`;
+  const summary = `<span>${windowSize} ${unitLabel}合计 <b>${fmtNum(totals)}</b> 次</span>${deltaHtml}`;
   const peakStamp = hourlyMode ? peak.stamp : peak.axis;
   container.innerHTML = `
     <section class="subcard usage-trend-card" aria-labelledby="trend-title-${service}">

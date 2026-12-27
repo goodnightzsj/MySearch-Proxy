@@ -153,10 +153,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 趋势「24 小时」视图（第十三轮）：`images/console-after-trend-hourly-1440.png`、
   `images/console-after-trend-hourly-dark.png`、`images/console-after-trend-hourly-mobile-390.png`
 - 自动刷新开关（第十四轮）：`images/console-after-auto-refresh-1440.png`、`images/console-after-auto-refresh-dark.png`
+- 24 小时环比（第十五轮）：`images/console-after-trend-hourly-delta-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,521 项全部通过（第十四轮后；见
+- `python -m unittest discover -s tests`：1,523 项全部通过（第十五轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -670,3 +671,27 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   刷新页面后保持开启并恢复定时器、面板「自动刷新」动作切换、390 宽两按钮 44px 并排无溢出、`/mysearch` 接入台同步状态。
 - 截图：`images/console-after-auto-refresh-1440.png`、`images/console-after-auto-refresh-dark.png`。
 - 资源版本 `?v=console-redesign-18`。
+
+
+## 17. 第十五轮（2026-12-28 凌晨）：「24 小时」视图环比（较前 24 小时）
+
+### 17.1 后端
+
+- `USAGE_HOURLY_HOURS` 24 → 48：`hourly` 一次返回近 48 个 UTC 小时桶（每桶仍为 `{hour, success, failed, total}`），
+  前端只显示最近 24 小时，并用紧邻的前 24 小时计算「较前 24 小时」环比；`db.get_usage_hourly(hours=24)` 默认值不变。
+
+### 17.2 前端
+
+- `renderUsageTrend` 的 hourly 分支：`allHours = payload.hourly` → `series = allHours.slice(-24)`；当 `allHours.length >= 48`
+  且前 24 小时合计 > 0 时，`deltaHtml = <span>较前 24 小时 <b>↑/↓ x% | → 持平</b></span>`，与日视图环比同一算法（四舍五入整数百分比）；
+  前 24 小时为 0 或只有 24 桶（旧后端）时不显示环比。summary 模板合并为 `${windowSize} ${unitLabel}合计 …${deltaHtml}`。
+
+### 17.3 测试与验证
+
+- `tests/test_usage_trend.py` 新增 `test_hourly_supports_48_hour_window`（48 桶、起始桶、窗口外排除）；
+  `tests/test_console_usage_trend.py` 新增 `test_hourly_view_compares_last_24h_with_previous_24h`（48 桶只画 24 列、↑50% / ↓50% / 持平、
+  前 24 小时为 0 无基线、仅 24 桶不显示环比）；`test_overview_endpoint.py` / `test_recent_usage_logs.py` 随 `USAGE_HOURLY_HOURS=48` 自动适配。
+- 全量 **Ran 1523 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（hourly 摘要出现「较前 24 小时 ↓ 36%」、仍 24 列、本地时区轴标签）。
+- 截图：`images/console-after-trend-hourly-delta-1440.png`。
+- 资源版本 `?v=console-redesign-19`。

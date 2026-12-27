@@ -312,6 +312,63 @@ assert.equal(containers['trend-tavily'].innerHTML, '', 'missing hourly payload c
         result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_hourly_view_compares_last_24h_with_previous_24h(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        functions = []
+        names = (
+            "formatTrendDate", "niceTrendMax", "formatTrendHour", "formatTrendHourStamp",
+            "renderTrendRangeButtons", "renderUsageTrend", "rerenderTrendCards",
+            "setUsageTrendDays", "setUsageTrendMode",
+        )
+        for name in names:
+            match = re.search(rf"^function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            functions.append(source[start:end])
+        harness = r"""
+const assert = require('node:assert/strict');
+process.env.TZ = 'UTC';
+const root = { innerHTML: '' };
+const document = { getElementById: id => (id === 'trend-tavily' ? root : null) };
+const fmtNum = value => Number(value).toLocaleString('en-US');
+const escapeHtml = value => String(value ?? '');
+const localStorage = { store: {}, setItem(key, value) { this.store[key] = value; } };
+const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
+const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
+let usageTrendDays = 14;
+let usageTrendMode = 'hourly';
+const makeHours = (previousTotal, currentTotal) => Array.from({length: 48}, (_, index) => {
+  const hour = new Date(Date.UTC(2026, 11, 26, 0) + index * 3600 * 1000).toISOString().replace('.000Z', 'Z');
+  const total = index < 24 ? (index === 23 ? previousTotal : 0) : (index === 47 ? currentTotal : 0);
+  return {hour, success: total, failed: 0, total};
+});
+"""
+        scenario = r"""
+renderUsageTrend('tavily', {hourly: makeHours(10, 15)});
+assert.equal((root.innerHTML.match(/class="trend-col[ "]/g) || []).length, 24, 'shows only the latest 24 hours');
+assert.ok(root.innerHTML.includes('24 小时合计 <b>15</b> 次'));
+assert.ok(root.innerHTML.includes('较前 24 小时 <b>↑ 50%</b>'), 'growth against previous 24 hours');
+assert.ok(root.innerHTML.includes('近 24 小时用量'));
+
+renderUsageTrend('tavily', {hourly: makeHours(28, 14)});
+assert.ok(root.innerHTML.includes('较前 24 小时 <b>↓ 50%</b>'), 'decline against previous 24 hours');
+
+renderUsageTrend('tavily', {hourly: makeHours(5, 5)});
+assert.ok(root.innerHTML.includes('较前 24 小时 <b>→ 持平</b>'), 'flat delta');
+
+renderUsageTrend('tavily', {hourly: makeHours(0, 5)});
+assert.ok(!root.innerHTML.includes('较前'), 'zero previous 24 hours has no baseline');
+assert.ok(root.innerHTML.includes('24 小时合计 <b>5</b> 次'));
+
+// 只有 24 小时（旧后端 / 测试数据）时不显示环比。
+renderUsageTrend('tavily', {hourly: makeHours(10, 15).slice(-24)});
+assert.ok(!root.innerHTML.includes('较前'), '24-hour payload has no previous window');
+"""
+        script = harness + "\n".join(functions) + "\n" + scenario
+        result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_trend_hour_labels_convert_to_local_timezone(self) -> None:
         self.run_console(("formatTrendHour", "formatTrendHourStamp"), r"""
 process.env.TZ = 'Asia/Shanghai';

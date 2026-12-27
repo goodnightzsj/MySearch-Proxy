@@ -482,8 +482,9 @@ SERVICE_LABELS = {
 # 控制台「用量趋势」卡一次取 60 天（UTC 日）：前端按 7 / 14 / 30 天切片，
 # 并拿紧邻的等长上一周期算环比（如 14 天窗口对比前 14 天）。
 USAGE_TREND_DAYS = 60
-# 控制台「用量趋势」卡的「24 小时」视图：近 24 个 UTC 小时，每小时一个桶。
-USAGE_HOURLY_HOURS = 24
+# 控制台「用量趋势」卡的「24 小时」视图：一次取 48 个 UTC 小时桶，前端显示最近 24 小时，
+# 并用紧邻的前 24 小时算「较前 24 小时」环比。
+USAGE_HOURLY_HOURS = 48
 # 控制台「最近调用」卡：近 7 天、最多 10 条本地 usage_logs。
 RECENT_USAGE_HOURS = 168
 RECENT_USAGE_LIMIT = 10
