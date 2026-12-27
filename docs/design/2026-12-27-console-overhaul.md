@@ -150,10 +150,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 总览 sparkline 与跨工作台最近调用（第十轮）：`images/console-after-overview-sparklines-1440.png`、
   `images/console-after-overview-recent-1440.png`
 - 快捷键说明（第十二轮）：`images/console-after-shortcut-help-1440.png`、`images/console-after-shortcut-help-mobile-390.png`
+- 趋势「24 小时」视图（第十三轮）：`images/console-after-trend-hourly-1440.png`、
+  `images/console-after-trend-hourly-dark.png`、`images/console-after-trend-hourly-mobile-390.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,511 项全部通过（第十二轮后；见
+- `python -m unittest discover -s tests`：1,516 项全部通过（第十三轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -606,3 +608,40 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `fetch('/api/usage/export.csv?days=7&service=tavily')` 200 + text/csv + attachment + 73 行。
 - 截图：`images/console-after-shortcut-help-1440.png`、`images/console-after-shortcut-help-mobile-390.png`。
 - 资源版本 `?v=console-redesign-15`。
+
+
+## 15. 第十三轮（2026-12-28 凌晨）：趋势卡「24 小时」按小时视图
+
+### 15.1 后端
+
+- `db.get_usage_hourly(hours=24, service=None, token_ids=None, exact_service=False, endpoint=None)`：
+  最近 hours 个 UTC 小时（含当前小时）的每桶 `{hour: "YYYY-MM-DDTHH:00Z", success, failed, total}`，缺失小时补零、按时间升序；
+  hours 夹取 1–168；过滤语义与 `get_usage_trend` 一致（`service="mysearch"` 不过滤、`exact_service=True` 严格按 service、
+  `endpoint` 精确匹配、`token_ids` 空列表返回全零不查库、非法 exact service 抛 ValueError）。
+- `USAGE_HOURLY_HOURS = 24`；`/api/overview` 与 `/api/stats` 各工作台 payload（provider / mysearch / social）新增 `hourly` 字段；
+  Social 的 `hourly` 同样严格按 `service="mysearch"` + `endpoint="social/search"` 过滤；`/api/stats` 顶层键集合不变。
+
+### 15.2 前端
+
+- 趋势卡分段控件扩为 4 项：`7 天 / 14 天 / 30 天 / 24 小时`（`renderTrendRangeButtons`；`setUsageTrendMode('hourly')`，
+  localStorage 键 `mysearch_proxy_trend_mode`，默认 `daily`；点任一「N 天」会切回 daily 并写 `mysearch_proxy_trend_days`）。
+- `renderUsageTrend` 统一按 `usageTrendMode` 归一化序列：daily 走 `trend`（保留上一周期环比），hourly 走 `hourly`
+  （无环比，标题「近 24 小时用量」、合计「24 小时合计」、表头「时间」、图组 `aria-label="近 24 小时每小时调用量柱状图"`）。
+  `formatTrendHour` / `formatTrendHourStamp` 把 UTC 小时桶换算成本地时区 `HH:MM` 与 `MM-DD HH:MM`（轴标签、aria-label、tooltip、数据表）。
+- `rerenderTrendCards` 供 `setUsageTrendDays` / `setUsageTrendMode` 共用：同步重渲染可见的 provider / mysearch / overview / social 趋势卡；
+  roving tabindex 与方向键/Home/End 导航在 hourly 下照常工作；空态仍保留 4 项切换按钮。
+- 移动端 ≤720px：`.trend-range .mini-switch-btn` 覆盖为 `min-height: 44px`（4 个触控目标达到 44px）。
+
+### 15.3 测试与验证
+
+- `tests/test_usage_trend.py` 新增 `UsageHourlyTests` 3 项（补零升序/窗口边界/过滤语义/夹取）；
+  `tests/test_overview_endpoint.py` 断言 payload 键 `{"trend","hourly","recent_usage","failures"}` 与 24 小时桶；
+  `tests/test_recent_usage_logs.py` 补 provider / Social `hourly` 断言；
+  `tests/test_console_usage_trend.py` 新增 2 项（24 列渲染、本地时区标签、模式切换与持久化、空态、缺字段清空；
+  `formatTrendHour` 在 Asia/Shanghai 与 UTC 下的换算），并更新既有 harness（`usageTrendMode` / `renderTrendRangeButtons` / `rerenderTrendCards`）。
+- 全量 **Ran 1516 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150（新增 hourly 状态检查）；
+  axe-core overview / mysearch hourly 视图（1440/390 浅深）0 违规；Playwright 走查预览 hourly 切换、本地时区轴标签、
+  键盘导航、刷新后保持、`/mysearch` 同步渲染。
+- 截图：`images/console-after-trend-hourly-1440.png`、`images/console-after-trend-hourly-dark.png`、
+  `images/console-after-trend-hourly-mobile-390.png`。
+- 资源版本 `?v=console-redesign-17`。

@@ -34,6 +34,8 @@ const showTrendTip = () => {};
 const hideTrendTip = () => {};
 let usageTrendDays = 14;
 const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
+const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
+let usageTrendMode = 'daily';
 
 const healthyServices = () => ({
   tavily: {
@@ -149,7 +151,7 @@ latestOverview = {
 """
         self.run_console(
             SIGNAL_FUNCTIONS + (
-                "renderSystemOverview", "renderUsageTrend", "formatTrendDate", "niceTrendMax",
+                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "formatTrendDate", "niceTrendMax",
                 "renderRecentUsage", "formatUsageWindow", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""
@@ -252,7 +254,7 @@ latestOverview = {
 """
         self.run_console(
             SIGNAL_FUNCTIONS + (
-                "renderSystemOverview", "renderUsageTrend", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
+                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
                 "renderRecentUsage", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""
@@ -278,7 +280,7 @@ latestOverview = {trend: makeTrend()};
 latestServices = {tavily: {trend: makeTrend()}};
 """
         self.run_console(
-            ("formatTrendDate", "niceTrendMax", "renderUsageTrend", "setUsageTrendDays"),
+            ("formatTrendDate", "niceTrendMax", "renderTrendRangeButtons", "renderUsageTrend", "rerenderTrendCards", "setUsageTrendDays"),
             r"""
 renderUsageTrend('overview', latestOverview);
 assert.equal((containers['trend-overview'].innerHTML.match(/class="trend-col[ "]/g) || []).length, 14);

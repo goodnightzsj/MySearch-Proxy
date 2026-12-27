@@ -20,7 +20,9 @@ const escapeHtml = value => String(value ?? '')
   .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 const showTrendTip = () => {};
 const hideTrendTip = () => {};
+const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
 let usageTrendDays = 14;
+let usageTrendMode = 'daily';
 """
 
 
@@ -40,7 +42,7 @@ class UsageTrendRenderingTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_trend_renders_stacked_columns_summary_and_table(self) -> None:
-        self.run_console(("formatTrendDate", "niceTrendMax", "renderUsageTrend"), r"""
+        self.run_console(("formatTrendDate", "niceTrendMax", "renderTrendRangeButtons", "renderUsageTrend"), r"""
 const days = Array.from({length: 14}, (_, index) => {
   const date = `2026-12-${String(14 + index).padStart(2, '0')}`;
   if (index === 5) return {date, success: 9, failed: 1};
@@ -68,7 +70,7 @@ assert.ok(!html.includes('NaN'), 'no NaN in output');
 """)
 
     def test_trend_empty_and_missing_states(self) -> None:
-        self.run_console(("formatTrendDate", "niceTrendMax", "renderUsageTrend"), r"""
+        self.run_console(("formatTrendDate", "niceTrendMax", "renderTrendRangeButtons", "renderUsageTrend"), r"""
 const zeros = Array.from({length: 14}, (_, index) => ({date: `2026-12-${String(14 + index).padStart(2, '0')}`, success: 0, failed: 0}));
 renderUsageTrend('tavily', {trend: zeros});
 assert.ok(root.innerHTML.includes('近 14 天暂无调用记录'), 'zero state message');
@@ -93,7 +95,7 @@ assert.equal(niceTrendMax(1200000), 2000000);
 """)
 
     def test_trend_axis_uses_clean_max(self) -> None:
-        self.run_console(("formatTrendDate", "niceTrendMax", "renderUsageTrend"), r"""
+        self.run_console(("formatTrendDate", "niceTrendMax", "renderTrendRangeButtons", "renderUsageTrend"), r"""
 const days = Array.from({length: 14}, (_, index) => ({date: `2026-12-${String(14 + index).padStart(2, '0')}`, success: index === 3 ? 17 : 0, failed: 0}));
 renderUsageTrend('tavily', {trend: days});
 assert.ok(root.innerHTML.includes('<span>20</span><span>10</span><span>0</span>'), 'y axis ticks');
@@ -104,7 +106,7 @@ assert.ok(root.innerHTML.includes('峰值 <b>17</b> 次（12-17）'), 'peak stay
     def test_range_toggle_rerenders_visible_services(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         functions = []
-        for name in ("formatTrendDate", "niceTrendMax", "renderUsageTrend", "setUsageTrendDays"):
+        for name in ("formatTrendDate", "niceTrendMax", "renderTrendRangeButtons", "renderUsageTrend", "rerenderTrendCards", "setUsageTrendDays"):
             match = re.search(rf"^function {re.escape(name)}\(", source, re.MULTILINE)
             self.assertIsNotNone(match, name)
             start = match.start()
@@ -118,7 +120,9 @@ const fmtNum = value => Number(value).toLocaleString('en-US');
 const escapeHtml = value => String(value ?? '');
 const localStorage = {store: {}, setItem(key, value) { this.store[key] = value; }};
 const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
+const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
 let usageTrendDays = 14;
+let usageTrendMode = 'daily';
 const SERVICE_META = {tavily: {label: 'Tavily'}, firecrawl: {label: 'Firecrawl'}};
 const makeTrend = offset => Array.from({length: 30}, (_, index) => ({date: `2026-12-${String(index + 1).padStart(2, '0')}`, success: index + 1 + offset, failed: 0}));
 const latestServices = {tavily: {trend: makeTrend(0)}, firecrawl: {trend: makeTrend(1)}};
@@ -146,7 +150,7 @@ assert.equal(usageTrendDays, 30, 'invalid range ignored');
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_trend_compares_against_previous_equal_window(self) -> None:
-        self.run_console(("formatTrendDate", "niceTrendMax", "renderUsageTrend"), r"""
+        self.run_console(("formatTrendDate", "niceTrendMax", "renderTrendRangeButtons", "renderUsageTrend"), r"""
 // 60 天：当前 14 天窗口是索引 46..59，上一等长周期是 32..45。
 const build = (previousIndex, previousCount, currentIndex, currentCount) => Array.from({length: 60}, (_, index) => ({
   date: `2026-12-${String(index + 1).padStart(2, '0')}`,
@@ -181,7 +185,7 @@ assert.ok(root.innerHTML.includes('较前 7 天 <b>↑ 100%</b>'));
         self.assertIn("renderUsageTrend('social', social);", source)
         self.assertIn("renderUsageTrend('social', latestSocial);", source)
         functions = []
-        for name in ("formatTrendDate", "niceTrendMax", "renderUsageTrend", "setUsageTrendDays"):
+        for name in ("formatTrendDate", "niceTrendMax", "renderTrendRangeButtons", "renderUsageTrend", "rerenderTrendCards", "setUsageTrendDays"):
             match = re.search(rf"^function {re.escape(name)}\(", source, re.MULTILINE)
             self.assertIsNotNone(match, name)
             start = match.start()
@@ -195,7 +199,9 @@ const fmtNum = value => Number(value).toLocaleString('en-US');
 const escapeHtml = value => String(value ?? '');
 const localStorage = {store: {}, setItem(key, value) { this.store[key] = value; }};
 const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
+const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
 let usageTrendDays = 14;
+let usageTrendMode = 'daily';
 const SERVICE_META = {tavily: {label: 'Tavily'}};
 const latestServices = {};
 const latestMySearch = {};
@@ -213,6 +219,110 @@ assert.equal((containers['trend-social'].innerHTML.match(/class="trend-col[ "]/g
         script = harness + "\n".join(functions) + "\n" + scenario
         result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_hourly_mode_renders_local_columns_and_switches_between_views(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        functions = []
+        names = (
+            "formatTrendDate", "niceTrendMax", "formatTrendHour", "formatTrendHourStamp",
+            "renderTrendRangeButtons", "renderUsageTrend", "rerenderTrendCards",
+            "setUsageTrendDays", "setUsageTrendMode",
+        )
+        for name in names:
+            match = re.search(rf"^function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            functions.append(source[start:end])
+        harness = r"""
+const assert = require('node:assert/strict');
+process.env.TZ = 'UTC';
+const containers = {'trend-tavily': {innerHTML: ''}, 'trend-overview': {innerHTML: ''}};
+const document = {getElementById: id => containers[id] || null};
+const fmtNum = value => Number(value).toLocaleString('en-US');
+const escapeHtml = value => String(value ?? '');
+const localStorage = {store: {}, setItem(key, value) { this.store[key] = value; }};
+const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
+const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
+let usageTrendDays = 14;
+let usageTrendMode = 'daily';
+const SERVICE_META = {tavily: {label: 'Tavily'}};
+const makeHourly = () => Array.from({length: 24}, (_, index) => {
+  const hour = `2026-12-27T${String(index).padStart(2, '0')}:00Z`;
+  if (index === 5) return {hour, success: 8, failed: 2, total: 10};
+  if (index === 23) return {hour, success: 3, failed: 0, total: 3};
+  return {hour, success: 0, failed: 0, total: 0};
+});
+const makeTrend = () => Array.from({length: 14}, (_, index) => ({
+  date: `2026-12-${String(14 + index).padStart(2, '0')}`, success: index === 13 ? 4 : 0, failed: 0,
+}));
+const latestServices = {tavily: {trend: makeTrend(), hourly: makeHourly()}};
+const latestOverview = {trend: makeTrend(), hourly: makeHourly()};
+"""
+        scenario = r"""
+renderUsageTrend('tavily', latestServices.tavily);
+assert.ok(containers['trend-tavily'].innerHTML.includes('14 天合计'));
+assert.ok(containers['trend-tavily'].innerHTML.includes('aria-pressed="false" onclick="setUsageTrendMode(\'hourly\')">24 小时'));
+
+setUsageTrendMode('hourly');
+assert.equal(usageTrendMode, 'hourly');
+assert.equal(localStorage.store[TREND_MODE_KEY], 'hourly');
+const hourly = containers['trend-tavily'].innerHTML;
+assert.equal((hourly.match(/class="trend-col[ "]/g) || []).length, 24, '24 hourly columns');
+assert.ok(hourly.includes('近 24 小时用量'));
+assert.ok(hourly.includes('24 小时合计 <b>13</b> 次'));
+assert.ok(hourly.includes('成功率 <b>85%</b>'));
+assert.ok(hourly.includes('失败 <b>2</b> 次'));
+assert.ok(hourly.includes('峰值 <b>10</b> 次（12-27 05:00）'));
+assert.ok(hourly.includes('aria-label="近 24 小时每小时调用量柱状图"'));
+assert.ok(hourly.includes('aria-label="12-27 05:00：成功 8，失败 2"'));
+assert.ok(hourly.includes('data-tip="12-27 05:00 · 共 10 次 · 成功 8 · 失败 2"'));
+assert.ok(hourly.includes('<th scope="col">时间</th>'));
+assert.ok(hourly.includes('<tr><td>12-27 05:00</td><td>8</td><td>2</td><td>10</td></tr>'));
+assert.ok(!hourly.includes('较前'), 'hourly view has no day-over-day delta');
+assert.ok(hourly.includes('aria-pressed="true" onclick="setUsageTrendMode(\'hourly\')"'));
+assert.ok(hourly.includes('aria-pressed="false" onclick="setUsageTrendDays(14)"'));
+assert.ok(hourly.includes('<span>00:00</span><span>12:00</span><span>23:00</span>'), 'local hour axis labels');
+assert.ok(!hourly.includes('NaN') && !hourly.includes('undefined'));
+assert.ok(containers['trend-overview'].innerHTML.includes('全站近 24 小时用量'), 'all visible cards follow mode');
+assert.ok(containers['trend-overview'].innerHTML.includes('24 小时合计 <b>13</b> 次'));
+
+setUsageTrendDays(7);
+assert.equal(usageTrendMode, 'daily');
+assert.equal(localStorage.store[TREND_MODE_KEY], 'daily');
+assert.equal(localStorage.store[TREND_DAYS_KEY], '7');
+assert.equal((containers['trend-tavily'].innerHTML.match(/class="trend-col[ "]/g) || []).length, 7);
+assert.ok(containers['trend-tavily'].innerHTML.includes('近 7 天用量'));
+
+setUsageTrendMode('hourly');
+setUsageTrendMode('weekly');
+assert.equal(usageTrendMode, 'hourly', 'invalid mode ignored');
+
+renderUsageTrend('tavily', {hourly: makeHourly().map(({hour}) => ({hour, success: 0, failed: 0, total: 0}))});
+const empty = containers['trend-tavily'].innerHTML;
+assert.ok(empty.includes('近 24 小时暂无调用记录'));
+assert.ok(!empty.includes('trend-col'), 'no columns when hourly window is empty');
+assert.ok(empty.includes('onclick="setUsageTrendMode(\'hourly\')"'), 'empty state keeps view switch');
+assert.ok(empty.includes('onclick="setUsageTrendDays(7)"'), 'empty state keeps range switch');
+
+renderUsageTrend('tavily', {trend: makeTrend()});
+assert.equal(containers['trend-tavily'].innerHTML, '', 'missing hourly payload clears container in hourly mode');
+"""
+        script = harness + "\n".join(functions) + "\n" + scenario
+        result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_trend_hour_labels_convert_to_local_timezone(self) -> None:
+        self.run_console(("formatTrendHour", "formatTrendHourStamp"), r"""
+process.env.TZ = 'Asia/Shanghai';
+assert.equal(formatTrendHour('2026-12-27T18:00Z'), '02:00');
+assert.equal(formatTrendHourStamp('2026-12-27T18:00Z'), '12-28 02:00');
+process.env.TZ = 'UTC';
+assert.equal(formatTrendHour('2026-12-27T18:00Z'), '18:00');
+assert.equal(formatTrendHourStamp('2026-12-27T18:00Z'), '12-27 18:00');
+assert.equal(formatTrendHour('not-a-date'), '');
+assert.equal(formatTrendHourStamp(''), '');
+""")
 
     def test_format_trend_date_shortens_iso_dates(self) -> None:
         self.run_console(("formatTrendDate",), r"""

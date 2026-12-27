@@ -174,6 +174,15 @@ let usageTrendDays = (() => {
   const stored = Number(localStorage.getItem(TREND_DAYS_KEY));
   return [7, 14, 30].includes(stored) ? stored : 14;
 })();
+// 用量趋势卡视图：'daily' 看 7/14/30 天，'hourly' 看近 24 小时（后端 hourly 字段）。
+const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
+let usageTrendMode = (() => {
+  try {
+    return localStorage.getItem(TREND_MODE_KEY) === 'hourly' ? 'hourly' : 'daily';
+  } catch (error) {
+    return 'daily';
+  }
+})();
 const overlayFocusMemory = {};
 const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'settings-modal'];
 
@@ -4381,83 +4390,138 @@ function hideTrendTip(column) {
   if (tip) tip.hidden = true;
 }
 
+function formatTrendHour(hourIso) {
+  const date = new Date(hourIso);
+  if (Number.isNaN(date.getTime())) return '';
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+function formatTrendHourStamp(hourIso) {
+  const date = new Date(hourIso);
+  if (Number.isNaN(date.getTime())) return '';
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${month}-${day} ${formatTrendHour(hourIso)}`;
+}
+
+function renderTrendRangeButtons() {
+  const options = [[7, '7 天'], [14, '14 天'], [30, '30 天'], ['hourly', '24 小时']];
+  return options.map(([value, label]) => {
+    const active = value === 'hourly'
+      ? usageTrendMode === 'hourly'
+      : (usageTrendMode !== 'hourly' && value === usageTrendDays);
+    const handler = value === 'hourly' ? "setUsageTrendMode('hourly')" : `setUsageTrendDays(${value})`;
+    return `<button type="button" class="mini-switch-btn${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="${handler}">${label}</button>`;
+  }).join('');
+}
+
 function renderUsageTrend(service, payload) {
   const container = document.getElementById(`trend-${service}`);
   if (!container) return;
-  const rawTrend = Array.isArray(payload?.trend) ? payload.trend : [];
-  const allDays = rawTrend.map((item) => {
-    const success = Math.max(0, Number(item?.success) || 0);
-    const failed = Math.max(0, Number(item?.failed) || 0);
-    return { date: String(item?.date || ''), success, failed, total: success + failed };
-  });
-  if (!allDays.length) {
-    container.innerHTML = '';
-    return;
-  }
-  const requestedDays = typeof usageTrendDays === 'number' ? usageTrendDays : 14;
-  const days = allDays.slice(-Math.min(requestedDays, allDays.length));
-  const windowDays = days.length;
-  const totals = days.reduce((sum, day) => sum + day.total, 0);
-  const successes = days.reduce((sum, day) => sum + day.success, 0);
-  const failures = totals - successes;
-  // 环比：只有后端给了完整的紧邻上一周期（等长）且上期有调用时才显示。
-  const previousDays = allDays.length > windowDays
-    ? allDays.slice(Math.max(0, allDays.length - windowDays * 2), allDays.length - windowDays)
-    : [];
-  const previousTotals = previousDays.length === windowDays
-    ? previousDays.reduce((sum, day) => sum + day.total, 0)
-    : 0;
-  let deltaHtml = '';
-  if (previousTotals > 0) {
-    const change = Math.round(((totals - previousTotals) / previousTotals) * 100);
-    const label = change === 0 ? '→ 持平' : `${change > 0 ? '↑' : '↓'} ${Math.abs(change)}%`;
-    deltaHtml = `<span>较前 ${windowDays} 天 <b>${label}</b></span>`;
-  }
-  const rangeButtons = [7, 14, 30].map((option) => {
-    const active = option === requestedDays;
-    return `<button type="button" class="mini-switch-btn${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setUsageTrendDays(${option})">${option} 天</button>`;
-  }).join('');
+  const hourlyMode = usageTrendMode === 'hourly';
   const scopePrefix = service === 'overview' ? '全站' : '';
   const scopeDesc = service === 'overview' ? '全部工作台（含 Social）' : '';
+  const rangeButtons = renderTrendRangeButtons();
+  let series;
+  let deltaHtml = '';
+  if (hourlyMode) {
+    const rawHours = Array.isArray(payload?.hourly) ? payload.hourly : [];
+    if (!rawHours.length) {
+      container.innerHTML = '';
+      return;
+    }
+    series = rawHours.map((item) => {
+      const success = Math.max(0, Number(item?.success) || 0);
+      const failed = Math.max(0, Number(item?.failed) || 0);
+      const hour = String(item?.hour || '');
+      return { stamp: formatTrendHourStamp(hour), axis: formatTrendHour(hour), success, failed, total: success + failed };
+    });
+  } else {
+    const rawTrend = Array.isArray(payload?.trend) ? payload.trend : [];
+    const allDays = rawTrend.map((item) => {
+      const success = Math.max(0, Number(item?.success) || 0);
+      const failed = Math.max(0, Number(item?.failed) || 0);
+      const date = String(item?.date || '');
+      return { stamp: date, axis: formatTrendDate(date), success, failed, total: success + failed };
+    });
+    if (!allDays.length) {
+      container.innerHTML = '';
+      return;
+    }
+    const requestedDays = typeof usageTrendDays === 'number' ? usageTrendDays : 14;
+    const days = allDays.slice(-Math.min(requestedDays, allDays.length));
+    const windowDays = days.length;
+    // 环比：只有后端给了完整的紧邻上一周期（等长）且上期有调用时才显示。
+    const previousDays = allDays.length > windowDays
+      ? allDays.slice(Math.max(0, allDays.length - windowDays * 2), allDays.length - windowDays)
+      : [];
+    const previousTotals = previousDays.length === windowDays
+      ? previousDays.reduce((sum, day) => sum + day.total, 0)
+      : 0;
+    if (previousTotals > 0) {
+      const currentTotals = days.reduce((sum, day) => sum + day.total, 0);
+      const change = Math.round(((currentTotals - previousTotals) / previousTotals) * 100);
+      const label = change === 0 ? '→ 持平' : `${change > 0 ? '↑' : '↓'} ${Math.abs(change)}%`;
+      deltaHtml = `<span>较前 ${windowDays} 天 <b>${label}</b></span>`;
+    }
+    series = days;
+  }
+  const windowSize = series.length;
+  const unitLabel = hourlyMode ? '小时' : '天';
+  const windowTitle = `${scopePrefix}近 ${windowSize} ${unitLabel}用量`;
+  const totals = series.reduce((sum, item) => sum + item.total, 0);
+  const successes = series.reduce((sum, item) => sum + item.success, 0);
+  const failures = totals - successes;
+  const tableHead = hourlyMode ? '时间' : '日期';
+  const scopePart = `${scopeDesc ? `${scopeDesc}的` : ''}本地 usage_logs`;
   if (!totals) {
     container.innerHTML = `
       <section class="subcard usage-trend-card">
         <div class="usage-trend-head">
           <div class="usage-trend-copy">
             <div class="service-brief-note">Usage Trend</div>
-            <h3>${scopePrefix}近 ${windowDays} 天用量</h3>
-            <p class="desc">按 UTC 日期汇总${scopeDesc ? `${scopeDesc}的` : ''}本地 usage_logs；产生调用后这里会按日展示成功 / 失败分布。</p>
+            <h3>${windowTitle}</h3>
+            <p class="desc">${hourlyMode ? `按 UTC 小时汇总${scopePart}，时间按本地时区显示；产生调用后这里会按小时展示成功 / 失败分布。` : `按 UTC 日期汇总${scopePart}；产生调用后这里会按日展示成功 / 失败分布。`}</p>
           </div>
         </div>
         <div class="usage-trend-toolbar">
-          <div class="trend-empty">${scopePrefix}近 ${windowDays} 天暂无调用记录。</div>
+          <div class="trend-empty">${scopePrefix}近 ${windowSize} ${unitLabel}暂无调用记录。</div>
           <div class="mini-switch trend-range" role="group" aria-label="用量时间范围">${rangeButtons}</div>
         </div>
       </section>`;
     return;
   }
-  const peak = days.reduce((best, day) => (day.total > best.total ? day : best), days[0]);
+  const peak = series.reduce((best, item) => (item.total > best.total ? item : best), series[0]);
   const axisMax = niceTrendMax(peak.total);
   const rate = `${Math.round((successes / totals) * 100)}%`;
-  const columns = days.map((day, index) => {
-    const height = Math.round((day.total / axisMax) * 100);
+  const columns = series.map((item, index) => {
+    const height = Math.round((item.total / axisMax) * 100);
     const segments = [];
-    if (day.failed > 0) segments.push(`<i class="trend-seg trend-seg-fail" style="flex: ${day.failed}"></i>`);
-    if (day.success > 0) segments.push(`<i class="trend-seg trend-seg-ok" style="flex: ${day.success}"></i>`);
-    const edge = index === 0 ? ' is-first' : (index === days.length - 1 ? ' is-last' : '');
-    const label = `${formatTrendDate(day.date)}：成功 ${fmtNum(day.success)}，失败 ${fmtNum(day.failed)}`;
-    const tip = `${day.date} · 共 ${fmtNum(day.total)} 次 · 成功 ${fmtNum(day.success)} · 失败 ${fmtNum(day.failed)}`;
+    if (item.failed > 0) segments.push(`<i class="trend-seg trend-seg-fail" style="flex: ${item.failed}"></i>`);
+    if (item.success > 0) segments.push(`<i class="trend-seg trend-seg-ok" style="flex: ${item.success}"></i>`);
+    const edge = index === 0 ? ' is-first' : (index === series.length - 1 ? ' is-last' : '');
+    const label = `${hourlyMode ? item.stamp : item.axis}：成功 ${fmtNum(item.success)}，失败 ${fmtNum(item.failed)}`;
+    const tip = `${item.stamp} · 共 ${fmtNum(item.total)} 次 · 成功 ${fmtNum(item.success)} · 失败 ${fmtNum(item.failed)}`;
     return `<div class="trend-col${edge}" tabindex="${index === 0 ? '0' : '-1'}" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}" onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)"><div class="trend-stack" style="height: ${height}%">${segments.join('')}</div></div>`;
   }).join('');
-  const rows = days.map((day) => `<tr><td>${escapeHtml(day.date)}</td><td>${fmtNum(day.success)}</td><td>${fmtNum(day.failed)}</td><td>${fmtNum(day.total)}</td></tr>`).join('');
-  const middle = days[Math.floor(days.length / 2)];
+  const rows = series.map((item) => `<tr><td>${escapeHtml(item.stamp)}</td><td>${fmtNum(item.success)}</td><td>${fmtNum(item.failed)}</td><td>${fmtNum(item.total)}</td></tr>`).join('');
+  const middle = series[Math.floor(series.length / 2)];
+  const desc = hourlyMode
+    ? `按 UTC 小时汇总${scopePart}，时间按本地时区显示；柱高为该小时调用总数，自下而上为成功与失败。`
+    : `按 UTC 日期汇总${scopePart}；柱高为该日调用总数，自下而上为成功与失败。`;
+  const summary = hourlyMode
+    ? `<span>${windowSize} 小时合计 <b>${fmtNum(totals)}</b> 次</span>`
+    : `<span>${windowSize} 天合计 <b>${fmtNum(totals)}</b> 次</span>${deltaHtml}`;
+  const peakStamp = hourlyMode ? peak.stamp : peak.axis;
   container.innerHTML = `
     <section class="subcard usage-trend-card" aria-labelledby="trend-title-${service}">
       <div class="usage-trend-head">
         <div class="usage-trend-copy">
           <div class="service-brief-note">Usage Trend</div>
-          <h3 id="trend-title-${service}">${scopePrefix}近 ${windowDays} 天用量</h3>
-          <p class="desc">按 UTC 日期汇总${scopeDesc ? `${scopeDesc}的` : ''}本地 usage_logs；柱高为该日调用总数，自下而上为成功与失败。</p>
+          <h3 id="trend-title-${service}">${windowTitle}</h3>
+          <p class="desc">${desc}</p>
         </div>
         <div class="usage-trend-legend">
           <span class="trend-key"><i class="trend-swatch trend-swatch-ok"></i>成功</span>
@@ -4466,27 +4530,26 @@ function renderUsageTrend(service, payload) {
       </div>
       <div class="usage-trend-toolbar">
         <div class="usage-trend-summary">
-          <span>${windowDays} 天合计 <b>${fmtNum(totals)}</b> 次</span>
-          ${deltaHtml}
+          ${summary}
           <span>成功率 <b>${rate}</b></span>
           <span>失败 <b>${fmtNum(failures)}</b> 次</span>
-          <span>峰值 <b>${fmtNum(peak.total)}</b> 次（${formatTrendDate(peak.date)}）</span>
+          <span>峰值 <b>${fmtNum(peak.total)}</b> 次（${peakStamp}）</span>
         </div>
         <div class="mini-switch trend-range" role="group" aria-label="用量时间范围">${rangeButtons}</div>
       </div>
-      <div class="trend-chart" role="group" aria-label="近 ${windowDays} 天每日调用量柱状图" onkeydown="handleTrendChartKey(event)">
+      <div class="trend-chart" role="group" aria-label="近 ${windowSize} ${unitLabel}${hourlyMode ? '每小时' : '每日'}调用量柱状图" onkeydown="handleTrendChartKey(event)">
         <div class="trend-yaxis" aria-hidden="true"><span>${fmtNum(axisMax)}</span><span>${fmtNum(axisMax / 2)}</span><span>0</span></div>
         <div class="trend-plot">
           <div class="trend-gridlines" aria-hidden="true"><i></i><i></i><i></i></div>
           <div class="trend-columns">${columns}</div>
         </div>
       </div>
-      <div class="trend-xaxis" aria-hidden="true"><span>${formatTrendDate(days[0].date)}</span><span>${formatTrendDate(middle.date)}</span><span>${formatTrendDate(days[days.length - 1].date)}</span></div>
+      <div class="trend-xaxis" aria-hidden="true"><span>${series[0].axis}</span><span>${middle.axis}</span><span>${series[series.length - 1].axis}</span></div>
       <details class="trend-table">
         <summary>查看数据表</summary>
         <div class="trend-table-wrap">
           <table>
-            <thead><tr><th scope="col">日期</th><th scope="col">成功</th><th scope="col">失败</th><th scope="col">合计</th></tr></thead>
+            <thead><tr><th scope="col">${tableHead}</th><th scope="col">成功</th><th scope="col">失败</th><th scope="col">合计</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
@@ -4495,14 +4558,7 @@ function renderUsageTrend(service, payload) {
     </section>`;
 }
 
-function setUsageTrendDays(days) {
-  if (![7, 14, 30].includes(days)) return;
-  usageTrendDays = days;
-  try {
-    localStorage.setItem(TREND_DAYS_KEY, String(days));
-  } catch (error) {
-    // localStorage 不可用时只保留本次会话选择。
-  }
+function rerenderTrendCards() {
   if (typeof latestServices === 'object' && latestServices) {
     Object.keys(latestServices).forEach((service) => {
       if (SERVICE_META[service]) renderUsageTrend(service, latestServices[service]);
@@ -4517,6 +4573,30 @@ function setUsageTrendDays(days) {
   if (typeof latestSocial === 'object' && latestSocial && document.getElementById('trend-social')) {
     renderUsageTrend('social', latestSocial);
   }
+}
+
+function setUsageTrendDays(days) {
+  if (![7, 14, 30].includes(days)) return;
+  usageTrendDays = days;
+  usageTrendMode = 'daily';
+  try {
+    localStorage.setItem(TREND_DAYS_KEY, String(days));
+    localStorage.setItem(TREND_MODE_KEY, 'daily');
+  } catch (error) {
+    // localStorage 不可用时只保留本次会话选择。
+  }
+  rerenderTrendCards();
+}
+
+function setUsageTrendMode(mode) {
+  if (!['daily', 'hourly'].includes(mode)) return;
+  usageTrendMode = mode;
+  try {
+    localStorage.setItem(TREND_MODE_KEY, mode);
+  } catch (error) {
+    // localStorage 不可用时只保留本次会话选择。
+  }
+  rerenderTrendCards();
 }
 
 function formatUsageWindow(hours) {

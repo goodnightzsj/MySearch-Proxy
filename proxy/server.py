@@ -482,6 +482,8 @@ SERVICE_LABELS = {
 # 控制台「用量趋势」卡一次取 60 天（UTC 日）：前端按 7 / 14 / 30 天切片，
 # 并拿紧邻的等长上一周期算环比（如 14 天窗口对比前 14 天）。
 USAGE_TREND_DAYS = 60
+# 控制台「用量趋势」卡的「24 小时」视图：近 24 个 UTC 小时，每小时一个桶。
+USAGE_HOURLY_HOURS = 24
 # 控制台「最近调用」卡：近 7 天、最多 10 条本地 usage_logs。
 RECENT_USAGE_HOURS = 168
 RECENT_USAGE_LIMIT = 10
@@ -1282,6 +1284,7 @@ async def build_service_dashboard(service, auto_sync=False):
         "label": SERVICE_LABELS[service],
         "overview": overview,
         "trend": db.get_usage_trend(days=USAGE_TREND_DAYS, service=service),
+        "hourly": db.get_usage_hourly(hours=USAGE_HOURLY_HOURS, service=service),
         "recent_usage": db.get_recent_usage_logs(service=service, limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS),
         "tokens": tokens,
         "keys": keys,
@@ -1318,6 +1321,7 @@ async def build_mysearch_dashboard():
         "token_count": len(tokens),
         "overview": overview,
         "trend": db.get_usage_trend(days=USAGE_TREND_DAYS, token_ids=[token["id"] for token in tokens]),
+        "hourly": db.get_usage_hourly(hours=USAGE_HOURLY_HOURS, token_ids=[token["id"] for token in tokens]),
     }
 
 
@@ -1364,6 +1368,9 @@ async def build_social_dashboard():
         # Social 搜索记在 usage_logs.service="mysearch"、endpoint="social/search" 下。
         "trend": db.get_usage_trend(
             days=USAGE_TREND_DAYS, service="mysearch", exact_service=True, endpoint="social/search",
+        ),
+        "hourly": db.get_usage_hourly(
+            hours=USAGE_HOURLY_HOURS, service="mysearch", exact_service=True, endpoint="social/search",
         ),
         "recent_usage": db.get_recent_usage_logs(
             service="mysearch", limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS,
@@ -2687,12 +2694,13 @@ async def stats(request: Request, _=Depends(verify_admin)):
 
 @app.get("/api/overview")
 async def overview(_=Depends(verify_admin)):
-    """全站每日用量趋势、跨工作台最近调用与近 7 天失败原因分布（全部 service，含记在 mysearch 下的 Social 搜索）。
+    """全站每日与近 24 小时用量趋势、跨工作台最近调用与近 7 天失败原因分布（全部 service，含记在 mysearch 下的 Social 搜索）。
 
     独立于 /api/stats：/api/stats 的顶层键集合是既有契约（见 tests/test_scoped_stats.py）。
     """
     return {
         "trend": db.get_usage_trend(days=USAGE_TREND_DAYS),
+        "hourly": db.get_usage_hourly(hours=USAGE_HOURLY_HOURS),
         "recent_usage": db.get_recent_usage_logs(limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS),
         "failures": db.get_usage_failures(hours=USAGE_FAILURE_HOURS, limit=USAGE_FAILURE_LIMIT),
     }

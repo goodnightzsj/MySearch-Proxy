@@ -1184,6 +1184,57 @@ def get_usage_trend(days=14, service=None, token_ids=None, exact_service=False, 
     return trend
 
 
+def get_usage_hourly(hours=24, service=None, token_ids=None, exact_service=False, endpoint=None):
+    """最近 hours 小时（UTC，含当前小时）的每小时用量，缺失小时补零。
+
+    每项为 {"hour": "YYYY-MM-DDTHH:00Z", "success", "failed", "total"}，按时间升序。
+    过滤语义与 get_usage_trend 一致：service="mysearch" 不按 service 过滤；
+    exact_service=True 时严格按 service 过滤，endpoint 可选再按端点精确过滤；
+    传入 token_ids 时只统计这些 token 的记录（空列表返回全零，不查库）。
+    """
+    hours = max(1, min(int(hours), 168))
+    current = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    buckets = [current - timedelta(hours=hours - 1 - offset) for offset in range(hours)]
+    keys = [bucket.strftime("%Y-%m-%d %H") for bucket in buckets]
+    by_hour = {}
+    ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
+    if ids != []:
+        filters = ["created_at >= ?"]
+        params = [buckets[0].strftime("%Y-%m-%d %H:%M:%S")]
+        if ids is not None:
+            filters.append("token_id IN (" + ",".join("?" * len(ids)) + ")")
+            params.extend(ids)
+        elif service and (exact_service or service != "mysearch"):
+            filters.append("service = ?")
+            params.append(normalize_token_service(service) if exact_service else normalize_service(service))
+        if endpoint:
+            filters.append("endpoint = ?")
+            params.append(endpoint)
+        conn = get_conn()
+        rows = conn.execute(
+            "SELECT substr(created_at, 1, 13) AS hour,"
+            " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
+            " COUNT(*) AS total"
+            " FROM usage_logs WHERE " + " AND ".join(filters) +
+            " GROUP BY hour",
+            params,
+        ).fetchall()
+        by_hour = {
+            row["hour"]: (int(row["success"] or 0), int(row["total"] or 0) - int(row["success"] or 0))
+            for row in rows
+        }
+    result = []
+    for bucket, key in zip(buckets, keys):
+        success, failed = by_hour.get(key, (0, 0))
+        result.append({
+            "hour": bucket.strftime("%Y-%m-%dT%H:00Z"),
+            "success": success,
+            "failed": failed,
+            "total": success + failed,
+        })
+    return result
+
+
 def _percentile(values, fraction):
     """最近秩（nearest-rank）分位数；空列表返回 None。values 需已升序。"""
     if not values:

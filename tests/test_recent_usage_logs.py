@@ -211,6 +211,10 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
             "total": 1, "success": 1, "failed": 0, "p50_ms": 120, "p95_ms": 120,
         })
         self.assertEqual(recent["top_endpoints"], [{"endpoint": "v2/scrape", "count": 1}])
+        hourly = payload["hourly"]
+        self.assertEqual(len(hourly), server.USAGE_HOURLY_HOURS)
+        self.assertEqual(hourly[-1]["total"], 1)
+        self.assertEqual(hourly[-1]["success"], 1)
 
     async def test_social_dashboard_payload_carries_mysearch_recent_usage(self):
         server.db.log_usage(None, None, "social/search", 1, 90, service="mysearch")
@@ -237,6 +241,11 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
         # Social 趋势严格按 service=mysearch 过滤：/api/search（同为 mysearch 记录）与 tavily 都不计入。
         self.assertEqual(sum(item["total"] for item in trend), 1)
         self.assertEqual(trend[-1]["success"], 1)
+        hourly = payload["hourly"]
+        self.assertEqual(len(hourly), server.USAGE_HOURLY_HOURS)
+        # Social 小时视图同样严格过滤：/api/search 与 tavily 都不计入。
+        self.assertEqual(sum(item["total"] for item in hourly), 1)
+        self.assertEqual(hourly[-1]["success"], 1)
 
 
 if __name__ == "__main__":

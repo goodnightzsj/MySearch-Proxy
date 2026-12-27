@@ -130,5 +130,84 @@ class UsageTrendTests(unittest.TestCase):
         self.assertEqual(len(self.db.get_usage_trend(days=500)), 90)
 
 
+class UsageHourlyTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self._tmpdir.name) / "proxy.db"
+        self._env = patch.dict(os.environ, {"MYSEARCH_PROXY_DB_PATH": str(self.db_path)})
+        self._env.start()
+        self.db = _load_database_module("test_database_usage_hourly_module")
+        self.db.init_db()
+        self.now = datetime.now(timezone.utc)
+
+    def tearDown(self) -> None:
+        self._env.stop()
+        self._tmpdir.cleanup()
+
+    def _log(self, conn, service, success, when, token_id=None, endpoint="/x"):
+        conn.execute(
+            "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at)"
+            " VALUES (?,?,?,?,?,?)",
+            (service, token_id, endpoint, success, 10, when.strftime("%Y-%m-%d %H:%M:%S")),
+        )
+
+    def test_hourly_is_zero_filled_ascending_and_ends_current_hour(self) -> None:
+        conn = self.db.get_conn()
+        current = self.now.replace(minute=0, second=0, microsecond=0)
+        self._log(conn, "tavily", 1, self.now)
+        self._log(conn, "tavily", 1, self.now)
+        self._log(conn, "tavily", 0, self.now)
+        self._log(conn, "tavily", 1, current - timedelta(hours=2))
+        self._log(conn, "tavily", 0, current - timedelta(hours=2) + timedelta(minutes=5))
+        self._log(conn, "tavily", 1, current - timedelta(hours=23) + timedelta(minutes=1))  # 窗口内最早一小时
+        self._log(conn, "tavily", 1, current - timedelta(hours=24))  # 窗口外（早于起始小时）
+        conn.commit()
+        hourly = self.db.get_usage_hourly(hours=24, service="tavily")
+        self.assertEqual(len(hourly), 24)
+        hours = [item["hour"] for item in hourly]
+        self.assertEqual(hours, sorted(hours))
+        self.assertEqual(hours[-1], current.strftime("%Y-%m-%dT%H:00Z"))
+        self.assertEqual(hours[0], (current - timedelta(hours=23)).strftime("%Y-%m-%dT%H:00Z"))
+        self.assertEqual(hourly[-1], {"hour": hours[-1], "success": 2, "failed": 1, "total": 3})
+        two_hours_ago = (current - timedelta(hours=2)).strftime("%Y-%m-%dT%H:00Z")
+        self.assertEqual(
+            hourly[hours.index(two_hours_ago)],
+            {"hour": two_hours_ago, "success": 1, "failed": 1, "total": 2},
+        )
+        self.assertEqual(hourly[0]["total"], 1)
+        self.assertEqual(sum(item["total"] for item in hourly), 6)  # 窗口外那条不计入
+        for item in hourly:
+            self.assertEqual(item["total"], item["success"] + item["failed"])
+
+    def test_hourly_filters_match_trend_semantics(self) -> None:
+        conn = self.db.get_conn()
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('tavily','tok-a','A')")
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('mysearch','tok-b','B')")
+        conn.commit()
+        ids = [row["id"] for row in conn.execute("SELECT id FROM tokens ORDER BY id")]
+        self._log(conn, "tavily", 1, self.now, token_id=ids[0], endpoint="search")
+        self._log(conn, "firecrawl", 1, self.now, token_id=ids[0], endpoint="search")
+        self._log(conn, "mysearch", 1, self.now, token_id=ids[1], endpoint="social/search")
+        self._log(conn, "mysearch", 1, self.now, token_id=ids[1], endpoint="/api/search")
+        conn.commit()
+        self.assertEqual(sum(i["total"] for i in self.db.get_usage_hourly(hours=24, service="tavily")), 1)
+        # mysearch 与 get_usage_trend 一致：不按 service 过滤，统计窗口内全部记录
+        self.assertEqual(sum(i["total"] for i in self.db.get_usage_hourly(hours=24, service="mysearch")), 4)
+        social = self.db.get_usage_hourly(hours=24, service="mysearch", exact_service=True, endpoint="social/search")
+        self.assertEqual(sum(i["total"] for i in social), 1)
+        self.assertEqual(social[-1]["success"], 1)
+        by_token = self.db.get_usage_hourly(hours=24, token_ids=[ids[1]])
+        self.assertEqual(sum(i["total"] for i in by_token), 2)
+        empty = self.db.get_usage_hourly(hours=24, token_ids=[])
+        self.assertEqual(len(empty), 24)
+        self.assertTrue(all(i["total"] == 0 for i in empty))
+        with self.assertRaises(ValueError):
+            self.db.get_usage_hourly(hours=24, service="nope", exact_service=True)
+
+    def test_hours_are_clamped(self) -> None:
+        self.assertEqual(len(self.db.get_usage_hourly(hours=0)), 1)
+        self.assertEqual(len(self.db.get_usage_hourly(hours=500)), 168)
+
+
 if __name__ == "__main__":
     unittest.main()

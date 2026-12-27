@@ -4952,6 +4952,10 @@ body.theme-dark .shortcut-help {
     flex: 1 1 auto;
   }
 
+  .trend-range .mini-switch-btn {
+    min-height: 44px;
+  }
+
   .drawer-grid-compact {
     grid-template-columns: 1fr;
   }
