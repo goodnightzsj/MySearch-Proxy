@@ -4491,6 +4491,8 @@ function renderUsageTrend(service, payload) {
   const scopeDesc = service === 'overview' ? '全部工作台（含 Social）' : '';
   const rangeButtons = renderTrendRangeButtons();
   let series;
+  let previousSeries = [];
+  let previousTotals = 0;
   let deltaHtml = '';
   if (hourlyMode) {
     const rawHours = Array.isArray(payload?.hourly) ? payload.hourly : [];
@@ -4505,15 +4507,10 @@ function renderUsageTrend(service, payload) {
       return { stamp: formatTrendHourStamp(hour), axis: formatTrendHour(hour), success, failed, total: success + failed };
     });
     series = allHours.slice(-24);
-    // 环比：后端给满 48 小时时，用紧邻的前 24 小时对比当前 24 小时。
+    // 上期：后端给满 48 小时时，用紧邻的前 24 小时做环比与空心柱对照。
     if (allHours.length >= 48) {
-      const previousTotals = allHours.slice(-48, -24).reduce((sum, item) => sum + item.total, 0);
-      const currentTotals = series.reduce((sum, item) => sum + item.total, 0);
-      if (previousTotals > 0) {
-        const change = Math.round(((currentTotals - previousTotals) / previousTotals) * 100);
-        const label = change === 0 ? '→ 持平' : `${change > 0 ? '↑' : '↓'} ${Math.abs(change)}%`;
-        deltaHtml = `<span>较前 24 小时 <b>${label}</b></span>`;
-      }
+      previousSeries = allHours.slice(-48, -24);
+      previousTotals = previousSeries.reduce((sum, item) => sum + item.total, 0);
     }
   } else {
     const rawTrend = Array.isArray(payload?.trend) ? payload.trend : [];
@@ -4530,18 +4527,13 @@ function renderUsageTrend(service, payload) {
     const requestedDays = typeof usageTrendDays === 'number' ? usageTrendDays : 14;
     const days = allDays.slice(-Math.min(requestedDays, allDays.length));
     const windowDays = days.length;
-    // 环比：只有后端给了完整的紧邻上一周期（等长）且上期有调用时才显示。
+    // 上期：只有后端给了完整的紧邻上一周期（等长）时才作为环比 / 空心柱对照。
     const previousDays = allDays.length > windowDays
       ? allDays.slice(Math.max(0, allDays.length - windowDays * 2), allDays.length - windowDays)
       : [];
-    const previousTotals = previousDays.length === windowDays
-      ? previousDays.reduce((sum, day) => sum + day.total, 0)
-      : 0;
-    if (previousTotals > 0) {
-      const currentTotals = days.reduce((sum, day) => sum + day.total, 0);
-      const change = Math.round(((currentTotals - previousTotals) / previousTotals) * 100);
-      const label = change === 0 ? '→ 持平' : `${change > 0 ? '↑' : '↓'} ${Math.abs(change)}%`;
-      deltaHtml = `<span>较前 ${windowDays} 天 <b>${label}</b></span>`;
+    if (previousDays.length === windowDays) {
+      previousSeries = previousDays;
+      previousTotals = previousDays.reduce((sum, day) => sum + day.total, 0);
     }
     series = days;
   }
@@ -4551,6 +4543,13 @@ function renderUsageTrend(service, payload) {
   const totals = series.reduce((sum, item) => sum + item.total, 0);
   const successes = series.reduce((sum, item) => sum + item.success, 0);
   const failures = totals - successes;
+  const showPrevious = previousSeries.length === series.length && previousTotals > 0;
+  const previousUnit = hourlyMode ? '同小时' : '同日';
+  if (showPrevious) {
+    const change = Math.round(((totals - previousTotals) / previousTotals) * 100);
+    const label = change === 0 ? '→ 持平' : `${change > 0 ? '↑' : '↓'} ${Math.abs(change)}%`;
+    deltaHtml = `<span>较前 ${windowSize} ${unitLabel} <b>${label}</b></span>`;
+  }
   const tableHead = hourlyMode ? '时间' : '日期';
   const scopePart = `${scopeDesc ? `${scopeDesc}的` : ''}本地 usage_logs`;
   if (!totals) {
@@ -4571,25 +4570,35 @@ function renderUsageTrend(service, payload) {
     return;
   }
   const peak = series.reduce((best, item) => (item.total > best.total ? item : best), series[0]);
-  const axisMax = niceTrendMax(peak.total);
+  const previousPeak = showPrevious ? previousSeries.reduce((max, item) => Math.max(max, item.total), 0) : 0;
+  const axisMax = niceTrendMax(Math.max(peak.total, previousPeak));
   const rate = `${Math.round((successes / totals) * 100)}%`;
   const columns = series.map((item, index) => {
     const height = Math.round((item.total / axisMax) * 100);
+    const previous = showPrevious ? previousSeries[index] : null;
+    const ghost = previous && previous.total > 0
+      ? `<i class="trend-ghost" style="height: ${Math.round((previous.total / axisMax) * 100)}%" aria-hidden="true"></i>`
+      : '';
     const segments = [];
     if (item.failed > 0) segments.push(`<i class="trend-seg trend-seg-fail" style="flex: ${item.failed}"></i>`);
     if (item.success > 0) segments.push(`<i class="trend-seg trend-seg-ok" style="flex: ${item.success}"></i>`);
     const edge = index === 0 ? ' is-first' : (index === series.length - 1 ? ' is-last' : '');
-    const label = `${hourlyMode ? item.stamp : item.axis}：成功 ${fmtNum(item.success)}，失败 ${fmtNum(item.failed)}`;
-    const tip = `${item.stamp} · 共 ${fmtNum(item.total)} 次 · 成功 ${fmtNum(item.success)} · 失败 ${fmtNum(item.failed)}`;
-    return `<div class="trend-col${edge}" tabindex="${index === 0 ? '0' : '-1'}" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}" onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)"><div class="trend-stack" style="height: ${height}%">${segments.join('')}</div></div>`;
+    const previousNote = previous ? `，上期${previousUnit} ${fmtNum(previous.total)} 次` : '';
+    const label = `${hourlyMode ? item.stamp : item.axis}：成功 ${fmtNum(item.success)}，失败 ${fmtNum(item.failed)}${previousNote}`;
+    const tip = `${item.stamp} · 共 ${fmtNum(item.total)} 次 · 成功 ${fmtNum(item.success)} · 失败 ${fmtNum(item.failed)}${previous ? ` · 上期${previousUnit} ${fmtNum(previous.total)} 次` : ''}`;
+    return `<div class="trend-col${edge}" tabindex="${index === 0 ? '0' : '-1'}" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}" onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)">${ghost}<div class="trend-stack" style="height: ${height}%">${segments.join('')}</div></div>`;
   }).join('');
   const rows = series.map((item) => `<tr><td>${escapeHtml(item.stamp)}</td><td>${fmtNum(item.success)}</td><td>${fmtNum(item.failed)}</td><td>${fmtNum(item.total)}</td></tr>`).join('');
   const middle = series[Math.floor(series.length / 2)];
-  const desc = hourlyMode
+  const desc = (hourlyMode
     ? `按 UTC 小时汇总${scopePart}，时间按本地时区显示；柱高为该小时调用总数，自下而上为成功与失败。`
-    : `按 UTC 日期汇总${scopePart}；柱高为该日调用总数，自下而上为成功与失败。`;
+    : `按 UTC 日期汇总${scopePart}；柱高为该日调用总数，自下而上为成功与失败。`)
+    + (showPrevious ? (hourlyMode ? ' 空心柱为前 24 小时同时段调用量。' : ' 空心柱为上一周期同日调用量。') : '');
   const summary = `<span>${windowSize} ${unitLabel}合计 <b>${fmtNum(totals)}</b> 次</span>${deltaHtml}`;
   const peakStamp = hourlyMode ? peak.stamp : peak.axis;
+  const legendPrevious = showPrevious
+    ? '<span class="trend-key"><i class="trend-swatch trend-swatch-prev"></i>上期</span>'
+    : '';
   container.innerHTML = `
     <section class="subcard usage-trend-card" aria-labelledby="trend-title-${service}">
       <div class="usage-trend-head">
@@ -4601,6 +4610,7 @@ function renderUsageTrend(service, payload) {
         <div class="usage-trend-legend">
           <span class="trend-key"><i class="trend-swatch trend-swatch-ok"></i>成功</span>
           <span class="trend-key"><i class="trend-swatch trend-swatch-fail"></i>失败</span>
+          ${legendPrevious}
         </div>
       </div>
       <div class="usage-trend-toolbar">
@@ -4616,7 +4626,7 @@ function renderUsageTrend(service, payload) {
         <div class="trend-yaxis" aria-hidden="true"><span>${fmtNum(axisMax)}</span><span>${fmtNum(axisMax / 2)}</span><span>0</span></div>
         <div class="trend-plot">
           <div class="trend-gridlines" aria-hidden="true"><i></i><i></i><i></i></div>
-          <div class="trend-columns">${columns}</div>
+          <div class="trend-columns${showPrevious ? ' has-prev' : ''}">${columns}</div>
         </div>
       </div>
       <div class="trend-xaxis" aria-hidden="true"><span>${series[0].axis}</span><span>${middle.axis}</span><span>${series[series.length - 1].axis}</span></div>

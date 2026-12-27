@@ -369,6 +369,59 @@ assert.ok(!root.innerHTML.includes('较前'), '24-hour payload has no previous w
         result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_previous_period_ghost_bars_and_tooltips(self) -> None:
+        self.run_console((
+            "formatTrendDate", "niceTrendMax", "formatTrendHour", "formatTrendHourStamp",
+            "renderTrendRangeButtons", "renderUsageTrend",
+        ), r"""
+// 60 天：当前 14 天窗口索引 46..59，上一周期索引 32..45。
+const build = (previousIndex, previousCount, currentIndex, currentCount) => Array.from({length: 60}, (_, index) => ({
+  date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+  success: index === previousIndex ? previousCount : (index === currentIndex ? currentCount : 0),
+  failed: 0,
+}));
+renderUsageTrend('tavily', {trend: build(32, 10, 46, 14)});
+const html = root.innerHTML;
+assert.ok(html.includes('class="trend-columns has-prev"'), 'columns narrowed for ghost comparison');
+assert.equal((html.match(/class="trend-ghost"/g) || []).length, 1, 'one ghost bar for the previous-period day');
+assert.ok(html.includes('class="trend-ghost" style="height: 50%"'), 'ghost height against shared axis (10/20)');
+assert.ok(html.includes('trend-swatch-prev'), 'legend includes previous-period swatch');
+assert.ok(html.includes('</i>上期</span>'));
+assert.ok(html.includes('空心柱为上一周期同日调用量'));
+assert.ok(html.includes('aria-label="12-47：成功 14，失败 0，上期同日 10 次"'), 'aria label carries previous value');
+assert.ok(html.includes('data-tip="2026-12-47 · 共 14 次 · 成功 14 · 失败 0 · 上期同日 10 次"'), 'tooltip carries previous value');
+assert.ok(html.includes('<span>20</span><span>10</span><span>0</span>'), 'axis covers previous peak too');
+assert.ok(html.includes('style="height: 70%"'), 'current bar at 14/20');
+
+// 上期为 0 时不画空心柱、不加图例、不出现在 tooltip。
+renderUsageTrend('tavily', {trend: build(40, 0, 55, 5)});
+const empty = root.innerHTML;
+assert.ok(!empty.includes('trend-ghost'));
+assert.ok(!empty.includes('has-prev'));
+assert.ok(!empty.includes('trend-swatch-prev'));
+assert.ok(!empty.includes('上期'));
+
+// 上一周期峰值高于当前时，坐标轴以两者最大值取整。
+renderUsageTrend('tavily', {trend: build(33, 28, 50, 14)});
+assert.ok(root.innerHTML.includes('class="trend-ghost" style="height: 70%"'), 'ghost 28/40');
+assert.ok(root.innerHTML.includes('<span>40</span><span>20</span><span>0</span>'), 'axis max from previous peak');
+
+// 24 小时视图同样画上期（前 24 小时同时段）空心柱。
+usageTrendMode = 'hourly';
+const makeHours = (previousTotal, currentTotal) => Array.from({length: 48}, (_, index) => {
+  const hour = new Date(Date.UTC(2026, 11, 26, 0) + index * 3600 * 1000).toISOString().replace('.000Z', 'Z');
+  const total = index < 24 ? (index === 23 ? previousTotal : 0) : (index === 47 ? currentTotal : 0);
+  return {hour, success: total, failed: 0, total};
+});
+renderUsageTrend('tavily', {hourly: makeHours(10, 15)});
+const hourly = root.innerHTML;
+assert.ok(hourly.includes('class="trend-columns has-prev"'));
+assert.ok(hourly.includes('class="trend-ghost" style="height: 50%"'));
+assert.ok(hourly.includes('上期同小时 10 次'));
+assert.ok(hourly.includes('空心柱为前 24 小时同时段调用量'));
+usageTrendMode = 'daily';
+""")
+
     def test_trend_hour_labels_convert_to_local_timezone(self) -> None:
         self.run_console(("formatTrendHour", "formatTrendHourStamp"), r"""
 process.env.TZ = 'Asia/Shanghai';

@@ -155,10 +155,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 自动刷新开关（第十四轮）：`images/console-after-auto-refresh-1440.png`、`images/console-after-auto-refresh-dark.png`
 - 24 小时环比（第十五轮）：`images/console-after-trend-hourly-delta-1440.png`
 - 命令面板「最近使用」（第十六轮）：`images/console-after-palette-recent-1440.png`
+- 趋势「上期」空心柱对照（第十七轮）：`images/console-after-trend-ghost-1440.png`、`images/console-after-trend-ghost-dark.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,524 项全部通过（第十六轮后；见
+- `python -m unittest discover -s tests`：1,525 项全部通过（第十七轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -717,3 +718,26 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（执行「切换主题」「刷新控制台数据」后重开面板，前两项为「最近使用」分组）。
 - 截图：`images/console-after-palette-recent-1440.png`。
 - 资源版本 `?v=console-redesign-20`。
+
+
+## 19. 第十七轮（2026-12-28 凌晨）：趋势图「上期」空心柱对照
+
+### 19.1 行为
+
+- `renderUsageTrend` 统一维护 `previousSeries` / `previousTotals`：日视图取紧邻等长上一周期（与环比同源），
+  24 小时视图取 `hourly` 前 24 个桶；`showPrevious = previousSeries.length === series.length && previousTotals > 0`。
+- 有上期时：每个当前柱后垫一根空心柱（`.trend-ghost`，`height = 上期值 / 共享轴最大值`），当前柱收窄居中
+  （`.trend-columns.has-prev .trend-stack { width: 56%; max-width: 16px }`，ghost `max-width: 30px`）；
+  坐标轴上限取当前峰值与上期峰值的较大值再 `niceTrendMax`；图例追加「上期」空心 swatch（`.trend-swatch-prev`）；
+  说明文案追加「空心柱为上一周期同日调用量 / 前 24 小时同时段调用量」；每列 `aria-label` 与 tooltip 追加
+  `上期同日/同小时 N 次`；上期为 0 的列不画 ghost。上期为 0 或数据不足时完全不显示空心柱/图例/文案（与环比一致）。
+- 环比计算统一到 `totals`/`previousTotals` 之后，文案为 `较前 ${windowSize} ${unitLabel}`（日视图「较前 14 天」、24 小时「较前 24 小时」）。
+
+### 19.2 测试与验证
+
+- `tests/test_console_usage_trend.py` 新增 `test_previous_period_ghost_bars_and_tooltips`（ghost 高度与共享轴、收窄容器、
+  图例/说明/aria/tooltip、上期为 0 不显示、上期峰值决定坐标轴、24 小时视图同小时 ghost）。
+- 全量 **Ran 1525 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；axe-core 0 违规；
+  Playwright 走查预览浅/深 1440 与 390 宽（ghost 可见、legend「成功 失败 上期」、tooltip 含上期值、无横向溢出）。
+- 截图：`images/console-after-trend-ghost-1440.png`、`images/console-after-trend-ghost-dark.png`。
+- 资源版本 `?v=console-redesign-22`。

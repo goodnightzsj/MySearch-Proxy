@@ -1744,6 +1744,11 @@ button.hero-focus-stamp:disabled {
   background: var(--chart-fail);
 }
 
+.trend-swatch-prev {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+}
+
 .usage-trend-summary {
   display: flex;
   flex-wrap: wrap;
@@ -1852,6 +1857,28 @@ button.hero-focus-stamp:disabled {
   max-width: 24px;
   border-radius: 4px 4px 0 0;
   overflow: hidden;
+}
+
+/* 有上一周期对照时，当前柱收窄居中，空心柱垫在后面展示上期值。 */
+.trend-columns.has-prev .trend-stack {
+  position: relative;
+  z-index: 1;
+  width: 56%;
+  max-width: 16px;
+}
+
+.trend-ghost {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 30px;
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  background: transparent;
+  pointer-events: none;
 }
 
 .trend-seg {
