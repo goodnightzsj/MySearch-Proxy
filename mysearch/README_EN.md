@@ -30,7 +30,11 @@ gateway UI, see [../proxy/README_EN.md](../proxy/README_EN.md).
 
 ## Transports
 
-The server pins MCP SDK 1.26.0. A Python SDK 2.3.0 client was verified on 2026-11-20 to negotiate `2025-11-25` automatically, call all six tools, and decode complete gzip JSON results. Native `2026-07-28` is not supported. Cancellation in legacy stateless HTTP does not immediately stop server work, though subsequent calls remain usable.
+The server pins maintenance SDK 1.30.0. Isolated tests on 2026-11-21 verified that a Python SDK 2.3.0 client negotiates `2025-11-25`, calls all six tools in stateful and stateless HTTP, and decodes complete two-million-character gzip JSON. Native `2026-07-28` is not supported. Stateless cancellation does not immediately stop server work, though subsequent calls remain usable. Idle stateful sessions now expire after 30 minutes (404 requires reinitialization), with a 10,000-session cap; open GET streams prevent idle expiry. The 4 MiB body limit applies to requests, not full responses. See the [1.30.0 release](https://github.com/modelcontextprotocol/python-sdk/releases/tag/v1.30.0) and [v2 migration guide](https://py.sdk.modelcontextprotocol.io/migration/).
+
+Ordinary Firecrawl content search discovers URLs, excludes aggregate `llms*.txt` documents by their decoded file path, then fetches every eligible page in parallel. Negative `inurl` operators are only hints. `route_debug.excluded_urls` records exclusions as `not-attempted`; `content_fetch` preserves extraction failures. Explicit aggregate-file searches and direct extraction still return full content, including auxiliary branches. Pricing/status body searches request live Firecrawl extraction (`maxAge=0`). Auto extraction can reuse a matching Firecrawl body without restarting its original TTL; different formats or main-content projections remain isolated. This does not promise live search indexes or billing data from other providers. Each cache namespace conservatively accounts for at most 64 MiB of Python payload memory and 256 entries; TTLs are unchanged. Oversized results remain full but are not retained. Health exposes `payload_bytes`, `max_payload_bytes`, and `oversized_skips`; these are not process RSS limits.
+
+Failed placeholders and two branches of the same provider do not count as cross-provider verification. Multiple providers returning one official domain do not alone earn high confidence. Console scheduling eligibility and historical success are not real-time endpoint health or quota guarantees. Existing `Retry-After` handling remains authoritative; no team grouping is inferred without a trusted ownership identity.
 
 Named API lookups with an explicit docs domain favor the matching published API page while preserving existing version, locale and debugging query behavior. Award page extraction reuses pages within a search and shares a window of at most 15 seconds, reserving half the remaining request budget. Incomplete extraction after this window is marked by `evidence.result_event_page_budget_exhausted` and a `degraded` diagnostic outcome.
 
@@ -62,9 +66,13 @@ Default routing:
 
 - `extract_url` prefers Firecrawl
 - if Firecrawl fails or returns empty content, it falls back to Tavily extract
-- if both fail, Exa Contents fetches the exact canonical URL; per-document errors remain failures
+- if both fail, failures remain explicit; Exa Contents is available only when explicitly enabled
+
+Exa defaults to `MYSEARCH_EXA_ENABLED=false`: no key-file loading, probing, cache reuse or upstream requests. Re-enable it in both runtime and Proxy only after checking permissions and balance. Balanced web discovery uses existing confidence and quality checks before a secondary search; verify/deep retain Tavily + Firecrawl discovery. Public GitHub mode now uses Firecrawl's supported developer category and GitHub domain filtering; docs use developer, while academic research retains research.
 
 For an explicit freshness bound, use `provider="firecrawl"` with `max_age_seconds` (0 requests live content). This bypasses the local extract cache; defaults retain existing caching. MCP callers can read character windows with `offset` and `max_chars`; `content_window` reports the next offset and total length. Omitted options still return the full document. Windows are not immutable snapshots after cache expiry.
+
+Tavily requests publication dates and strictly filters unknown or out-of-window dates when `from_date` or `to_date` is explicit. Pricing/status queries request live copies with `max_age_hours=0` and do not add an automatic publication window; capacity failures remain visible. Identical Firecrawl scrapes share their full result within one tool request, while independent live extractions still fetch again. Diagnostics retain Firecrawl metadata credits and explicitly reported xAI posts/users fetched in their original units; missing usage remains unknown and quantities are not monetary cost.
 
 All six tools expose output schemas and annotations. Calls with a progress token receive queued, completed-stage and terminal notifications. Queue time counts toward the request budget; cancellation prevents new work, while shutdown waits for in-flight synchronous I/O. Explicit Proxy configurations report one terminal tool event, linked to physical upstream attempts, without query/URL/body/credential storage. Missing usage remains unknown; provider units are not combined. Reporting may add up to 2 seconds to client latency and is excluded from diagnostic elapsed time.
 

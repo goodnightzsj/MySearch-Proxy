@@ -12,10 +12,11 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import date
 from typing import Any, Mapping
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import unquote, urlparse, urlunparse
 
 from mysearch import postprocess
 from mysearch.config import ProviderConfig
@@ -32,6 +33,16 @@ _OFFICIAL_AWARD_DOMAINS = frozenset(
         "theacademy.com",
     }
 )
+
+def _firecrawl_content_query(query: str) -> str:
+    if re.search(r"(?<!-inurl:)\bllms(?:-[\w-]+)?\.txt\b", query, re.IGNORECASE):
+        return query
+    # Query exclusions are only a discovery hint; URL eligibility is enforced before scraping.
+    return f"{query} -inurl:llms-full.txt -inurl:llms.txt"
+
+def _is_aggregate_document_url(url: str) -> bool:
+    filename = unquote(urlparse(url).path).rsplit("/", 1)[-1]
+    return re.fullmatch(r"llms(?:-[\w-]+)?\.txt", filename, re.IGNORECASE) is not None
 
 def _looks_like_technical_research_query(query_lower: str) -> bool:
     technical_markers = (
@@ -1193,7 +1204,10 @@ def _is_retryable_social_gateway_error(exc: Exception) -> bool:
 
 
 def _is_retryable_transient_error(exc: Exception) -> bool:
-    return isinstance(exc, MySearchHTTPError) and exc.status_code in {429, 502, 503, 504}
+    return isinstance(exc, MySearchHTTPError) and (
+        exc.status_code in {429, 502, 503, 504}
+        or (exc.provider == "tavily" and exc.status_code == 434)
+    )
 
 
 def _is_hcaptcha_artifact_paragraph(p_lower: str) -> bool:
@@ -2941,11 +2955,23 @@ def _strip_document_hydration(content: str) -> str:
                 fence = ""
             kept.append(line)
             continue
-        if not fence and line.lstrip().startswith('{"docsConfig":') and all(
+        if not fence and not line.startswith(("    ", "\t")) and line.lstrip().startswith('{"docsConfig":') and all(
             marker in line
             for marker in ('"pageMetadata":', '"mdxExtracts":', '"dependencies":', 'mintlify.com/docs.json')
         ):
-            continue
+            stripped = line.lstrip()
+            try:
+                payload, end = json.JSONDecoder().raw_decode(stripped)
+            except ValueError:
+                pass
+            else:
+                if (isinstance(payload.get("docsConfig"), dict)
+                    and payload["docsConfig"].get("$schema") == "https://mintlify.com/docs.json"
+                    and isinstance(payload.get("pageMetadata"), dict)
+                    and isinstance(payload.get("mdxExtracts"), (dict, list))
+                    and isinstance(payload.get("dependencies"), (dict, list))):
+                    kept.append(stripped[end:].lstrip(" \t"))
+                    continue
         kept.append(line)
     return "".join(kept)
 
@@ -3246,14 +3272,16 @@ def _firecrawl_categories(
     intent: ResolvedSearchIntent | None = None,
 ) -> list[str]:
         if mode == "github":
-            return ["github"]
+            return ["developer"]
         if mode == "pdf":
             return ["pdf"]
         if mode == "news" or intent in {"news", "status"}:
             return ["news"]
         if intent == "tutorial":
             return []
-        if mode in {"docs", "research"} or intent in {"resource", "tutorial"}:
+        if mode == "docs":
+            return ["developer"]
+        if mode == "research":
             return ["research"]
         return []
 

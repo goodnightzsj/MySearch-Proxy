@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MySearch Access Console</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230f172a'/%3E%3Cpath d='M13 14h8l6.5 11L34 14h8L31.5 34h-7L13 14Z' fill='%23f8fafc'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="{{ url_for('static', path='/css/console.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/console.css') }}?v=console-redesign-5">
 </head>
 <body class="console-body">
 
@@ -22,7 +22,7 @@
   <h2>登录 MySearch 接入台</h2>
   <p id="login-help">管理统一接入配置、安装命令和通用 Token。</p>
   <form class="stack" onsubmit="doLogin(event)">
-    <input type="text" name="proxy-admin-user" value="admin" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;pointer-events:none;height:0">
+    <input type="text" name="proxy-admin-user" value="admin" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;pointer-events:none;height:0;width:0">
     <label class="auth-field-label" for="pwd-input">管理密码</label>
     <input type="password" id="pwd-input" placeholder="请输入管理密码" autocomplete="current-password" aria-describedby="login-help login-err">
     <button type="submit" class="btn btn-primary" id="login-submit">进入接入台</button>
@@ -95,7 +95,8 @@
   <script>
   const INITIAL_AUTHENTICATED = {{ "true" if initial_authenticated else "false" }};
   window.PAGE_KIND = "mysearch";
+  window.EXA_ENABLED = {{ "true" if exa_enabled else "false" }};
   </script>
-  <script src="{{ url_for('static', path='/js/console.js') }}"></script>
+  <script src="{{ url_for('static', path='/js/console.js') }}?v=console-redesign-5"></script>
 </body>
 </html>

@@ -32,13 +32,13 @@
           <form onsubmit="changePwd(event)">
             <fieldset id="settings-console-fields" class="settings-form" style="border:0;margin:0;padding:0;min-width:0" disabled>
             <div class="settings-summary-strip" id="settings-console-summary"></div>
-            <input type="text" name="proxy-admin-user-reset" value="admin" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;pointer-events:none;height:0">
+            <input type="text" name="proxy-admin-user-reset" value="admin" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;pointer-events:none;height:0;width:0">
             <div class="settings-fields">
               <div class="settings-field full-width">
                 <label for="settings-new-pwd">新密码</label>
                 <div class="input-reveal-wrap">
                   <input type="password" id="settings-new-pwd" placeholder="至少 4 位" autocomplete="new-password">
-                  <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-new-pwd"><span class="reveal-icon" aria-hidden="true">👁</span></button>
+                  <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-new-pwd"><span class="reveal-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span></button>
                 </div>
                 <div class="hint">控制台登录密码会立即更新到当前会话。</div>
               </div>
@@ -104,7 +104,7 @@
                 <label for="settings-tavily-upstream-api-key">上游 API key / Gateway token</label>
                 <div class="input-reveal-wrap">
                   <input type="password" id="settings-tavily-upstream-api-key" placeholder="留空表示保持当前值">
-                  <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-tavily-upstream-api-key"><span class="reveal-icon" aria-hidden="true">👁</span></button>
+                  <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-tavily-upstream-api-key"><span class="reveal-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span></button>
                 </div>
                 <div class="hint" id="settings-tavily-upstream-api-key-hint">未配置</div>
               </div>
@@ -127,7 +127,7 @@
                   <label for="settings-tavily-upstream-admin-cookie">Admin Cookie</label>
                   <div class="input-reveal-wrap">
                     <input type="password" id="settings-tavily-upstream-admin-cookie" placeholder="留空表示保持当前值">
-                    <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-tavily-upstream-admin-cookie"><span class="reveal-icon" aria-hidden="true">👁</span></button>
+                    <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-tavily-upstream-admin-cookie"><span class="reveal-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span></button>
                   </div>
                   <div class="hint" id="settings-tavily-upstream-admin-cookie-hint">未配置</div>
                 </div>
@@ -209,7 +209,7 @@
                 <label for="settings-social-local-api-key">本地 Social/X API key 池</label>
                 <div class="input-reveal-wrap">
                   <input type="password" id="settings-social-local-api-key" placeholder="xai_key1,xai_key2；留空保持当前值">
-                  <button type="button" class="input-reveal-btn" aria-label="显示本地 Social/X key" aria-pressed="false" data-reveal-target="settings-social-local-api-key"><span class="reveal-icon" aria-hidden="true">👁</span></button>
+                  <button type="button" class="input-reveal-btn" aria-label="显示本地 Social/X key" aria-pressed="false" data-reveal-target="settings-social-local-api-key"><span class="reveal-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span></button>
                 </div>
                 <div class="hint" id="settings-social-local-api-key-hint">支持逗号分隔多个本地 Social/X key；健康 key 轮询，429 临时冷却，额度耗尽或失效后手工恢复。</div>
                 <div class="settings-key-schedule" id="settings-social-local-key-list" aria-live="polite"></div>
@@ -222,7 +222,7 @@
                 <label for="settings-social-upstream-api-key">上游模式 client key 池</label>
                 <div class="input-reveal-wrap">
                   <input type="password" id="settings-social-upstream-api-key" placeholder="g2a_key1,g2a_key2；留空保持当前值">
-                  <button type="button" class="input-reveal-btn" aria-label="显示上游 client key" aria-pressed="false" data-reveal-target="settings-social-upstream-api-key"><span class="reveal-icon" aria-hidden="true">👁</span></button>
+                  <button type="button" class="input-reveal-btn" aria-label="显示上游 client key" aria-pressed="false" data-reveal-target="settings-social-upstream-api-key"><span class="reveal-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span></button>
                 </div>
                 <div class="hint" id="settings-social-upstream-api-key-hint">上游模式只使用这里的 client key，或使用上游 v2 Admin 返回的 app key；不会读取本地模式 Key。</div>
                 <div class="settings-key-schedule" id="settings-social-upstream-key-list" aria-live="polite"></div>
@@ -235,7 +235,7 @@
                 <label for="settings-social-gateway-token">客户端访问 token</label>
                 <div class="input-reveal-wrap">
                   <input type="password" id="settings-social-gateway-token" placeholder="留空表示保持当前值">
-                  <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-social-gateway-token"><span class="reveal-icon" aria-hidden="true">👁</span></button>
+                  <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-social-gateway-token"><span class="reveal-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span></button>
                 </div>
                 <div class="hint" id="settings-social-gateway-token-hint">未配置</div>
               </div>
@@ -256,7 +256,7 @@
                 <label for="settings-social-admin-password">v3 管理员密码</label>
                 <div class="input-reveal-wrap">
                   <input type="password" id="settings-social-admin-password" autocomplete="current-password" placeholder="留空表示保持当前值">
-                  <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-social-admin-password"><span class="reveal-icon" aria-hidden="true">👁</span></button>
+                  <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-social-admin-password"><span class="reveal-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span></button>
                 </div>
                 <div class="hint" id="settings-social-admin-password-hint">未配置</div>
               </div>
@@ -264,7 +264,7 @@
                 <label for="settings-social-admin-app-key">Legacy v2 后台 app key</label>
                 <div class="input-reveal-wrap">
                   <input type="password" id="settings-social-admin-app-key" placeholder="留空表示保持当前值">
-                  <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-social-admin-app-key"><span class="reveal-icon" aria-hidden="true">👁</span></button>
+                  <button type="button" class="input-reveal-btn" aria-label="显示密码" aria-pressed="false" data-reveal-target="settings-social-admin-app-key"><span class="reveal-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span></button>
                 </div>
                 <div class="hint" id="settings-social-admin-app-key-hint">未配置</div>
               </div>

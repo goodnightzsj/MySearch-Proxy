@@ -15,6 +15,8 @@ const COPY = {
 };
 
 // r5 P0-1: 全局 password reveal toggle（事件委托，6 个输入框共用）
+const REVEAL_ICON_EYE = '<svg class="icon" viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+const REVEAL_ICON_EYE_OFF = '<svg class="icon" viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a18.5 18.5 0 0 1-3.2 4.1"/><path d="M6.6 6.6C4 8.3 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('.input-reveal-btn');
   if (!btn) return;
@@ -28,7 +30,7 @@ document.addEventListener('click', (e) => {
   btn.setAttribute('aria-pressed', String(currentlyHidden));
   btn.setAttribute('aria-label', currentlyHidden ? '隐藏密码' : '显示密码');
   const iconSpan = btn.querySelector('.reveal-icon');
-  if (iconSpan) iconSpan.textContent = currentlyHidden ? '🙈' : '👁';
+  if (iconSpan) iconSpan.innerHTML = currentlyHidden ? REVEAL_ICON_EYE_OFF : REVEAL_ICON_EYE;
 });
 
 function showToast(message, type = 'info') {
@@ -67,8 +69,8 @@ const SERVICE_META = {
     syncButton: '同步 Tavily 额度',
     syncSupported: true,
     panelIntro: '适合新闻、网页线索和基础搜索入口；现在既支持本地 API Key 池，也支持接上游 Tavily Gateway。',
-    tokenPoolDesc: '给业务侧发放 Tavily 代理 Token，和 Exa / Firecrawl 完全分开创建、限流、统计。',
-    keyPoolDesc: 'Tavily Key 独立存储，导入时只写入 Tavily 池，不会和 Exa 或 Firecrawl 混用。',
+    tokenPoolDesc: '给业务侧发放 Tavily 代理 Token，各 provider 独立创建、限流和统计。',
+    keyPoolDesc: 'Tavily Key 独立存储，导入时只写入 Tavily 池，不与其他 provider 混用。',
     switcherRoute: '/api/search · /api/extract',
     switcherBadges: ['网页发现', '官方同步'],
     switcherFoot: 'API Key 池 + Gateway 双模式',
@@ -103,7 +105,7 @@ const SERVICE_META = {
     syncButton: '同步 Firecrawl 额度',
     syncSupported: true,
     panelIntro: '适合正文抓取、文档页、PDF 和结构化抽取，继续保持独立 Firecrawl 工作台。',
-    tokenPoolDesc: '给业务侧发放 Firecrawl 代理 Token，和 Tavily / Exa 完全分开创建、限流、统计。',
+    tokenPoolDesc: '给业务侧发放 Firecrawl 代理 Token，各 provider 独立创建、限流和统计。',
     keyPoolDesc: 'Firecrawl Key 独立存储，导入时只写入 Firecrawl 池，不会和其他服务混用。',
     switcherRoute: '/firecrawl/*',
     switcherBadges: ['正文抓取', '官方同步'],
@@ -111,6 +113,8 @@ const SERVICE_META = {
     spotlightDesc: 'Firecrawl 继续负责正文抓取与页面抽取，额度同步仍按 Firecrawl credits 展示。',
   },
 };
+
+if (window.EXA_ENABLED !== true) delete SERVICE_META.exa;
 
 const WORKSPACE_META = {
   ...SERVICE_META,
@@ -129,6 +133,10 @@ const WORKSPACE_META = {
 
 let PWD = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY) || '';
 let activeService = localStorage.getItem(ACTIVE_SERVICE_KEY) || 'tavily';
+if (!WORKSPACE_META[activeService]) {
+  activeService = 'tavily';
+  localStorage.setItem(ACTIVE_SERVICE_KEY, activeService);
+}
 let latestServices = {};
 let latestSocial = {};
 let latestMySearch = {};
@@ -359,7 +367,8 @@ function getKeyRiskScore(service, key) {
   if (String(key.usage_sync_error || '').trim()) {
     score += 500000;
   }
-  if (!getKeyAvailability(key).schedulable) {
+  const availability = getKeyAvailability(key);
+  if (!availability.schedulable || availability.restricted) {
     score += 300000;
   }
   if (Number.isFinite(remaining)) {
@@ -406,7 +415,7 @@ function getKeyRowClass(service, key) {
   if (!availability.active) {
     return 'is-off';
   }
-  if (!availability.schedulable) {
+  if (!availability.schedulable || availability.restricted) {
     return 'is-warn';
   }
   const remaining = getKeyRemaining(key);
@@ -439,12 +448,25 @@ function getKeyAvailability(key) {
     };
   }
   if (active) {
+    const blocked = Object.keys(key.blocked_operations || {});
+    if (blocked.length) {
+      const schedulable = (key.available_operations || []).length > 0;
+      return {
+        active,
+        schedulable,
+        restricted: true,
+        reason: 'team_blocked',
+        label: schedulable ? '部分端点受限' : '端点受限',
+        detail: `已隔离：${blocked.join(' / ')}`,
+        actionLabel: schedulable ? '禁用' : '恢复端点',
+      };
+    }
     return {
       active,
       schedulable: true,
       reason: '',
-      label: '正常',
-      detail: '可参与调度',
+      label: '可调度',
+      detail: '调度资格不代表实时健康',
       actionLabel: '禁用',
     };
   }
@@ -532,7 +554,10 @@ function getFilteredKeys(service, keys) {
   }
 
   if (state.filter === 'active') {
-    items = items.filter((key) => getKeyAvailability(key).schedulable);
+    items = items.filter((key) => {
+      const availability = getKeyAvailability(key);
+      return availability.schedulable && !availability.restricted;
+    });
   } else if (state.filter === 'disabled') {
     items = items.filter((key) => Number(key.active) !== 1);
   } else if (state.filter === 'error') {
@@ -1403,6 +1428,7 @@ function getQuickstartProviderCards(services = latestServices, social = latestSo
   }
 
   ['exa', 'firecrawl'].forEach((service) => {
+    if (!SERVICE_META[service]) return;
     const payload = services?.[service] || {};
     const active = Number(payload.keys_active || 0);
     const total = Number(payload.keys_total || 0);
@@ -1749,11 +1775,12 @@ SOCIAL_GATEWAY_ADMIN_PASSWORD=YOUR_GROK2API_ADMIN_PASSWORD
 function buildSocialMySearchEnv(social) {
   const baseUrl = location.origin;
   const socialReady = getSocialUpstreamState(social || {}).canProxySearch;
-  return `# 推荐：直接用 MySearch 通用 token，一次接上 Tavily / Firecrawl / Exa / Social
+  return `# 推荐：直接用 MySearch 通用 token，一次接上 Tavily / Firecrawl / Social
 MYSEARCH_PROXY_BASE_URL=${baseUrl}
 MYSEARCH_PROXY_API_KEY=YOUR_MYSEARCH_PROXY_TOKEN
+MYSEARCH_EXA_ENABLED=${window.EXA_ENABLED === true}
 
-# 当前 Social / X ${socialReady ? '已经接通，可直接复用上面的通用 token。' : '还没完全接通；上面的通用 token 先可用于 Tavily / Firecrawl / Exa。'}
+# 当前 Social / X ${socialReady ? '已经接通，可直接复用上面的通用 token。' : '还没完全接通；上面的通用 token 先可用于 Tavily / Firecrawl。'}
 
 # 如果你只想单独接 Social / X，也可以显式写 compatible 模式：
 MYSEARCH_XAI_SEARCH_MODE=compatible
@@ -1774,6 +1801,7 @@ function buildMySearchEnv(mysearch, social, { includeSecret = false } = {}) {
   return `# 最省事的接法：只填这两项，MySearch 会默认走当前 proxy
 MYSEARCH_PROXY_BASE_URL=${baseUrl}
 MYSEARCH_PROXY_API_KEY=${token}
+MYSEARCH_EXA_ENABLED=${window.EXA_ENABLED === true}
 
 # 当前路由状态：
 ${routeCards.map((card) => `# - ${card.label}: ${card.title}${card.desc ? ` · ${card.desc}` : ''}`).join('\n')}
@@ -2722,16 +2750,18 @@ function renderSocialKeySchedule(keys = [], mode = 'upstream', active = true) {
       auth_rejected: '凭证失效',
     };
     const status = key.schedulable
-      ? (active ? '正常' : '已保存，当前未启用')
+      ? (active ? '可调度' : '已保存，当前未启用')
       : (labels[reason] || '不可调度');
-    const recovery = key.schedule_until ? ` · ${formatTime(key.schedule_until)} 自动恢复` : '';
+    const recovery = key.schedule_until ? `${formatTime(key.schedule_until)} 自动恢复` : '';
     const action = key.schedulable || !active
       ? ''
       : `<button class="btn btn-sm btn-soft" type="button" onclick="resumeSocialUpstreamKey('${escapeHtml(key.id)}', this)">立即恢复</button>`;
     return `
       <div class="settings-key-schedule-row">
         <div class="settings-key-schedule-copy">
-          <strong>#${fmtNum(key.index)}</strong> · ${escapeHtml(key.key_masked || '')} · ${escapeHtml(status)}${escapeHtml(recovery)}
+          <div class="key-identity-line"><span class="key-id">#${fmtNum(key.index)}</span><code class="key-value mono">${escapeHtml(key.key_masked || '')}</code></div>
+          <div class="key-status-head"><span class="tag ${key.schedulable ? (active ? 'tag-ok' : 'tag-neutral') : 'tag-off'}">${escapeHtml(status)}</span></div>
+          ${recovery ? `<div class="key-row-meta">${escapeHtml(recovery)}</div>` : ''}
         </div>
         ${action}
       </div>
@@ -2929,11 +2959,17 @@ function renderServiceShells() {
                 <span class="inline-meta-base-url">Base URL: <b class="mono" id="base-url-${service}"></b></span>
                 <span>代理 Token 前缀: <b class="mono">${meta.tokenPrefix}</b></span>
               </div>
-              <div class="code-toolbar">
-                <div class="endpoint">${meta.quotaSource}</div>
-                <button class="btn btn-sm" type="button" onclick="copyCode('curl-example-${service}', this)">复制示例</button>
-              </div>
-              <pre class="code-block mono" id="curl-example-${service}"></pre>
+              <details class="api-example">
+                <summary>
+                  <span class="api-example-title">curl 示例</span>
+                  <span class="api-example-hint">点击展开 / 收起</span>
+                </summary>
+                <div class="code-toolbar">
+                  <div class="endpoint">${meta.quotaSource}</div>
+                  <button class="btn btn-sm" type="button" onclick="copyCode('curl-example-${service}', this)">复制示例</button>
+                </div>
+                <pre class="code-block mono" id="curl-example-${service}"></pre>
+              </details>
             </div>
 
               <div class="subcard service-brief">
@@ -3046,7 +3082,7 @@ function renderServiceShells() {
                       <div class="mini-switch" role="group" aria-label="${meta.label} API Key 筛选">
                         <button type="button" class="mini-switch-btn is-active" data-service="${service}" data-key-filter="all" aria-pressed="true" onclick="setKeyFilter('${service}', 'all')">全部</button>
                         <button type="button" class="mini-switch-btn" data-service="${service}" data-key-filter="issue" aria-pressed="false" onclick="setKeyFilter('${service}', 'issue')">待处理</button>
-                        <button type="button" class="mini-switch-btn" data-service="${service}" data-key-filter="active" aria-pressed="false" onclick="setKeyFilter('${service}', 'active')">正常</button>
+                        <button type="button" class="mini-switch-btn" data-service="${service}" data-key-filter="active" aria-pressed="false" onclick="setKeyFilter('${service}', 'active')">可调度</button>
                         <button type="button" class="mini-switch-btn" data-service="${service}" data-key-filter="disabled" aria-pressed="false" onclick="setKeyFilter('${service}', 'disabled')">禁用</button>
                         <button type="button" class="mini-switch-btn" data-service="${service}" data-key-filter="error" aria-pressed="false" onclick="setKeyFilter('${service}', 'error')">异常</button>
                       </div>
@@ -3058,18 +3094,19 @@ function renderServiceShells() {
                       </div>
                     </div>
                   </div>
-                  <div class="detail-caption">主表只保留同步状态和代理摘要。点击行可在右侧查看额度、账户层级信息和维护动作。</div>
+                  <div class="detail-caption">可调度不代表实时健康，余额以最近同步为准。点击 Key 查看完整邮箱、错误原因与维护记录。</div>
                   ${renderTableLegend('key')}
-	                <div class="table-wrap">
-	                  <table>
+	                <div class="table-wrap keys-table-wrap">
+	                  <table class="keys-table">
+                      <colgroup>
+                        <col class="key-col-identity"><col class="key-col-status"><col class="key-col-quota"><col class="key-col-usage"><col class="key-col-actions">
+                      </colgroup>
 	                    <thead>
 	                      <tr>
-	                        <th scope="col">ID</th>
-	                        <th scope="col">Key</th>
-	                        <th scope="col">邮箱</th>
-	                        <th scope="col">同步 / 状态</th>
-	                        <th scope="col">代理摘要</th>
-	                        <th scope="col">状态</th>
+	                        <th scope="col">Key / 账号</th>
+	                        <th scope="col">调度状态</th>
+                        <th scope="col" class="key-quota-cell">剩余额度</th>
+	                        <th scope="col">调用统计</th>
 	                        <th scope="col">操作</th>
 	                      </tr>
 	                    </thead>
@@ -3221,7 +3258,7 @@ function applyActiveService() {
 
   const switcherNote = document.getElementById('switcher-note');
   if (switcherNote) {
-    switcherNote.textContent = `当前工作台：${WORKSPACE_META[activeService].label} · 已记住你的切换偏好`;
+    switcherNote.textContent = `当前工作台：${WORKSPACE_META[activeService].label}`;
   }
 
   const activeToggle = document.querySelector(`.service-toggle[data-service="${activeService}"]`);
@@ -3393,9 +3430,12 @@ function formatDisabledDetail(key) {
     team_budget_exceeded: 'Exa 团队账期预算已用尽，需预算恢复或管理员调整后手动启用。',
     repeated_failure: '连续请求失败达到保护阈值。',
   };
-  if (getKeyAvailability(key).schedulable) return '';
+  const blocked = Object.entries(key.blocked_operations || {}).map(([operation, state]) => (
+    `${operation}：Exa 团队访问受限（TEAM_BLOCKED），请先联系上游恢复权限，再恢复端点。${state.detail ? ` ${state.detail}` : ''}`
+  ));
+  if (getKeyAvailability(key).schedulable) return blocked.join(' · ');
   const upstreamDetail = String(key?.disabled_detail || '').trim();
-  return [details[reason] || reason, upstreamDetail].filter(Boolean).join(' · ');
+  return [details[reason] || reason, upstreamDetail, ...blocked].filter(Boolean).join(' · ');
 }
 
 function quotaBar(used, limit) {
@@ -3466,51 +3506,44 @@ function renderGlobalSummary(services, social) {
   const root = document.getElementById('global-summary');
   if (!root) return;
   const list = Object.values(services || {});
-  const todayCount = list.reduce((sum, item) => sum + Number(item.overview?.today_count || 0), 0);
-  const monthCount = list.reduce((sum, item) => sum + Number(item.overview?.month_count || 0), 0);
-  const activeSignal = workspaceSignal(activeService, services, social);
-  const activeMeta = WORKSPACE_META[activeService] || {};
+  const sum = (pick) => list.reduce((total, item) => total + Number(pick(item) || 0), 0);
+  const todayCount = sum((item) => item.overview?.today_count);
+  const todaySuccess = sum((item) => item.overview?.today_success);
+  const todayFailed = sum((item) => item.overview?.today_failed);
+  const monthCount = sum((item) => item.overview?.month_count);
+  const activeKeys = sum((item) => item.keys_active);
+  const totalKeys = sum((item) => item.keys_total);
+  const successRate = todayCount ? `${Math.round((todaySuccess / todayCount) * 100)}%` : '暂无';
   const routeCards = getQuickstartProviderCards(services, social);
   const totalWorkspaces = routeCards.length;
   const connectedWorkspaces = routeCards.filter((card) => card.tone !== 'danger').length;
-  const tavilyPayload = services?.tavily || {};
-  const tavilyState = getTavilyRuntimeState(tavilyPayload);
-  const tavilyUsesUpstream = tavilyState.effectiveMode === 'upstream';
-  const socialUsesUpstream = isSocialUpstreamManaged(social || {});
-  const localProviderTokenSources = [
-    ...(!tavilyUsesUpstream ? [{ label: 'Tavily', count: Number((tavilyPayload.tokens || []).length) }] : []),
-    { label: 'Exa', count: Number((services?.exa?.tokens || []).length) },
-    { label: 'Firecrawl', count: Number((services?.firecrawl?.tokens || []).length) },
-    ...(!socialUsesUpstream ? [{ label: 'Social / X', count: Number(getSocialUpstreamState(social || {}).acceptedTokenCount || 0) }] : []),
-  ];
-  const localProviderTokenTotal = localProviderTokenSources.reduce((sum, item) => sum + Number(item.count || 0), 0);
-  const localProviderTokenLabels = localProviderTokenSources.map((item) => item.label);
+  const pendingLabels = routeCards.filter((card) => card.tone === 'danger').map((card) => card.label);
 
   root.innerHTML = `
     <div class="summary-box summary-box-accent">
-      <div class="label">当前工作台</div>
-      <div class="value">${escapeHtml(activeMeta.label || '未知')}</div>
-      <div class="hint">${escapeHtml(activeSignal.label)} · ${escapeHtml(activeSignal.snapshot.modeLabel)}</div>
-    </div>
-    <div class="summary-box">
       <div class="label">已接通工作台</div>
       <div class="value">${fmtNum(connectedWorkspaces)} <span class="muted">/ ${fmtNum(totalWorkspaces)}</span></div>
-      <div class="hint">按当前接线状态自动统计全部工作台</div>
-    </div>
-    <div class="summary-box">
-      <div class="label">Provider 代理 Token</div>
-      <div class="value">${fmtNum(localProviderTokenTotal)}</div>
-      <div class="hint">${localProviderTokenLabels.length ? `${escapeHtml(localProviderTokenLabels.join(' / '))} 当前走本地代理池` : '当前没有启用本地 provider 代理池'}</div>
+      <div class="hint">${pendingLabels.length ? `待接通：${escapeHtml(pendingLabels.join(' / '))}` : '全部工作台已接通'}</div>
     </div>
     <div class="summary-box">
       <div class="label">今日调用</div>
       <div class="value">${fmtNum(todayCount)}</div>
+      <div class="hint">成功 ${fmtNum(todaySuccess)} · 失败 ${fmtNum(todayFailed)}</div>
+    </div>
+    <div class="summary-box">
+      <div class="label">今日成功率</div>
+      <div class="value">${successRate}</div>
       <div class="hint">来自本地 usage_logs 聚合</div>
     </div>
     <div class="summary-box">
       <div class="label">本月调用</div>
       <div class="value">${fmtNum(monthCount)}</div>
-      <div class="hint">来自本地 usage_logs 聚合，不含上游后台自己的历史请求总量</div>
+      <div class="hint">不含上游后台自己的历史请求总量</div>
+    </div>
+    <div class="summary-box">
+      <div class="label">可调度 Key</div>
+      <div class="value">${fmtNum(activeKeys)} <span class="muted">/ ${fmtNum(totalKeys)}</span></div>
+      <div class="hint">各 provider 当前可参与轮询的 Key 总数</div>
     </div>
     <div class="summary-box">
       <div class="label">MySearch Token</div>
@@ -3583,10 +3616,10 @@ function renderOverview(service, payload) {
 
     const overviewEl = document.getElementById(`overview-${service}`);
     overviewEl.innerHTML = `
-      <div class="stat-box">
-        <div class="label">实时额度</div>
-        <div class="value">暂时无法查询</div>
-        <div class="hint">控制台当前只统计 Exa 代理调用</div>
+      <div class="stat-box stat-box-primary">
+        <div class="label">今日代理调用</div>
+        <div class="value">${fmtNum(overview.today_count || 0)}</div>
+        <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
       </div>
       <div class="stat-box">
         <div class="label">Key 池状态</div>
@@ -3599,9 +3632,9 @@ function renderOverview(service, payload) {
         <div class="hint">Exa 独立代理 Token 池</div>
       </div>
       <div class="stat-box">
-        <div class="label">今日代理调用</div>
-        <div class="value">${fmtNum(overview.today_count || 0)}</div>
-        <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
+        <div class="label">实时额度</div>
+        <div class="value">暂时无法查询</div>
+        <div class="hint">控制台当前只统计 Exa 代理调用</div>
       </div>
       <div class="stat-box">
         <div class="label">本月代理调用</div>
@@ -3629,15 +3662,15 @@ function renderOverview(service, payload) {
           : 'color: var(--ok)')
       : '';
     document.getElementById(`overview-${service}`).innerHTML = `
+      <div class="stat-box stat-box-primary">
+        <div class="label">上游剩余额度</div>
+        <div class="value" style="${upstreamRemainStyle}">${upstreamAvailable ? fmtNum(tavilyUpstream.totalQuotaRemaining) : '未读取到'}</div>
+        <div class="hint">${upstreamAvailable ? `上限 ${fmtNum(tavilyUpstream.totalQuotaLimit)} · 来自 ${escapeHtml(tavilyUpstream.sourceLabel || 'Hikari 公共摘要')}` : '当前仍可继续使用本地池作为回退库存。'}</div>
+      </div>
       <div class="stat-box">
         <div class="label">上游 Key 状态</div>
         <div class="value">${upstreamAvailable ? `${fmtNum(tavilyUpstream.activeKeys)} <span class="muted">/ ${fmtNum(tavilyUpstream.totalKeys)}</span>` : '未读取到'}</div>
         <div class="hint">${upstreamAvailable ? `耗尽 ${fmtNum(tavilyUpstream.exhaustedKeys)} · 隔离 ${fmtNum(tavilyUpstream.quarantinedKeys)} · ${escapeHtml(tavilyUpstream.sourceLabel || 'Hikari 公共摘要')}` : escapeHtml(tavilyUpstream?.detail || '当前上游没有提供公开摘要接口。')}</div>
-      </div>
-      <div class="stat-box">
-        <div class="label">上游剩余额度</div>
-        <div class="value" style="${upstreamRemainStyle}">${upstreamAvailable ? fmtNum(tavilyUpstream.totalQuotaRemaining) : '未读取到'}</div>
-        <div class="hint">${upstreamAvailable ? `上限 ${fmtNum(tavilyUpstream.totalQuotaLimit)} · 来自 ${escapeHtml(tavilyUpstream.sourceLabel || 'Hikari 公共摘要')}` : '当前仍可继续使用本地池作为回退库存。'}</div>
       </div>
       <div class="stat-box">
         <div class="label">上游累计请求</div>
@@ -3645,14 +3678,14 @@ function renderOverview(service, payload) {
         <div class="hint">${upstreamAvailable ? `成功 ${fmtNum(tavilyUpstream.successCount)} · 错误 ${fmtNum(tavilyUpstream.errorCount)} · 配额耗尽 ${fmtNum(tavilyUpstream.quotaExhaustedCount)}${tavilyUpstream.adminConfigured && !tavilyUpstream.adminConnected && tavilyUpstream.adminDetail ? ` · admin: ${escapeHtml(tavilyUpstream.adminDetail)}` : ''}` : '当前只确认了 Gateway 可转发，未拿到上游请求统计。'}</div>
       </div>
       <div class="stat-box">
-        <div class="label">本地回退 Key</div>
-        <div class="value">${fmtNum(payload.keys_active || 0)} <span class="muted">/ ${fmtNum(payload.keys_total || 0)}</span></div>
-        <div class="hint">这些 Key 在 Tavily upstream 模式下不参与转发，只作为回退库存保留。</div>
-      </div>
-      <div class="stat-box">
         <div class="label">今日代理调用</div>
         <div class="value">${fmtNum(overview.today_count || 0)}</div>
         <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">本地回退 Key</div>
+        <div class="value">${fmtNum(payload.keys_active || 0)} <span class="muted">/ ${fmtNum(payload.keys_total || 0)}</span></div>
+        <div class="hint">这些 Key 在 Tavily upstream 模式下不参与转发，只作为回退库存保留。</div>
       </div>
       <div class="stat-box">
         <div class="label">工作模式</div>
@@ -3673,6 +3706,11 @@ function renderOverview(service, payload) {
       : 'color: var(--ok)';
 
   document.getElementById(`overview-${service}`).innerHTML = `
+    <div class="stat-box stat-box-primary">
+      <div class="label">真实剩余</div>
+      <div class="value" style="${remainStyle}">${fmtNum(totalRemaining)}</div>
+      <div class="hint">${quotaBar(totalUsed, totalLimit) || '尚未获得完整上限信息'}</div>
+    </div>
     <div class="stat-box">
       <div class="label">真实总额度</div>
       <div class="value">${fmtNum(totalLimit)}</div>
@@ -3682,11 +3720,6 @@ function renderOverview(service, payload) {
       <div class="label">真实已用</div>
       <div class="value">${fmtNum(totalUsed)}</div>
       <div class="hint">按已同步 Key 汇总</div>
-    </div>
-    <div class="stat-box">
-      <div class="label">真实剩余</div>
-      <div class="value" style="${remainStyle}">${fmtNum(totalRemaining)}</div>
-      <div class="hint">${quotaBar(totalUsed, totalLimit) || '尚未获得完整上限信息'}</div>
     </div>
     <div class="stat-box">
       <div class="label">Key 池状态</div>
@@ -3912,24 +3945,36 @@ function renderTokenSummary(token) {
 
 function renderKeyStatusSummary(service, key) {
   const availability = getKeyAvailability(key);
-  const disabledDetail = formatDisabledDetail(key);
-  const remain = key.usage_key_remaining ?? key.usage_account_remaining;
-  const remainLabel = remain === null || remain === undefined ? '剩余待同步' : `剩余 ${fmtNum(remain)}`;
   return `
-    <div class="table-note"><span class="tag ${availability.schedulable ? 'tag-ok' : 'tag-off'}">${escapeHtml(availability.label)}</span></div>
-    <div class="table-note muted">${escapeHtml(availability.detail)}</div>
-    ${disabledDetail ? `<div class="table-note danger">${escapeHtml(disabledDetail)}</div>` : ''}
-    <div class="table-note">${remainLabel}</div>
-    <div class="table-note muted">${key.usage_synced_at ? `同步 ${formatTime(key.usage_synced_at)}` : (service === 'exa' ? '实时额度暂不可查' : '尚未同步')}</div>
+    <div class="key-status-head">
+      <span class="tag ${availability.schedulable && !availability.restricted ? 'tag-ok' : availability.reason === 'manual' ? 'tag-neutral' : 'tag-off'}" title="${escapeHtml(availability.detail)}">${escapeHtml(availability.label)}</span>
+    </div>
+    ${!availability.schedulable || availability.restricted ? `<div class="key-row-meta" title="${escapeHtml(availability.detail)}">${escapeHtml(availability.detail)}</div>` : ''}
+    ${key.usage_sync_error ? '<div class="key-row-meta danger">同步异常 · 详情可查</div>' : ''}
   `;
+}
+
+function renderKeyQuotaSummary(key) {
+  const remain = key.usage_key_remaining ?? key.usage_account_remaining;
+  const known = typeof remain === 'number' && Number.isFinite(remain);
+  const stale = key.usage_sync_stale === true || Boolean(key.usage_sync_error);
+  const syncLabel = key.usage_synced_at ? (stale ? '记录已过期' : '最近同步') : '尚未同步';
+  return `<div class="key-quota ${known && remain <= 0 ? 'danger' : ''}">${known ? fmtNum(remain) : '<span class="muted">未知</span>'}</div>
+    <div class="key-row-meta">${syncLabel}${known && remain <= 0 ? ' · 已耗尽' : ''}</div>
+    ${key.usage_synced_at ? `<time class="key-row-meta key-sync-time" datetime="${escapeHtml(key.usage_synced_at)}" title="${escapeHtml(formatTime(key.usage_synced_at))}">${escapeHtml(formatTime(key.usage_synced_at))}</time>` : ''}`;
 }
 
 function renderKeyUsageSummary(key) {
   return `
-    <div class="table-note">成功 ${fmtNum(key.total_used || 0)}</div>
-    <div class="table-note">失败 ${fmtNum(key.total_failed || 0)}</div>
-    <div class="table-note muted">最近 ${formatTime(key.last_used_at)}</div>
+    <div class="key-call-counts"><span>成功 <b>${fmtNum(key.total_used || 0)}</b></span><span class="muted">失败 <b>${fmtNum(key.total_failed || 0)}</b></span></div>
+    <div class="key-row-meta">${key.last_used_at ? `最近 ${escapeHtml(formatTime(key.last_used_at))}` : '尚无调用时间'}</div>
   `;
+}
+
+function renderKeyHealthEvidence(key) {
+  const succeeded = Number(key.total_used || 0) > 0;
+  const label = succeeded ? '有历史成功' : (Number(key.total_failed || 0) > 0 ? '仅有失败记录' : '尚无成功证据');
+  return `<div class="table-note">${label}</div>`;
 }
 
 function syncTokenToolbar(service) {
@@ -4009,7 +4054,7 @@ function renderTokens(service, tokens) {
   syncTokenToolbar(service);
   if (!tokens || tokens.length === 0) {
     tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state">
-      <div class="empty-state-icon" aria-hidden="true">🪙</div>
+      <div class="empty-state-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" focusable="false"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4Z"/><path d="M9 9h6M9 13h4"/></svg></div>
       <strong>还没有 Token</strong>
       <p>创建一个 Token，下游 MCP / Agent 就能用它接入当前 service。</p>
       <button type="button" class="btn btn-soft btn-sm empty-state-cta" onclick="document.getElementById('token-name-${service}')?.focus()">去顶部创建 Token</button>
@@ -4020,7 +4065,7 @@ function renderTokens(service, tokens) {
   const filtered = getFilteredTokens(service, tokens);
   if (!filtered.length) {
     tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state">
-      <div class="empty-state-icon" aria-hidden="true">🔍</div>
+      <div class="empty-state-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" focusable="false"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg></div>
       <strong>没有符合当前筛选条件的 Token</strong>
       <p>调整上方"显示禁用"或筛选词，或者新建一个再试。</p>
     </div></td></tr>`;
@@ -4064,7 +4109,7 @@ function renderKeyQuota(service, key) {
     `;
   }
 
-  if (key.usage_key_limit !== null && key.usage_key_used !== null) {
+  if (key.usage_key_limit != null && key.usage_key_used != null) {
     const remain = key.usage_key_remaining ?? Math.max(0, key.usage_key_limit - key.usage_key_used);
     return `
       <div class="table-note">已用 ${fmtNum(key.usage_key_used)} / ${fmtNum(key.usage_key_limit)}</div>
@@ -4087,7 +4132,7 @@ function renderKeyQuota(service, key) {
     return `<div class="table-note" style="color: var(--warn)">同步失败：${escapeHtml(key.usage_sync_error)}</div>`;
   }
 
-  return '<span class="muted">未同步</span>';
+  return '<span class="muted">额度未知 · 尚未同步</span>';
 }
 
 function renderAccountQuota(service, key) {
@@ -4095,7 +4140,7 @@ function renderAccountQuota(service, key) {
     return '<span class="muted">Exa 账户实时额度暂时无法查询</span>';
   }
 
-  if (key.usage_account_limit !== null && key.usage_account_used !== null) {
+  if (key.usage_account_limit != null && key.usage_account_used != null) {
     const remain = key.usage_account_remaining ?? Math.max(0, key.usage_account_limit - key.usage_account_used);
     const plan = key.usage_account_plan || (service === 'firecrawl' ? 'Firecrawl Credits' : '未知计划');
     return `
@@ -4105,7 +4150,7 @@ function renderAccountQuota(service, key) {
       ${quotaBar(key.usage_account_used, key.usage_account_limit)}
     `;
   }
-  return '<span class="muted">未返回</span>';
+  return '<span class="muted">额度未知 · 上游未返回</span>';
 }
 
 function renderKeys(service, keys) {
@@ -4114,8 +4159,8 @@ function renderKeys(service, keys) {
   syncKeyToolbar(service);
   if (!keys || keys.length === 0) {
     if (pagination) pagination.innerHTML = '';
-    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">
-      <div class="empty-state-icon" aria-hidden="true">🔑</div>
+    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">
+      <div class="empty-state-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" focusable="false"><circle cx="8" cy="16" r="4"/><path d="m10.8 13.2 8.2-8.2M15.5 8.5l2 2M18.5 5.5l2 2"/></svg></div>
       <strong>当前 service 还没有导入 Key</strong>
       <p>在上方输入框单条或批量导入上游 key，proxy 会自动做 round-robin。</p>
     </div></td></tr>`;
@@ -4125,8 +4170,8 @@ function renderKeys(service, keys) {
   const filtered = getFilteredKeys(service, keys);
   if (!filtered.length) {
     if (pagination) pagination.innerHTML = '';
-    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">
-      <div class="empty-state-icon" aria-hidden="true">🔍</div>
+    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">
+      <div class="empty-state-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" focusable="false"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg></div>
       <strong>没有符合当前筛选条件的 Key</strong>
       <p>调整筛选词或切换"显示禁用"再试。</p>
     </div></td></tr>`;
@@ -4146,25 +4191,23 @@ function renderKeys(service, keys) {
     return `
       <tr
         class="table-row-clickable ${rowClass}"
-        tabindex="0"
-        role="button"
-        aria-label="查看 ${escapeHtml(getServiceDisplayLabel(service))} key ${escapeHtml(key.email || String(key.id))} 详情"
         onclick="openKeyDetail('${service}', ${key.id})"
-        onkeydown="handleTableRowKey(event, 'key', '${service}', ${key.id})"
       >
-        <td data-label="ID">${fmtNum(key.id)}</td>
-        <td class="mono" data-label="Key">
-          ${escapeHtml(key.key_masked || maskToken(key.key))}
-          <div class="row-meta">点击查看详情</div>
+        <td data-label="Key / 账号" class="key-identity-cell">
+          <button class="key-detail-button" type="button" aria-label="查看 ${escapeHtml(getServiceDisplayLabel(service))} Key ${key.id} 详情" onclick="event.stopPropagation(); openKeyDetail('${service}', ${key.id})">
+            <span class="key-identity-line"><span class="key-id">#${fmtNum(key.id)}</span><span class="key-value mono">${escapeHtml(key.key_masked || maskToken(key.key))}</span></span>
+            <span class="key-detail-link" aria-hidden="true">详情 →</span>
+          </button>
+          <span class="key-email" title="${escapeHtml(key.email || '未填写邮箱')}">${escapeHtml(key.email || '未填写邮箱')}</span>
         </td>
-        <td data-label="邮箱">${escapeHtml(key.email || '-')}</td>
-        <td data-label="同步 / 状态">${renderKeyStatusSummary(service, key)}</td>
-        <td data-label="代理摘要">${renderKeyUsageSummary(key)}</td>
-        <td data-label="状态"><span class="tag ${availability.schedulable ? 'tag-ok' : 'tag-off'}">${escapeHtml(availability.label)}</span></td>
-        <td data-label="操作">
+        <td data-label="调度状态">${renderKeyStatusSummary(service, key)}</td>
+        <td data-label="剩余额度" class="key-quota-cell">${renderKeyQuotaSummary(key)}</td>
+        <td data-label="调用统计">${renderKeyUsageSummary(key)}</td>
+        <td data-label="操作" class="key-actions-cell">
           <div class="table-actions">
             <!-- r5 P0-2: 删除按钮已挪到抽屉的 Danger Zone，行内只保留启用/禁用。 -->
-            <button class="btn btn-sm" onclick="event.stopPropagation(); toggleKey('${service}', ${key.id}, ${availability.schedulable ? 0 : 1}, this)">${escapeHtml(availability.actionLabel)}</button>
+            <button class="btn btn-soft btn-sm" type="button" onclick="event.stopPropagation(); toggleKey('${service}', ${key.id}, ${availability.schedulable ? 0 : 1}, this)">${escapeHtml(availability.actionLabel)}</button>
+            ${availability.restricted && availability.schedulable ? `<button class="btn btn-soft btn-sm" type="button" onclick="event.stopPropagation(); toggleKey('${service}', ${key.id}, 1, this)">恢复端点</button>` : ''}
           </div>
         </td>
       </tr>
@@ -4252,15 +4295,17 @@ function openKeyDetail(service, keyId) {
   const label = getServiceDisplayLabel(service);
   openDetailDrawer({
     kicker: `${label} Key`,
-    title: key.email || `${label} Key #${key.id}`,
-    subtitle: `${escapeHtml(key.key_masked || maskToken(key.key))} · ${escapeHtml(availability.label)}`,
-    tone: availability.schedulable ? 'ok' : 'danger',
+    title: `${label} Key #${key.id}`,
+    subtitle: `${key.key_masked || maskToken(key.key)} · ${availability.label}`,
+    tone: availability.schedulable && !availability.restricted ? 'ok' : 'danger',
     summaryHtml: [
       drawerMetric('Key 状态', availability.label, availability.detail),
       drawerMetric('成功调用', fmtNum(key.total_used || 0), `失败 ${fmtNum(key.total_failed || 0)}`),
       drawerMetric('最近使用', formatTime(key.last_used_at), key.usage_sync_error ? '存在同步异常' : '统计正常'),
     ].join(''),
     bodyHtml: [
+      drawerSection('账号邮箱', `<div class="table-note">${escapeHtml(key.email || '未填写邮箱')}</div>`),
+      drawerSection('验证依据', renderKeyHealthEvidence(key)),
       drawerSection('Key 配额', renderKeyQuota(service, key)),
       drawerSection('账户额度', renderAccountQuota(service, key)),
       disabledDetail ? drawerSection('调度原因', `<div class="table-note danger">${escapeHtml(disabledDetail)}</div>`) : '',
@@ -4276,6 +4321,7 @@ function openKeyDetail(service, keyId) {
     actionsHtml: [
       renderDrawerActionGroup('维护动作', `
         <button class="btn btn-soft" type="button" onclick="toggleKey('${service}', ${key.id}, ${availability.schedulable ? 0 : 1}, this)">${escapeHtml(availability.actionLabel)} Key</button>
+        ${availability.restricted && availability.schedulable ? `<button class="btn btn-soft" type="button" onclick="toggleKey('${service}', ${key.id}, 1, this)">恢复端点</button>` : ''}
       `),
       renderDrawerActionGroup('危险动作', `
         <button class="btn btn-danger" type="button" onclick="delKey('${service}', ${key.id}, this)">删除 Key</button>

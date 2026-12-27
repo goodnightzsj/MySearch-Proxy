@@ -4,8 +4,10 @@
 
 `mysearch/` 是这个仓库里真正可安装的 MCP 服务。
 
-它负责把 Tavily、Firecrawl、Exa 和可选 X / Social 收成一个统一搜索入口，
+它负责把 Tavily、Firecrawl 和可选 X / Social 收成一个统一搜索入口，
 并暴露给 Codex、Claude Code 或其他支持 MCP 的客户端。
+
+Exa 默认停用，保留数据和代码以便显式恢复。`MYSEARCH_EXA_ENABLED=true` 必须在 runtime / Proxy 两端一致配置，并先确认 Key 权限与余额；停用时不会读取 Exa Key 文件、探测或发起补搜，显式 Exa 搜索返回 `provider_disabled`。
 
 如果你只想先把搜索能力装到本机 AI 助手里，优先看这一份文档。
 
@@ -19,7 +21,11 @@
 
 带明确域名的 API 文档查找会优先匹配命名 API 的正式页面，保留版本、语言和调试查询的既有排序。奖项补充取页在同次搜索内复用已读页面，并共享最多 15 秒的时限，预留当时剩余总预算的一半。时限内未补足答案时，`evidence.result_event_page_budget_exhausted` 明确标记限制，诊断为 `degraded`。
 
-服务端仍固定 MCP SDK 1.26.0。2026-11-20 实测 Python SDK 2.3.0 客户端可自动回退到 `2025-11-25`，六个工具的完整 JSON 和 gzip 可用；原生 `2026-07-28` 尚不支持。旧协议无状态 HTTP 的取消通知不会立即终止服务端工作，后续调用仍可继续。协议迁移说明见 [官方 v2 文档](https://py.sdk.modelcontextprotocol.io/whats-new/)。
+普通 Firecrawl 正文搜索先发现 URL，再按解码后的文件路径排除 `llms*.txt` 聚合文档，最后并行抓取全部合格页面。负 `inurl` 仅为搜索提示，不能代替 URL 资格检查；`route_debug.excluded_urls` 记录排除原因与 `not-attempted`，抓取失败在 `content_fetch` 中明确保留。明确搜索聚合文档或直接 `extract_url` 时仍返回全文；辅助分支的正文仍完整内联。
+
+服务端固定 MCP SDK 1.30.0 维护版。2026-11-21 隔离验证 Python SDK 2.3.0 客户端可自动回退到 `2025-11-25`，有状态与无状态 HTTP 均能调用六工具并完整读取 200 万字符 gzip JSON；原生 `2026-07-28` 尚不支持。无状态 HTTP 的取消通知不会立即终止服务端工作，后续调用仍可继续。维护版默认空闲会话30分钟过期（下次请求404，需重新初始化），最多10000会话；4MiB上限针对请求体，不限制全文响应。保持GET流的会话不按空闲回收。见 [1.30.0 官方说明](https://github.com/modelcontextprotocol/python-sdk/releases/tag/v1.30.0) 与 [v2 迁移文档](https://py.sdk.modelcontextprotocol.io/migration/)。
+
+进程内缓存每命名空间保守计量最多64MiB的 Python 载荷内存、最多256条，TTL不变。超大结果仍完整返回，只不驻留缓存；健康信息含 `payload_bytes` / `max_payload_bytes` / `oversized_skips`。这不是进程RSS上限。
 
 支持的模式：
 
@@ -40,9 +46,13 @@
 
 - 优先 Firecrawl
 - Firecrawl 失败或正文为空时回退 Tavily extract
-- 两者都无法提供正文时，使用 Exa Contents；只接受目标 URL 的精确规范化匹配，逐 URL 失败不会被 HTTP 200 掩盖
+- 两者都无法提供正文时明确保留失败；仅显式启用 Exa 后才使用 Contents，逐 URL 失败不会被 HTTP 200 掩盖
 
 需要显式时效时，设置 `provider="firecrawl", max_age_seconds=0` 请求实时抓取，正整数表示允许的缓存年龄（秒）。此选项绕过本地 extract 缓存，并按毫秒传给 Firecrawl；不设置时保留现有缓存行为。
+
+Tavily 搜索会请求发布日期；显式 `from_date` / `to_date` 同时要求上游剔除未知日期和窗口外来源。价格与状态查询使用 `max_age_hours=0` 获取新内容，不自动用发布日期限制常年更新的页面；容量不足返回真实失败。一次工具请求内相同 Firecrawl 抓取会共享完整结果，独立的实时提取仍重新请求。诊断读取 Firecrawl 抓取元数据中的 credits，xAI 明确上报的帖子/用户数量分别按原单位记录；这些数量不等于费用，缺失仍为未知。
+
+普通 pricing/status 页面的正文搜索请求实时 Firecrawl 抓取（`maxAge=0`），而不是复用参考文档缓存。其他页面的 `auto` 提取可复用参数一致的 Firecrawl 完整正文缓存，但不延长该正文原有 TTL；formats、only_main_content 不同的投影不会混用。这不保证其他 provider 的搜索索引或上游计费信息是实时的。
 
 MCP 调用可用 `offset` 和 `max_chars` 按字符读取正文片段，返回 `content_window` 中的总长度、下一偏移量和截断状态；省略时仍返回全文。分页复用正常提取缓存，不保证缓存过期后的页面快照不变。
 
@@ -61,6 +71,8 @@ MCP 调用可用 `offset` 和 `max_chars` 按字符读取正文片段，返回 `
 `deep` 的 docs 补搜先检查本轮已有来源，仅在正文数量或比较对象覆盖不足时执行，最多3个既有查询变体；达到目标或预算耗尽即停止，域名和日期过滤继续生效。`evidence.supplemental_search` 记录查询、停止原因和错误。
 
 `search` / `research` 的 `evidence.sources` 按 URL 区分无来源文本、检索文本与抽取正文，并记录抓取失败／空正文／预取、多 provider 命中。内置目录描述不算检索正文；`claim_verification=not-assessed` 与 `verification_scope=source-agreement-not-claim-verification` 明确表示这些信号不证明结论真实。`research` 另返回本次 `request_budget` 耗时。
+
+hybrid 的失败占位和同provider双分支不算多provider；同一官方域名经多个provider返回也不因此获得高置信度。控制台“可调度”仅表示未隔离资格，历史成功和最近调用不代表实时额度或端点健康。限流沿用 `Retry-After`，没有可信team归属时不猜测全池分组。
 
 ### `mysearch_health`
 
@@ -93,7 +105,7 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 
 好处：
 
-- Tavily / Firecrawl / Exa 默认一起走统一 proxy
+- Tavily / Firecrawl 默认一起走统一 proxy；Exa 仅显式启用时加入
 - 如果 proxy 同时接通了 Social / X，同一个 token 还能继续复用
 - 客户端配置最少
 - 更适合团队共享和公开部署
@@ -133,10 +145,11 @@ MYSEARCH_TAVILY_API_KEYS=tvly-a,tvly-b
 MYSEARCH_TAVILY_KEYS_FILE=accounts.txt
 ```
 
-如果你也要接 Exa：
+如果确认 Exa 权限和余额已恢复，需要显式启用（Proxy 端也须设置）：
 
 ```env
 MYSEARCH_EXA_API_KEY=exa-...
+MYSEARCH_EXA_ENABLED=true
 ```
 
 如果你也要接 X / Social：
@@ -348,7 +361,7 @@ MySearch 不是单一 provider 的壳。
 - `pricing / changelog / 官方文档`
   - 仍按 Firecrawl / 官方结果优先处理，不为凑数默认混入第三方页面
 - 补充网页发现 / 长尾资料
-  - Exa 只做补位，不做默认主搜
+  - 默认在 Tavily / Firecrawl 间按需补位；Exa 默认停用
 - `social`
   - 走 xAI 或 compatible `/social/search`
 - `extract_url`
@@ -363,7 +376,8 @@ MySearch 不是单一 provider 的壳。
   - `web` 更看官方性、页面相关性
   - `news` 更看时效、媒体质量与事件一致性
 - `official / 官方 / 官网`、`docs / pricing / changelog` 一类查询会进入更严格的官方结果模式；如果官方域结果不足，会明确说明，而不是默认拿第三方结果补齐
-- Exa 只在 Tavily / Firecrawl 结果不足、长尾语义查询或显式 fallback 场景下介入
+- Exa 只有显式启用后才可在结果不足、长尾语义查询或 fallback 场景下介入
+- Firecrawl github 类别已移除；公共 `mode=github` 保留，内部使用 developer 与 GitHub 域名过滤。docs 使用 developer，research 保持 academic research；发布说明和普通资源不限制学术站点。依据：[官方搜索文档](https://docs.firecrawl.dev/features/search)。
 
 ## Intent 和 Strategy
 
@@ -390,9 +404,9 @@ MySearch 不是单一 provider 的壳。
 - 想快一点：
   - `fast`：单 provider，最小候选池
 - 想稳一点：
-  - `balanced`：主 provider 为主，按模式补少量候选
+  - `balanced`：先取主 provider，数量不足、低置信度、弱匹配或缺少所需正文时才补搜第二家
 - 想多做交叉验证：
-  - `verify`：扩大候选池并交叉验证，必要时启用 Exa 补位
+  - `verify`：扩大候选池，Tavily + Firecrawl 交叉验证；不默认启用 Exa
 - 想做小研究：
   - `deep`：更偏 `research` 的较大候选池与更多正文抓取
 
