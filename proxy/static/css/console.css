@@ -2197,6 +2197,16 @@ button.overview-failure-chip:focus-visible { outline: 2px solid var(--accent); o
   flex-direction: column;
   gap: 14px;
 }
+.recent-usage-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.recent-usage-head .btn {
+  flex: 0 0 auto;
+}
 .recent-usage-copy h3 {
   margin: 4px 0 4px;
   font-family: var(--display);
@@ -4536,8 +4546,9 @@ body.theme-dark .command-palette {
     padding: 10px 0 0;
   }
 
+  /* 移动端保留刷新按钮：stamp 换到 ops-current 下一行并右对齐，点按即可强制刷新。 */
   .ops-current .hero-focus-stamp {
-    display: none;
+    margin-left: auto;
   }
 
   .ops-current-copy {

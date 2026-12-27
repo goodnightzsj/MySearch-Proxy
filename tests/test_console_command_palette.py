@@ -66,6 +66,7 @@ const setActiveService = service => { calls.push(['setActiveService', service]);
 const setWorkspaceTab = (service, tab) => { calls.push(['setWorkspaceTab', service, tab]); };
 const setQuickstartTab = tab => { calls.push(['setQuickstartTab', tab]); };
 const openTokenDetail = (service, id) => { calls.push(['openTokenDetail', service, id]); };
+const openKeyDetail = (service, id) => { calls.push(['openKeyDetail', service, id]); };
 const openRequestDiagnostics = () => { calls.push(['openRequestDiagnostics']); };
 const openSettingsModal = () => { calls.push(['openSettingsModal']); };
 const toggleTheme = () => { calls.push(['toggleTheme']); };
@@ -92,12 +93,18 @@ FUNCTIONS = (
 SEED = r"""
 activeService = 'tavily';
 latestServices = {
-  tavily: {tokens: [
-    {id: 1, name: 'alpha', token: 'tvly-1234567890abcdef'},
-    {id: 2, name: '', token: 'tvly-abcdefghijklmnop'},
-  ]},
-  firecrawl: {tokens: []},
-  exa: {tokens: []},
+  tavily: {
+    tokens: [
+      {id: 1, name: 'alpha', token: 'tvly-1234567890abcdef'},
+      {id: 2, name: '', token: 'tvly-abcdefghijklmnop'},
+    ],
+    keys: [
+      {id: 11, email: 'ops@example.com', key_masked: 'tvly-****abcd'},
+      {id: 12, email: '', key_masked: 'tvly-****wxyz'},
+    ],
+  },
+  firecrawl: {tokens: [], keys: []},
+  exa: {tokens: [], keys: []},
 };
 latestMySearch = {tokens: [{id: 3, name: 'mcp', token: 'ms-1234567890abcdef'}]};
 """
@@ -127,6 +134,7 @@ for (const expected of [
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
   'action-refresh', 'action-theme', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
+  'key-tavily-11', 'key-tavily-12',
 ]) {
   assert.ok(ids.includes(expected), `missing ${expected}`);
 }
@@ -138,6 +146,8 @@ const byId = Object.fromEntries(items.map(item => [item.id, item]));
 assert.equal(byId['workspace-firecrawl'].hint, '抽取与 credits');
 assert.ok(byId['token-tavily-1'].label.includes('alpha') && byId['token-tavily-1'].label.includes('Tavily'));
 assert.ok(byId['token-tavily-2'].label.includes('tvly-****mnop'), 'unnamed token falls back to masked value');
+assert.ok(byId['key-tavily-11'].label.includes('ops@example.com') && byId['key-tavily-11'].label.includes('Tavily'));
+assert.ok(byId['key-tavily-12'].label.includes('tvly-****wxyz'), 'email-less key falls back to masked key');
 assert.ok(byId['action-theme'].hint.includes('浅色模式'));
 
 calls.length = 0;
@@ -149,6 +159,9 @@ assert.deepEqual(calls, [['setActiveService', 'tavily'], ['setWorkspaceTab', 'ta
 calls.length = 0;
 byId['token-mysearch-3'].run();
 assert.deepEqual(calls, [['openTokenDetail', 'mysearch', 3]]);
+calls.length = 0;
+byId['key-tavily-11'].run();
+assert.deepEqual(calls, [['openKeyDetail', 'tavily', 11]]);
 calls.length = 0;
 byId['action-copy-link'].run();
 assert.deepEqual(calls, [['copyCurrentViewLink']]);
@@ -195,6 +208,8 @@ assert.equal(filterCommandPaletteItems(items, 'TAVILY')[0].id, 'workspace-tavily
 assert.ok(filterCommandPaletteItems(items, '刷新').some(item => item.id === 'action-refresh'));
 assert.ok(filterCommandPaletteItems(items, 'REFRESH').some(item => item.id === 'action-refresh'), 'english keyword');
 assert.deepEqual(filterCommandPaletteItems(items, 'alpha').map(item => item.id), ['token-tavily-1']);
+assert.deepEqual(filterCommandPaletteItems(items, 'ops@example').map(item => item.id), ['key-tavily-11']);
+assert.deepEqual(filterCommandPaletteItems(items, 'wxyz').map(item => item.id), ['key-tavily-12'], 'masked key text is searchable');
 assert.deepEqual(filterCommandPaletteItems(items, 'social').map(item => item.id).slice(0, 1), ['workspace-social']);
 assert.equal(filterCommandPaletteItems(items, 'zzz-no-match').length, 0);
 """)

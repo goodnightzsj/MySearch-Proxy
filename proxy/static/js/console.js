@@ -428,6 +428,17 @@ function getCommandPaletteItems() {
           run: () => openTokenDetail(service, token.id),
         });
       });
+      (payload?.keys || []).forEach((key) => {
+        const keyLabel = key.email || key.key_masked || `Key #${key.id}`;
+        items.push({
+          id: `key-${service}-${key.id}`,
+          group: 'Key',
+          label: `${keyLabel} · ${getServiceDisplayLabel(service)}`,
+          hint: '查看详情',
+          keywords: `key ${service} ${key.email || ''} ${key.key_masked || ''}`,
+          run: () => openKeyDetail(service, key.id),
+        });
+      });
     });
   } else {
     items.push({
@@ -4470,6 +4481,7 @@ function renderRecentUsage(service, recent) {
             <h3>最近调用</h3>
             <p class="desc">近 ${windowLabel}内没有本地 usage_logs 记录；有代理调用后会在这里列出端点、结果、耗时与失败原因。</p>
           </div>
+          <button class="btn btn-soft btn-sm" type="button" onclick="openRequestDiagnostics()">请求诊断</button>
         </div>
       </section>`;
     return;
@@ -4527,6 +4539,7 @@ function renderRecentUsage(service, recent) {
           <h3>最近调用</h3>
           <p class="desc">近 ${windowLabel}内最近 ${fmtNum(rows.length)} 条本地 usage_logs 记录（时间按本地时区显示）。</p>
         </div>
+        <button class="btn btn-soft btn-sm" type="button" onclick="openRequestDiagnostics()">请求诊断</button>
       </div>
       ${summaryHtml}
       <div class="recent-usage-table-wrap">

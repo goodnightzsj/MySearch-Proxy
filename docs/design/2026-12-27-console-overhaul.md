@@ -537,3 +537,21 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   总览最近调用（汇总条 + 3 端点 chip + 10 行）、Social 趋势空态与范围切换。
 - 截图：`images/console-after-overview-sparklines-1440.png`、`images/console-after-overview-recent-1440.png`。
 - 资源版本 `?v=console-redesign-13`。
+
+
+## 13. 第十一轮（2026-12-28 凌晨）：Key 直达、最近调用→诊断入口与移动端刷新按钮
+
+- 命令面板：`getCommandPaletteItems` 的 console 分支在 Token 之后追加 API Key 条目
+  （`key-{service}-{id}`，label 为 `email · 服务名`，无邮箱回退 `key_masked`，无掩码回退 `Key #id`；
+  keywords 含 email 与 `key_masked`，执行 `openKeyDetail(service, id)`）。
+- 最近调用卡：`renderRecentUsage` 头部（含空态）新增「请求诊断」按钮 → `openRequestDiagnostics()`
+  （provider / social / overview 分别打开对应或全站诊断抽屉）；新增 `.recent-usage-head` flex 布局
+  （space-between + wrap，按钮 `flex: 0 0 auto`）。
+- 移动端刷新：≤720px 不再隐藏 `#hero-focus-stamp`（原 `display: none` 去掉，改 `margin-left: auto`
+  换行右对齐），手机上也有显式的「最近刷新 …」强制刷新按钮。
+- 测试：`tests/test_console_command_palette.py` 补 Key 条目（label/回退/执行/按邮箱与掩码过滤）；
+  `tests/test_console_recent_usage.py` 补非空态/空态诊断按钮与 `.recent-usage-head`、720 块不再隐藏 stamp 的断言。
+- 全量 **Ran 1501 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 132/132；
+  axe-core 390 宽 0 违规；Playwright 走查最近调用「请求诊断」打开 `Tavily 请求诊断`、面板搜索 `pending@example`
+  直达 `Firecrawl Key #3` 抽屉、390 宽 stamp 可见且无横向溢出。
+- 资源版本 `?v=console-redesign-14`。

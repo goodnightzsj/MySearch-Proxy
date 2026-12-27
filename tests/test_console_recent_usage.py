@@ -57,6 +57,7 @@ assert.ok(html.includes('recent-usage-status is-ok">成功'));
 assert.ok(html.includes('880 ms') && html.includes('376 ms'));
 assert.ok(html.includes('upstream_error') && html.includes('HTTP 502'));
 assert.ok(html.includes('demo-bot'));
+assert.ok(html.includes('onclick="openRequestDiagnostics()"'), 'header links to request diagnostics');
 assert.ok(html.includes('T(2026-12-22T00:22:14Z)'));
 for (const label of ['时间', '端点', '结果', '耗时', '失败原因', 'Token']) {
   assert.ok(html.includes(`data-label="${label}"`), `mobile label ${label}`);
@@ -123,6 +124,7 @@ assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-su
 renderRecentUsage('tavily', {hours: 24, rows: []});
 assert.ok(containers['recent-usage-tavily'].innerHTML.includes('近 1 天内没有本地 usage_logs 记录'));
 assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-table'));
+assert.ok(containers['recent-usage-tavily'].innerHTML.includes('onclick="openRequestDiagnostics()"'), 'empty state still links to diagnostics');
 renderRecentUsage('tavily', {});
 assert.ok(containers['recent-usage-tavily'].innerHTML.includes('近 7 天内没有本地 usage_logs 记录'));
 renderRecentUsage('firecrawl', {rows: []});  // 容器不存在时不报错
@@ -161,6 +163,9 @@ assert.equal(formatUsageWindow(36), '36 小时');
         block = css[media_start:index + 1]
         for selector in (".recent-usage-table thead", ".overview-alert", ".overview-access-stats", ".command-palette-foot"):
             self.assertIn(selector, block)
+        self.assertNotIn("hero-focus-stamp {\n    display: none", block, '移动端保留刷新按钮')
+        self.assertIn(".ops-current .hero-focus-stamp", block)
+        self.assertIn(".recent-usage-head {", css)
 
 
 if __name__ == "__main__":
