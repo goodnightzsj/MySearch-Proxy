@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 import httpx
 import anyio
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -478,6 +479,9 @@ SERVICE_LABELS = {
 }
 # 控制台「用量趋势」卡一次取 30 天（UTC 日），前端按 7 / 14 / 30 天切片。
 USAGE_TREND_DAYS = 30
+# 控制台「最近调用」卡：近 7 天、最多 10 条本地 usage_logs。
+RECENT_USAGE_HOURS = 168
+RECENT_USAGE_LIMIT = 10
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -517,8 +521,18 @@ async def _social_model_refresh_loop():
         await asyncio.sleep(1800)
 
 
+class VersionedStaticFiles(StaticFiles):
+    """带 ?v= 版本串的静态资源允许浏览器长期缓存；没有版本串时保持默认协商缓存。"""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code == 200 and b"v=" in (scope.get("query_string") or b""):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 app = FastAPI(title="MySearch Proxy", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")), name="static")
+app.mount("/static", VersionedStaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")), name="static")
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
 http_client = httpx.AsyncClient(timeout=httpx.Timeout(max(120, SOCIAL_GATEWAY_TIMEOUT_SECONDS), connect=10.0), limits=httpx.Limits(max_connections=20, max_keepalive_connections=10))
 
@@ -618,6 +632,9 @@ class DiagnosticMiddleware:
 
 
 app.add_middleware(DiagnosticMiddleware)
+# 控制台首屏约 370KB 未压缩（console.js 245KB + console.css 89KB + HTML），gzip 后约 81KB；
+# 小于 1KB 的响应不压缩。proxy 无流式响应，不存在与 SSE 冲突的问题。
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 
@@ -1259,6 +1276,7 @@ async def build_service_dashboard(service, auto_sync=False):
         "label": SERVICE_LABELS[service],
         "overview": overview,
         "trend": db.get_usage_trend(days=USAGE_TREND_DAYS, service=service),
+        "recent_usage": db.get_recent_usage_logs(service=service, limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS),
         "tokens": tokens,
         "keys": keys,
         "keys_total": len(keys),

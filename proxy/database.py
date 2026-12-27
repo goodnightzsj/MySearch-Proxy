@@ -1179,6 +1179,50 @@ def get_usage_trend(days=14, service=None, token_ids=None):
     return trend
 
 
+def get_recent_usage_logs(service=None, limit=10, hours=168):
+    """最近 hours 小时内的代理调用记录（usage_logs），按时间倒序。
+
+    只返回控制台需要的字段，不含任何凭证或请求内容；created_at 统一转成带 Z 的 ISO
+    字符串，前端按本地时区显示。service="mysearch" 与 get_usage_stats 一致，不按 service 过滤。
+    """
+    hours = max(1, min(int(hours), 168))
+    limit = max(1, min(int(limit), 100))
+    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    filters = ["u.created_at >= ?"]
+    params = [since]
+    if service and service != "mysearch":
+        filters.append("u.service = ?")
+        params.append(normalize_service(service))
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT u.id, u.service, u.endpoint, u.success, u.latency_ms,"
+        " strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at,"
+        " u.failure_reason, u.upstream_status, u.token_id, COALESCE(t.name, '') AS token_name"
+        " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id"
+        " WHERE " + " AND ".join(filters) +
+        " ORDER BY u.id DESC LIMIT ?",
+        params + [limit],
+    ).fetchall()
+    return {
+        "hours": hours,
+        "rows": [
+            {
+                "id": row["id"],
+                "service": row["service"],
+                "endpoint": row["endpoint"] or "",
+                "success": bool(row["success"]),
+                "latency_ms": row["latency_ms"],
+                "created_at": row["created_at"],
+                "failure_reason": row["failure_reason"] or "",
+                "upstream_status": row["upstream_status"],
+                "token_id": row["token_id"],
+                "token_name": row["token_name"],
+            }
+            for row in rows
+        ],
+    }
+
+
 def get_token_usage_stats(token_ids, service=None):
     """批量获取多个 token 的用量统计，返回 {token_id: stats}。
 

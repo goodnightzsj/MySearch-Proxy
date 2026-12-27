@@ -1355,6 +1355,7 @@ function getBlankServicePayload() {
     keys: [],
     overview: {},
     trend: [],
+    recent_usage: {hours: 168, rows: []},
     real_quota: {},
     usage_sync: {},
     keys_total: 0,
@@ -3073,6 +3074,7 @@ function renderServiceShells() {
           <section class="workspace-tab-panel is-active" id="workspace-${service}-overview" role="tabpanel" aria-labelledby="workspace-${service}-tab-overview" aria-hidden="false" data-workspace-panel="overview">
             <div class="stats-grid" id="overview-${service}"></div>
             <div id="trend-${service}" class="usage-trend-shell"></div>
+            <div id="recent-usage-${service}" class="recent-usage-shell"></div>
 
             <div class="section-grid service-intake-grid">
               <div class="subcard api-shell">
@@ -3986,6 +3988,75 @@ function setUsageTrendDays(days) {
   }
 }
 
+function formatUsageWindow(hours) {
+  const value = Math.max(1, Number(hours) || 0);
+  if (value >= 24 && value % 24 === 0) return `${value / 24} 天`;
+  return `${value} 小时`;
+}
+
+function renderRecentUsage(service, recent) {
+  const container = document.getElementById(`recent-usage-${service}`);
+  if (!container) return;
+  const rows = Array.isArray(recent?.rows) ? recent.rows : [];
+  const windowLabel = formatUsageWindow(recent?.hours || 168);
+  if (!rows.length) {
+    container.innerHTML = `
+      <section class="subcard recent-usage-card">
+        <div class="recent-usage-head">
+          <div class="recent-usage-copy">
+            <div class="service-brief-note">Recent Calls</div>
+            <h3>最近调用</h3>
+            <p class="desc">近 ${windowLabel}内没有本地 usage_logs 记录；有代理调用后会在这里列出端点、结果、耗时与失败原因。</p>
+          </div>
+        </div>
+      </section>`;
+    return;
+  }
+  const body = rows.map((row) => {
+    const ok = row.success === true || row.success === 1;
+    const reason = row.failure_reason ? escapeHtml(row.failure_reason) : '—';
+    const status = !ok && row.upstream_status !== null && row.upstream_status !== undefined
+      ? `<span class="recent-usage-http">HTTP ${escapeHtml(row.upstream_status)}</span>`
+      : '';
+    const latency = typeof row.latency_ms === 'number' && Number.isFinite(row.latency_ms)
+      ? `${fmtNum(row.latency_ms)} ms`
+      : '—';
+    const token = row.token_name
+      ? escapeHtml(row.token_name)
+      : (row.token_id !== null && row.token_id !== undefined ? `#${escapeHtml(row.token_id)}` : '—');
+    return `<tr class="recent-usage-row ${ok ? 'is-ok' : 'is-fail'}">
+      <td data-label="时间">${escapeHtml(formatTime(row.created_at))}</td>
+      <td data-label="端点" class="mono">${escapeHtml(row.endpoint || '—')}</td>
+      <td data-label="结果"><span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span></td>
+      <td data-label="耗时">${latency}</td>
+      <td data-label="失败原因">${reason}${status}</td>
+      <td data-label="Token">${token}</td>
+    </tr>`;
+  }).join('');
+  container.innerHTML = `
+    <section class="subcard recent-usage-card">
+      <div class="recent-usage-head">
+        <div class="recent-usage-copy">
+          <div class="service-brief-note">Recent Calls</div>
+          <h3>最近调用</h3>
+          <p class="desc">近 ${windowLabel}内最近 ${fmtNum(rows.length)} 条本地 usage_logs 记录（时间按本地时区显示）。</p>
+        </div>
+      </div>
+      <div class="recent-usage-table-wrap">
+        <table class="recent-usage-table">
+          <colgroup>
+            <col class="recent-col-time"><col class="recent-col-endpoint"><col class="recent-col-status">
+            <col class="recent-col-latency"><col class="recent-col-reason"><col class="recent-col-token">
+          </colgroup>
+          <thead>
+            <tr><th scope="col">时间</th><th scope="col">端点</th><th scope="col">结果</th><th scope="col">耗时</th><th scope="col">失败原因</th><th scope="col">Token</th></tr>
+          </thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
 function renderOverview(service, payload) {
   renderUsageTrend(service, payload);
   const overview = payload.overview || {};
@@ -4718,6 +4789,7 @@ function renderProviderWorkspace(service, servicePayload) {
   const meta = SERVICE_META[service];
   renderSyncMeta(service, payload);
   renderOverview(service, payload);
+  renderRecentUsage(service, payload.recent_usage);
   renderApiExample(service);
   renderTokens(service, payload.tokens || []);
   renderKeys(service, payload.keys || []);

@@ -143,10 +143,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 近 30 天用量趋势（第三轮）：`images/console-after-trend-30.png`
 - 系统总览工作台（第四轮）：`images/console-after-overview-light-1440.png`、
   `images/console-after-overview-dark.png`、`images/console-after-overview-mobile-390.png`
+- 最近调用（第五轮）：`images/console-after-recent-calls-light-1440.png`、`images/console-after-recent-calls-dark.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,458 项全部通过（第四轮后；见
+- `python -m unittest discover -s tests`：1,468 项全部通过（第五轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：104 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -273,3 +274,57 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   范围切换、全站诊断抽屉、浅 / 深 / 1440 / 1280 / 720 / 390 截图。
 - 截图：`images/console-after-overview-light-1440.png`、`images/console-after-overview-dark.png`、
   `images/console-after-overview-mobile-390.png`。
+
+## 7. 第五轮（2026-12-28 凌晨）：最近调用与首屏传输
+
+第四轮补了全站总览，但「请求诊断」抽屉只读 MCP 上报的 tool_requests / request_attempts
+（生产近 7 天仅 3 条），而代理真正落盘的 usage_logs 近 30 天有 751 条、近 7 天失败原因
+（如 exa `key_pool_empty` ×4）在控制台无处可看。这一轮把 usage_logs 接到工作台，并把
+控制台首屏传输量压到原来的约 22%。
+
+### 7.1 后端：最近调用查询与 payload
+
+- `proxy/database.py` 新增 `get_recent_usage_logs(service=None, limit=10, hours=168)`：
+  按 `id` 倒序取窗口内最近记录；`created_at` 用 `strftime('%Y-%m-%dT%H:%M:%SZ', …)` 转成
+  带 `Z` 的 ISO UTC 字符串（前端 `formatTime` 才能按本地时区正确显示）；`LEFT JOIN tokens`
+  带出 `token_name`；只返回 `id / service / endpoint / success / latency_ms / created_at /
+  failure_reason / upstream_status / token_id / token_name`，不含任何凭证或请求内容；
+  `hours` 夹 1..168、`limit` 夹 1..100；`service="mysearch"` 与 `get_usage_stats` 一致不过滤。
+- `proxy/server.py`：`RECENT_USAGE_HOURS = 168`、`RECENT_USAGE_LIMIT = 10`；
+  `build_service_dashboard` payload 增加 `recent_usage`，随 `/api/stats` 的 8 秒缓存一起下发
+  （不改 `/api/stats` 顶层键）。
+
+### 7.2 前端：工作台「最近调用」卡
+
+- 三个 provider 的概览 tab 在趋势卡与「调用方式 / 接线摘要」之间新增 `#recent-usage-{service}`，
+  `renderProviderWorkspace` 调用 `renderRecentUsage(service, payload.recent_usage)`：
+  表头 时间 / 端点 / 结果 / 耗时 / 失败原因 / Token；失败行浅红底 + 红点「失败」并显示
+  `failure_reason` 与 `HTTP <upstream_status>`；Token 列显示备注名，空名时退回 `#id`；
+  无记录时只显示空态说明（近 N 天）。
+- 时间列用 `formatTime(ISO Z)` 按本地时区显示（与顶栏「最近刷新」同一时钟）。
+- 移动端（≤720px）不沿用 `.table-wrap` 的「一行一卡」，改为两列三行网格
+  （时间 / 结果、端点 / 耗时、失败原因），成功行隐藏失败原因列，10 条记录从约 2,100px 压到约 840px。
+- 静态资源版本 `?v=console-redesign-8`。
+
+### 7.3 传输：gzip 与版本化静态资源长期缓存
+
+- `proxy/server.py` 加 `GZipMiddleware(minimum_size=1024)`：控制台首屏
+  console.js 245,530 → 57,790 B（-76%）、console.css 88,737 → 16,007 B（-82%）、
+  控制台 HTML 36,144 → 7,618 B（-79%），合计约 370KB → 81KB；`/health`（947 B）等小响应不压缩。
+  proxy 无流式响应，不存在与 SSE 冲突。
+- `VersionedStaticFiles`：静态资源 URL 带 `?v=` 时返回
+  `Cache-Control: public, max-age=31536000, immutable`（配合每次发版 bump 版本串），
+  无版本串保持默认协商缓存。
+- 新增 `tests/test_proxy_static_delivery.py`（3 项）：版本化资源 gzip + immutable 且解压后与
+  磁盘字节一致、无版本串不返回 immutable、HTML 压缩而小响应不压缩。
+
+### 7.4 测试与验证
+
+- `tests/test_recent_usage_logs.py`（3 项）：倒序 / ISO Z / token 名 join / 不泄露原始 token/key、
+  service 过滤与 mysearch 语义 / limit / hours 夹取、`build_service_dashboard` payload 含 `recent_usage`。
+- `tests/test_console_recent_usage.py`（4 项）：行渲染（状态 / 耗时 / 原因 / HTTP 码 / Token 名 / 移动端
+  data-label）、XSS 转义与空值占位、空态与缺失态、`formatUsageWindow`、移动端规则确实位于
+  `@media (max-width: 720px)` 块内（修掉本轮把规则误写进 `@container key-list` 块导致静默失效的问题）。
+- 全量 **Ran 1468 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 104/104。
+- 浏览器走查：tavily / firecrawl 概览的最近调用（失败行 / HTTP 502 / Token 名）、深色、390 宽两列三行、空态。
+- 截图：`images/console-after-recent-calls-light-1440.png`、`images/console-after-recent-calls-dark.png`。

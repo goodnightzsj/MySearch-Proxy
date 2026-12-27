@@ -2118,6 +2118,75 @@ button.hero-focus-stamp:disabled {
 }
 .overview-access-card .btn { flex: 0 0 auto; }
 
+/* ── 最近调用（usage_logs） ───────────────────────────────────────── */
+.recent-usage-shell:empty { display: none; }
+.recent-usage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.recent-usage-copy h3 {
+  margin: 4px 0 4px;
+  font-family: var(--display);
+  font-size: 20px;
+}
+.recent-usage-table-wrap {
+  overflow: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.recent-usage-table { table-layout: fixed; }
+.recent-col-time { width: 20%; }
+.recent-col-endpoint { width: 19%; }
+.recent-col-status { width: 10%; }
+.recent-col-latency { width: 11%; }
+.recent-col-reason { width: 24%; }
+.recent-col-token { width: 16%; }
+.recent-usage-table th,
+.recent-usage-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.recent-usage-table th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.recent-usage-table td.mono { font-size: 12px; }
+.recent-usage-table tr:last-child td { border-bottom: 0; }
+.recent-usage-row.is-fail td {
+  background: color-mix(in srgb, var(--danger) 5%, transparent);
+}
+.recent-usage-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.recent-usage-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+}
+.recent-usage-status.is-ok { color: var(--ok); }
+.recent-usage-status.is-fail { color: var(--danger); }
+.recent-usage-http {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .quickstart-grid {
   display: flex;
   flex-direction: column;
@@ -4471,6 +4540,40 @@ body.theme-dark .app-dialog {
   .table-wrap td .empty-state {
     padding: 24px 12px;
   }
+  .overview-alert {
+    flex-wrap: wrap;
+  }
+  .overview-access-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* 最近调用：移动端压成两列三行，不再一行一卡纵向拉长。 */
+  .recent-usage-table thead { display: none; }
+  .recent-usage-table,
+  .recent-usage-table tbody { display: block; width: 100%; }
+  .recent-usage-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .recent-usage-table tr:last-child { border-bottom: 0; }
+  .recent-usage-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+  }
+  .recent-usage-table td[data-label="时间"] { grid-column: 1; grid-row: 1; color: var(--muted); }
+  .recent-usage-table td[data-label="结果"] { grid-column: 2; grid-row: 1; justify-self: end; }
+  .recent-usage-table td[data-label="端点"] { grid-column: 1; grid-row: 2; }
+  .recent-usage-table td[data-label="耗时"] { grid-column: 2; grid-row: 2; justify-self: end; text-align: right; color: var(--muted); }
+  .recent-usage-table td[data-label="失败原因"] { grid-column: 1 / -1; grid-row: 3; }
+  .recent-usage-table td[data-label="Token"] { display: none; }
+  .recent-usage-row.is-ok td[data-label="失败原因"] { display: none; }
+  .recent-usage-row.is-fail td { background: transparent; }
+  .recent-usage-row.is-fail { background: color-mix(in srgb, var(--danger) 5%, transparent); }
 }
 
 /* Adapt to the workspace width, including tablet windows with the provider rail. */
@@ -4547,12 +4650,6 @@ body.theme-dark .app-dialog {
   }
   .trend-columns {
     gap: 2px;
-  }
-  .overview-alert {
-    flex-wrap: wrap;
-  }
-  .overview-access-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
