@@ -154,10 +154,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `images/console-after-trend-hourly-dark.png`、`images/console-after-trend-hourly-mobile-390.png`
 - 自动刷新开关（第十四轮）：`images/console-after-auto-refresh-1440.png`、`images/console-after-auto-refresh-dark.png`
 - 24 小时环比（第十五轮）：`images/console-after-trend-hourly-delta-1440.png`
+- 命令面板「最近使用」（第十六轮）：`images/console-after-palette-recent-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,523 项全部通过（第十五轮后；见
+- `python -m unittest discover -s tests`：1,524 项全部通过（第十六轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -695,3 +696,24 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（hourly 摘要出现「较前 24 小时 ↓ 36%」、仍 24 列、本地时区轴标签）。
 - 截图：`images/console-after-trend-hourly-delta-1440.png`。
 - 资源版本 `?v=console-redesign-19`。
+
+
+## 18. 第十六轮（2026-12-28 凌晨）：命令面板「最近使用」
+
+### 18.1 行为
+
+- 执行命令时记录 `item.id`：`rememberPaletteItem(id)` 去重置顶，最多保留 `PALETTE_RECENT_LIMIT = 5` 个，
+  存 localStorage `mysearch_proxy_palette_recent`（JSON 数组；损坏或非数组按空处理）。
+- 空查询（或纯空白）时 `filterCommandPaletteItems` 调用 `withRecentPaletteItems`：命中的最近命令克隆为
+  `group: '最近使用'` 并置顶（保留原 `run`/`label`/`hint`），其余条目顺序不变、不产生重复 id；
+  已不存在的 id 跳过；非空查询仍按原分组与顺序过滤（不重排、不出现「最近使用」分组）。
+
+### 18.2 测试与验证
+
+- `tests/test_console_command_palette.py` 新增 `test_recent_commands_float_to_top_when_query_empty`（去重与顺序、置顶与分组、
+  不重复且保留 run 处理器、非空查询不重排、上限 5 淘汰最旧、失效 id 跳过、损坏 JSON 容错、`runCommandPaletteItem` 记录）；
+  harness 补 `PALETTE_RECENT_KEY` / `PALETTE_RECENT_LIMIT` 并抽取新函数。
+- 全量 **Ran 1524 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（执行「切换主题」「刷新控制台数据」后重开面板，前两项为「最近使用」分组）。
+- 截图：`images/console-after-palette-recent-1440.png`。
+- 资源版本 `?v=console-redesign-20`。

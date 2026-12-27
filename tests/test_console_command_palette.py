@@ -55,6 +55,8 @@ const localStorage = {
   setItem: (key, value) => storage.set(key, value),
 };
 const ACTIVE_SERVICE_KEY = 'workspace', STORAGE_KEY = 'password', LEGACY_STORAGE_KEY = 'old-password';
+const PALETTE_RECENT_KEY = 'mysearch_proxy_palette_recent';
+const PALETTE_RECENT_LIMIT = 5;
 let PAGE_KIND = 'console';
 let activeTheme = 'light';
 let autoRefreshEnabled = false;
@@ -82,6 +84,9 @@ FUNCTIONS = (
     "isShellVisible",
     "getServiceDisplayLabel",
     "getCommandPaletteItems",
+    "getRecentPaletteIds",
+    "rememberPaletteItem",
+    "withRecentPaletteItems",
     "filterCommandPaletteItems",
     "renderCommandPalette",
     "openCommandPalette",
@@ -222,6 +227,47 @@ mysearchItems.find(item => item.id === 'action-copy-env').run();
 assert.deepEqual(calls[1], ['copyMySearchEnv', null]);
 mysearchItems.find(item => item.id === 'action-console').run();
 assert.equal(window.location.href, '/');
+""")
+
+    def test_recent_commands_float_to_top_when_query_empty(self) -> None:
+        self.run_console(r"""
+const items = getCommandPaletteItems();
+const base = filterCommandPaletteItems(items, '');
+assert.equal(base[0].group, '工作台', 'no recents initially');
+assert.deepEqual(getRecentPaletteIds(), []);
+
+rememberPaletteItem('action-theme');
+rememberPaletteItem('workspace-tavily');
+rememberPaletteItem('action-theme');
+assert.deepEqual(getRecentPaletteIds(), ['action-theme', 'workspace-tavily'], 'dedup + most recent first');
+const reordered = filterCommandPaletteItems(items, '');
+assert.equal(reordered[0].id, 'action-theme');
+assert.equal(reordered[0].group, '最近使用');
+assert.equal(reordered[1].id, 'workspace-tavily');
+assert.equal(reordered[1].group, '最近使用');
+assert.equal(reordered.length, items.length, 'no duplicates introduced');
+assert.equal(new Set(reordered.map(item => item.id)).size, items.length);
+assert.equal(reordered.find(item => item.id === 'action-theme').run, items.find(item => item.id === 'action-theme').run, 'run handler preserved');
+assert.equal(reordered[2].group, items.find(item => item.id === reordered[2].id).group, 'other groups untouched');
+
+const filtered = filterCommandPaletteItems(items, 'theme');
+assert.equal(filtered.length, 1);
+assert.equal(filtered[0].group, '动作', 'non-empty query keeps original groups');
+
+for (const id of ['action-refresh', 'action-theme', 'action-diagnostics', 'action-settings', 'action-shortcuts', 'action-mysearch']) {
+  rememberPaletteItem(id);
+}
+assert.deepEqual(getRecentPaletteIds(), ['action-mysearch', 'action-shortcuts', 'action-settings', 'action-diagnostics', 'action-theme'], 'capped at 5, oldest evicted');
+
+localStorage.setItem(PALETTE_RECENT_KEY, JSON.stringify(['token-gone-999']));
+assert.equal(filterCommandPaletteItems(items, '')[0].group, '工作台', 'stale ids skipped');
+localStorage.setItem(PALETTE_RECENT_KEY, 'not-json');
+assert.deepEqual(getRecentPaletteIds(), [], 'corrupt storage tolerated');
+
+openCommandPalette();
+onCommandPaletteInput('切换主题');
+runCommandPaletteItem(0);
+assert.deepEqual(getRecentPaletteIds(), ['action-theme'], 'running an item remembers it');
 """)
 
     def test_filtering_matches_label_hint_group_and_keywords(self) -> None:

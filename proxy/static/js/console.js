@@ -330,6 +330,9 @@ function handleSegmentedControlKey(event) {
 let commandPaletteItems = [];
 let commandPaletteVisible = [];
 let commandPaletteActiveIndex = 0;
+// 命令面板「最近使用」：记住最近执行过的 5 个命令 id，空查询时排在最前。
+const PALETTE_RECENT_KEY = 'mysearch_proxy_palette_recent';
+const PALETTE_RECENT_LIMIT = 5;
 
 function isMacPlatform() {
   if (typeof navigator === 'undefined') return true;
@@ -514,9 +517,43 @@ function getCommandPaletteItems() {
   return items;
 }
 
+function getRecentPaletteIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PALETTE_RECENT_KEY) || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id) => typeof id === 'string' && id).slice(0, PALETTE_RECENT_LIMIT);
+  } catch (error) {
+    return [];
+  }
+}
+
+function rememberPaletteItem(id) {
+  if (!id) return;
+  const next = [id, ...getRecentPaletteIds().filter((entry) => entry !== id)].slice(0, PALETTE_RECENT_LIMIT);
+  try {
+    localStorage.setItem(PALETTE_RECENT_KEY, JSON.stringify(next));
+  } catch (error) {
+    // localStorage 不可用时放弃「最近使用」记忆。
+  }
+}
+
+function withRecentPaletteItems(items) {
+  const recentIds = getRecentPaletteIds();
+  if (!recentIds.length) return items;
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const recent = [];
+  recentIds.forEach((id) => {
+    const item = byId.get(id);
+    if (item) recent.push({ ...item, group: '最近使用' });
+  });
+  if (!recent.length) return items;
+  const recentIdsSet = new Set(recent.map((item) => item.id));
+  return [...recent, ...items.filter((item) => !recentIdsSet.has(item.id))];
+}
+
 function filterCommandPaletteItems(items, query) {
   const needle = String(query || '').trim().toLowerCase();
-  if (!needle) return items;
+  if (!needle) return withRecentPaletteItems(items);
   return items.filter((item) => `${item.label} ${item.hint || ''} ${item.group} ${item.keywords || ''}`.toLowerCase().includes(needle));
 }
 
@@ -622,6 +659,7 @@ function handleCommandPaletteKey(event) {
 function runCommandPaletteItem(index) {
   const item = commandPaletteVisible[index];
   if (!item) return;
+  rememberPaletteItem(item.id);
   closeCommandPalette();
   try {
     const result = item.run();
