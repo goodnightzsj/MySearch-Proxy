@@ -152,10 +152,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 快捷键说明（第十二轮）：`images/console-after-shortcut-help-1440.png`、`images/console-after-shortcut-help-mobile-390.png`
 - 趋势「24 小时」视图（第十三轮）：`images/console-after-trend-hourly-1440.png`、
   `images/console-after-trend-hourly-dark.png`、`images/console-after-trend-hourly-mobile-390.png`
+- 自动刷新开关（第十四轮）：`images/console-after-auto-refresh-1440.png`、`images/console-after-auto-refresh-dark.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,516 项全部通过（第十三轮后；见
+- `python -m unittest discover -s tests`：1,521 项全部通过（第十四轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -645,3 +646,27 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 截图：`images/console-after-trend-hourly-1440.png`、`images/console-after-trend-hourly-dark.png`、
   `images/console-after-trend-hourly-mobile-390.png`。
 - 资源版本 `?v=console-redesign-17`。
+
+
+## 16. 第十四轮（2026-12-28 凌晨）：Live Status 自动刷新开关
+
+### 16.1 行为
+
+- 全局「自动刷新」开关：`AUTO_REFRESH_KEY = 'mysearch_proxy_auto_refresh'`（`'1'`/`'0'`，默认关），
+  `AUTO_REFRESH_INTERVAL_MS = 30000`；开启后每 30 秒调用一次 `forceRefreshConsole()`（`refresh({force: true})`），
+  页面不可见（`document.hidden`）、未登录（`#dashboard` 隐藏）或上一次刷新未完成（`autoRefreshInFlight`）时跳过本次 tick。
+- 入口：总览 / Provider / Social 工作台的 Live Status 工具盒（`.service-tool-actions` 并排于「刷新总览 / 同步用量」旁）
+  与 `/mysearch` 接入台的 Live Status 工具盒各有一个 `data-auto-refresh-toggle` 按钮（`aria-pressed`，
+  激活时 `is-active` + 绿点，文案「自动刷新中」）；命令面板新增「开启自动刷新（每 30 秒）/ 关闭自动刷新」动作（`action-auto-refresh`）。
+- 初始化：`setAutoRefresh(autoRefreshEnabled)` 在 `renderServiceShells()` 后执行（读取 localStorage、按需启动单一定时器并同步全部按钮状态）；
+  切换时写 localStorage 并 toast「已开启自动刷新（每 30 秒）/ 已关闭自动刷新」。按钮 markup 由 `autoRefreshButtonHtml()` 按当前状态生成，重渲染不丢状态。
+
+### 16.2 测试与验证
+
+- 新增 `tests/test_console_auto_refresh.py`（5 项：按钮状态 markup、持久化与单定时器管理、切换 toast、
+  tick 仅在开启/可见/空闲时触发、模板/CSS/初始化接线）；`tests/test_console_command_palette.py` 补 `action-auto-refresh` 动作与文案切换断言。
+- 全量 **Ran 1521 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；axe-core 0 违规；
+  Playwright 走查预览：四个工作台按钮同步、点击后 aria-pressed/文案/绿点/toast、`runAutoRefreshTick` 推进 `lastStatsRefreshAt`、
+  刷新页面后保持开启并恢复定时器、面板「自动刷新」动作切换、390 宽两按钮 44px 并排无溢出、`/mysearch` 接入台同步状态。
+- 截图：`images/console-after-auto-refresh-1440.png`、`images/console-after-auto-refresh-dark.png`。
+- 资源版本 `?v=console-redesign-18`。

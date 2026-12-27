@@ -183,6 +183,18 @@ let usageTrendMode = (() => {
     return 'daily';
   }
 })();
+// 自动刷新：每 30 秒强制刷新一次；页面不可见或未登录时跳过本次 tick。
+const AUTO_REFRESH_KEY = 'mysearch_proxy_auto_refresh';
+const AUTO_REFRESH_INTERVAL_MS = 30000;
+let autoRefreshEnabled = (() => {
+  try {
+    return localStorage.getItem(AUTO_REFRESH_KEY) === '1';
+  } catch (error) {
+    return false;
+  }
+})();
+let autoRefreshTimerId = 0;
+let autoRefreshInFlight = false;
 const overlayFocusMemory = {};
 const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'settings-modal'];
 
@@ -382,6 +394,14 @@ function getCommandPaletteItems() {
     hint: '强制重新读取全部状态',
     keywords: 'refresh reload 刷新 重载',
     run: () => forceRefreshConsole(),
+  });
+  items.push({
+    id: 'action-auto-refresh',
+    group: '动作',
+    label: autoRefreshEnabled ? '关闭自动刷新' : '开启自动刷新（每 30 秒）',
+    hint: autoRefreshEnabled ? '当前：每 30 秒刷新一次' : '页面不可见时自动暂停',
+    keywords: 'auto refresh live 自动刷新 定时 实时',
+    run: () => toggleAutoRefresh(),
   });
   items.push({
     id: 'action-theme',
@@ -2706,6 +2726,7 @@ function renderMySearchQuickstart(mysearch, social) {
         <div class="service-sync-meta">推荐直接复制下面的 <span class="mono">MYSEARCH_PROXY_*</span> 配置，不再手写一堆 provider 地址。</div>
         <div class="service-sync-meta">当前已就绪：${escapeHtml(readyProviders.map((card) => card.label).join(' / ') || '暂无')}</div>
         <div class="service-sync-meta">通用 Token 前缀：<span class="mono">${escapeHtml(mysearch?.token_prefix || 'mysp-')}</span></div>
+        <div class="service-tool-actions">${autoRefreshButtonHtml()}</div>
       </div>
     </div>
     <div class="service-body">
@@ -3488,7 +3509,10 @@ function renderServiceShells() {
         <div class="service-tools">
           <div class="service-tool-kicker">Live Status</div>
           <div id="overview-live-meta" class="service-sync-meta" aria-live="polite">等待同步状态...</div>
-          <button class="btn btn-soft" id="overview-refresh-btn" type="button" onclick="refreshOverview(this)">刷新总览</button>
+          <div class="service-tool-actions">
+            <button class="btn btn-soft" id="overview-refresh-btn" type="button" onclick="refreshOverview(this)">刷新总览</button>
+            ${autoRefreshButtonHtml()}
+          </div>
         </div>
       </div>
       <div class="service-body">
@@ -3518,8 +3542,11 @@ function renderServiceShells() {
             <div class="service-tools">
               <div class="service-tool-kicker">Live Status</div>
               <div id="sync-meta-${service}" class="service-sync-meta" aria-live="polite">等待同步状态...</div>
-            <button class="btn btn-soft" id="sync-btn-${service}" onclick="syncUsage('${service}', true, this)">${meta.syncButton}</button>
-          </div>
+              <div class="service-tool-actions">
+                <button class="btn btn-soft" id="sync-btn-${service}" onclick="syncUsage('${service}', true, this)">${meta.syncButton}</button>
+                ${autoRefreshButtonHtml()}
+              </div>
+            </div>
         </div>
         <div class="workspace-tabs" role="tablist" aria-label="${meta.label} 工作台分区">
           <button type="button" class="workspace-tab is-active" id="workspace-${service}-tab-overview" role="tab" aria-selected="true" aria-controls="workspace-${service}-overview" tabindex="0" data-workspace-tab="overview" onclick="setWorkspaceTab('${service}', 'overview')">概览</button>
@@ -3718,6 +3745,7 @@ function renderServiceShells() {
           <div class="service-tool-kicker">Live Status</div>
           <div id="sync-meta-social" class="service-sync-meta" aria-live="polite">等待 Social 状态...</div>
           <div class="service-sync-meta">用于查看 token 池、剩余额度、调用次数和客户端接线方式。</div>
+          <div class="service-tool-actions">${autoRefreshButtonHtml()}</div>
         </div>
       </div>
       <div class="workspace-tabs" role="tablist" aria-label="Social / X 工作台分区">
@@ -5556,6 +5584,51 @@ function maybeRefreshOnReturn() {
   refresh().catch(() => {});
 }
 
+function autoRefreshButtonHtml() {
+  const active = autoRefreshEnabled;
+  return `<button class="btn btn-soft auto-refresh-toggle${active ? ' is-active' : ''}" type="button" data-auto-refresh-toggle onclick="toggleAutoRefresh()" aria-pressed="${active}" title="每 30 秒自动刷新一次；页面不可见时暂停"><span data-auto-refresh-label>${active ? '自动刷新中' : '自动刷新'}</span></button>`;
+}
+
+function renderAutoRefreshButtons() {
+  document.querySelectorAll('[data-auto-refresh-toggle]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(autoRefreshEnabled));
+    button.classList.toggle('is-active', autoRefreshEnabled);
+    const label = button.querySelector('[data-auto-refresh-label]');
+    if (label) label.textContent = autoRefreshEnabled ? '自动刷新中' : '自动刷新';
+  });
+}
+
+function runAutoRefreshTick() {
+  if (!autoRefreshEnabled || autoRefreshInFlight) return;
+  if (document.hidden) return;
+  if (!isShellVisible('dashboard')) return;
+  autoRefreshInFlight = true;
+  Promise.resolve(forceRefreshConsole()).finally(() => {
+    autoRefreshInFlight = false;
+  });
+}
+
+function setAutoRefresh(enabled) {
+  autoRefreshEnabled = Boolean(enabled);
+  try {
+    localStorage.setItem(AUTO_REFRESH_KEY, autoRefreshEnabled ? '1' : '0');
+  } catch (error) {
+    // localStorage 不可用时只保留本次会话选择。
+  }
+  if (autoRefreshEnabled && !autoRefreshTimerId) {
+    autoRefreshTimerId = window.setInterval(runAutoRefreshTick, AUTO_REFRESH_INTERVAL_MS);
+  } else if (!autoRefreshEnabled && autoRefreshTimerId) {
+    window.clearInterval(autoRefreshTimerId);
+    autoRefreshTimerId = 0;
+  }
+  renderAutoRefreshButtons();
+}
+
+function toggleAutoRefresh() {
+  setAutoRefresh(!autoRefreshEnabled);
+  showToast(autoRefreshEnabled ? '已开启自动刷新（每 30 秒）' : '已关闭自动刷新', 'success');
+}
+
 async function refreshAfterMutation(message, options) {
   try {
     await refresh(options);
@@ -6102,6 +6175,7 @@ document.addEventListener('visibilitychange', () => {
 
 applyTheme(activeTheme);
 renderServiceShells();
+setAutoRefresh(autoRefreshEnabled);
 document.querySelectorAll('.palette-kbd').forEach((node) => {
   node.textContent = isMacPlatform() ? '⌘K' : 'Ctrl K';
 });

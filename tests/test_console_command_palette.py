@@ -57,6 +57,7 @@ const localStorage = {
 const ACTIVE_SERVICE_KEY = 'workspace', STORAGE_KEY = 'password', LEGACY_STORAGE_KEY = 'old-password';
 let PAGE_KIND = 'console';
 let activeTheme = 'light';
+let autoRefreshEnabled = false;
 const getThemePreferenceLabel = () => '浅色模式';
 let latestServices = {};
 let latestSocial = {};
@@ -72,6 +73,7 @@ const openSettingsModal = tab => { calls.push(['openSettingsModal', tab]); };
 const openShortcutHelp = () => { calls.push(['openShortcutHelp']); };
 const toggleTheme = () => { calls.push(['toggleTheme']); };
 const forceRefreshConsole = () => { calls.push(['forceRefreshConsole']); return Promise.resolve(true); };
+const toggleAutoRefresh = () => { calls.push(['toggleAutoRefresh']); };
 const copyCurrentViewLink = () => { calls.push(['copyCurrentViewLink']); return Promise.resolve(); };
 const copyMySearchEnv = button => { calls.push(['copyMySearchEnv', button]); return Promise.resolve(); };
 """
@@ -133,7 +135,7 @@ const ids = items.map(item => item.id);
 for (const expected of [
   'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
-  'action-refresh', 'action-theme', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
+  'action-refresh', 'action-auto-refresh', 'action-theme', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
   'action-settings-tavily', 'action-settings-social', 'action-shortcuts',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
   'key-tavily-11', 'key-tavily-12',
@@ -179,6 +181,15 @@ assert.deepEqual(calls, [['openSettingsModal', 'social']]);
 calls.length = 0;
 byId['action-shortcuts'].run();
 assert.deepEqual(calls, [['openShortcutHelp']]);
+assert.equal(byId['action-auto-refresh'].label, '开启自动刷新（每 30 秒）');
+calls.length = 0;
+byId['action-auto-refresh'].run();
+assert.deepEqual(calls, [['toggleAutoRefresh']]);
+autoRefreshEnabled = true;
+const autoItem = getCommandPaletteItems().find(item => item.id === 'action-auto-refresh');
+assert.equal(autoItem.label, '关闭自动刷新');
+assert.ok(autoItem.hint.includes('每 30 秒'));
+autoRefreshEnabled = false;
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 

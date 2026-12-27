@@ -344,6 +344,7 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - 命令面板：`⌘K` / `Ctrl+K` 或导航栏「搜索」按钮打开，可切换工作台与分区、执行刷新 / 主题 / 设置（含 Tavily / Social 独立设置入口）/ 请求诊断 / 复制当前视图链接，并按名称直达 Token 与 API Key 详情
 - 快捷键说明：按 `?` 或命令面板「查看键盘快捷键」打开快捷键对照表（`Esc` 关闭）
 - 最近调用卡：汇总条 + 端点 chip + 最近 10 条记录；卡片头可「导出 CSV」（`/api/usage/export.csv?days=7&service=…`）或打开「请求诊断」
+- 自动刷新：各工作台与 `/mysearch` 的 Live Status 工具盒（或命令面板「开启自动刷新」）可切换每 30 秒自动刷新；页面不可见、未登录或上次刷新未完成时跳过，偏好存 localStorage（`mysearch_proxy_auto_refresh`）
 - 总览告警条：Tavily / Social 未接通时提供「去配置」直达设置弹窗对应 tab
 - URL 深链：控制台地址栏 hash 与当前工作台 / 分区同步（如 `#/firecrawl/keys`、`#/social/integration`、`#/overview`），刷新、收藏或浏览器前进后退可还原；`/mysearch` 同步分区（`#/config`、`#/install`、`#/tokens`）
 - 趋势图支持键盘逐日浏览：Tab 进入图表后用方向键 / Home / End 在柱间移动并显示当日 tooltip

@@ -1542,6 +1542,26 @@ button.hero-focus-stamp:disabled {
   background: var(--surface);
 }
 
+.service-tool-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.auto-refresh-toggle.is-active {
+  border-color: rgba(31, 79, 158, 0.2);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.auto-refresh-toggle.is-active::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
 .service-body {
   padding: 20px;
   display: flex;
