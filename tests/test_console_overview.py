@@ -288,7 +288,10 @@ assert.ok(!html.includes('NaN') && !html.includes('undefined'));
         )
 
     def test_failures_renderer_modes_for_workspace_and_mysearch(self) -> None:
-        harness = HARNESS + r"""
+        harness = HARNESS.replace(
+            "const formatTime = () => '12:00';",
+            "const formatTime = iso => String(iso || '').slice(11, 16);",
+        ) + r"""
 const elements = {box: {innerHTML: ''}};
 const document = {getElementById: id => elements[id] || null};
 """
@@ -306,14 +309,27 @@ assert.equal((html.match(/<button /g) || []).length, 1, 'only the other-service 
 assert.ok(html.includes("setActiveService('social')"));
 assert.ok(!html.includes("setActiveService('exa')"), 'current workspace chip is a plain span');
 assert.ok(html.includes('>Exa</span>') && html.includes('key_pool_empty') && html.includes('×4'));
-assert.ok(html.includes('title="最近一次：12:00"'), 'chip title shows last failure time when last_at is present');
+assert.ok(html.includes('title="最近一次：04:00"'), 'chip title shows last failure time when last_at is present');
+assert.ok(html.includes('overview-failures-latest">最近一次 04:00'), 'card head shows latest failure time');
 assert.ok(html.includes('<span class="overview-failure-chip">'), 'exa chip without last_at has no title attribute');
+
+renderUsageFailures('box', {hours: 168, total: 6, reasons: [
+  {service: 'exa', reason: 'key_pool_empty', count: 4, last_at: '2026-12-27T04:00:00Z'},
+  {service: 'mysearch', reason: '', count: 2, last_at: '2026-12-27T05:30:00Z'},
+]}, {current: 'exa'});
+html = elements.box.innerHTML;
+assert.ok(html.includes('overview-failures-latest">最近一次 05:30'), 'card head uses the max last_at across reasons');
+
+renderUsageFailures('box', {hours: 168, total: 4, reasons: [
+  {service: 'exa', reason: 'key_pool_empty', count: 4},
+]});
+assert.ok(!elements.box.innerHTML.includes('overview-failures-latest'), 'no latest meta when no reason carries last_at');
 
 renderUsageFailures('box', data, {consoleLinks: true});
 html = elements.box.innerHTML;
 assert.equal((html.match(/<button /g) || []).length, 0, 'mysearch page chips are links, not buttons');
 assert.ok(html.includes('<a class="overview-failure-chip" href="/#/exa">'));
-assert.ok(html.includes('<a class="overview-failure-chip" href="/#/social" title="最近一次：12:00">'), 'mysearch failure maps to social');
+assert.ok(html.includes('<a class="overview-failure-chip" href="/#/social" title="最近一次：04:00">'), 'mysearch failure maps to social');
 assert.ok(html.includes('>Social / X</span>') && html.includes('unknown'));
 
 renderUsageFailures('box', {hours: 168, total: 0, reasons: []});

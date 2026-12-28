@@ -5096,6 +5096,7 @@ function renderUsageFailures(containerId, failureData, options = {}) {
   }
   const windowLabel = formatUsageWindow(failureData.hours || 168);
   const current = options.current || '';
+  const latestAt = reasons.reduce((acc, item) => (item.last_at && item.last_at > acc ? item.last_at : acc), '');
   container.innerHTML = `
     <section class="subcard overview-failures-card">
       <div class="overview-failures-head">
@@ -5103,7 +5104,10 @@ function renderUsageFailures(containerId, failureData, options = {}) {
           <div class="service-brief-note">Recent Failures</div>
           <h3>近 ${windowLabel}失败原因</h3>
         </div>
-        <span class="overview-failures-total">共 ${fmtNum(failureData.total || 0)} 次失败</span>
+        <div class="overview-failures-meta">
+          <span class="overview-failures-total">共 ${fmtNum(failureData.total || 0)} 次失败</span>
+          ${latestAt ? `<span class="overview-failures-latest">最近一次 ${escapeHtml(formatTime(latestAt))}</span>` : ''}
+        </div>
       </div>
       <div class="overview-failures-list">
         ${reasons.map((item) => {

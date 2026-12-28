@@ -2360,10 +2360,21 @@ button.hero-focus-stamp:disabled {
   font-family: var(--display);
   font-size: 20px;
 }
+.overview-failures-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .overview-failures-total {
   color: var(--danger);
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+}
+.overview-failures-latest {
+  color: var(--muted);
+  font-size: 12px;
   white-space: nowrap;
 }
 .overview-failures-list {

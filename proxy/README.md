@@ -345,7 +345,7 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - 快捷键说明：按 `?` 或命令面板「查看键盘快捷键」打开快捷键对照表（`Esc` 关闭）
 - 回到顶部：页面滚动超过 600px 后右下角出现悬浮「↑」按钮，点击平滑回到顶部（`prefers-reduced-motion` 时瞬时）；按钮位于 `#dashboard` 内，弹层打开时随 inert 失效
 - 界面偏好重置：设置弹窗「控制台」tab 底部「重置界面偏好」清除本机浏览器里的主题 / 趋势范围与视图 / 调用构成维度 / 自动刷新 / 当前工作台 / 命令面板最近使用后重载页面，不影响密码、Token 与 Key
-- 失败原因卡：总览 / provider / Social / `/mysearch` 展示近 7 天失败原因聚合（服务 + 原因 + 次数）；chip 的 title 显示该原因最近一次失败时间（本地时区），总览 chip 可点击跳转对应工作台
+- 失败原因卡：总览 / provider / Social / `/mysearch` 展示近 7 天失败原因聚合（服务 + 原因 + 次数）；卡头显示所有原因中最近一次失败时间（本地时区，无 `last_at` 不显示）；chip 的 title 显示该原因最近一次失败时间（本地时区），总览 chip 可点击跳转对应工作台
 - 最近调用卡：汇总条 + 端点 chip + 最近 10 条记录（耗时高于窗口 p95 的行带「偏慢」标记）；卡片头可「导出 CSV」（`/api/usage/export.csv?days=7&service=…`）或打开「请求诊断」
 - 调用构成卡（总览）：近 7 天调用量、占比、成功/失败与 p50 耗时，可切换「按服务 / 按端点 / 按 Token」（维度存 localStorage `mysearch_proxy_mix_mode`）；按服务时 `social/search` 归入 Social / X、其余 `mysearch` 端点归 MySearch，点击行进入对应工作台；按端点 / 按 Token 时按调用量倒序取前 5 个，其余合并为「其他」（Token 用名称，无名称显示 `#id`，未关联 token 显示「未归属 Token」）；摘要带「较前 7 天 ↑/↓ N%」环比（无上期基线不显示）；与最近调用同一时间窗口
 - 自动刷新：各工作台与 `/mysearch` 的 Live Status 工具盒（或命令面板「开启自动刷新」）可切换每 30 秒自动刷新；页面不可见、未登录或上次刷新未完成时跳过，偏好存 localStorage（`mysearch_proxy_auto_refresh`）；不支持额度同步的 provider（Exa、Tavily 上游模式）不显示同步按钮，原因由 Live Status 文案说明

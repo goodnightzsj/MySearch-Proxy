@@ -1283,3 +1283,22 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（总览 3 个 chip title `最近一次：2026/12/27 16:42:12` 等、Tavily 工作台 2 个、`/mysearch` 链接 chip 带 title，无 page error）。
 - 资源版本 `?v=console-redesign-47`。
 
+
+## 42. 第四十轮（2026-12-28 晚上）：失败原因卡头显示最近一次失败时间
+
+### 42.1 前端
+
+- `renderUsageFailures` 卡头右侧改为 `.overview-failures-meta` 容器：保留 `共 N 次失败`（`.overview-failures-total`，danger 色），
+  追加 `.overview-failures-latest`「最近一次 <本地时间>」——取所有原因中最大的 `last_at`（ISO 字符串字典序即时序），无 `last_at` 时不渲染。
+  把第三十九轮的 hover-only chip title 提升为可见摘要（触摸屏无 title tooltip、扫一眼即可见）。
+- CSS：`.overview-failures-meta`（flex wrap、gap 10px）、`.overview-failures-latest`（`--muted`、12px、nowrap）。
+
+### 42.2 测试与验证
+
+- `tests/test_console_overview.py`：该用例 harness 把 `formatTime` 桩替换为 `iso => iso.slice(11, 16)` 以断言具体时间；
+  新增卡头 `最近一次 04:00`、多条取最大 `05:30`、全无 `last_at` 不渲染 `.overview-failures-latest` 三条断言。
+- 全量 **Ran 1571 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  axe 0 违规（总览 light/dark、`/mysearch` light）；Playwright 走查预览（总览 `共 8 次失败 | 最近一次 2026/12/27 16:42:12`、
+  `/mysearch` `最近一次 2026/12/26 17:26:16`、1440 与 390 均无溢出）。
+- 截图：`images/console-after-failures-latest-1440.png`、`images/console-after-failures-latest-mobile-390.png`。
+- 资源版本 `?v=console-redesign-48`。
