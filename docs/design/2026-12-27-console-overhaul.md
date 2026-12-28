@@ -2000,3 +2000,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   **Ran 1629 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查
   预览（当前预览库无诊断样本，使用合成 payload 验证生产加载的 `renderRequestDiagnostics` 输出 outcome / reason 按钮及 onclick）。
 - 资源版本 `?v=console-redesign-81`。
+
+## 92. 第九十一轮（2026-12-29 清晨）：生产 QA v73（诊断分布标签 / 失败日志直达 / Token 端点下钻）
+
+- 生产 QA（`raw/prod_qa_r90.py`，v73）：208 状态 → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+  新增断言：诊断抽屉结果分布 `.tag-button[title="按此结果筛选逻辑请求"]` 存在时 onclick 含 `applyDiagnosticOutcome(`，点击后
+  `#diagnostics-outcome` 等于该标签名；失败原因 `.tag-button[title="按此失败原因筛选逻辑请求"]` 存在时 onclick 含
+  `applyDiagnosticReason(`，点击后 `#diagnostics-q` 等于该原因（当前生产样本无失败原因标签，条件分支自动跳过）；其余沿用
+  v72（诊断「失败日志」、Token 最近调用端点下钻、每页条数、导出 reason、精确原因下钻、失败原因 chip、备份列表、自动刷新间隔等）。
+- 无代码改动；资源版本保持 `?v=console-redesign-81`。
