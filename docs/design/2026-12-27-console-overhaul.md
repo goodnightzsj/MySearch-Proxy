@@ -1302,3 +1302,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `/mysearch` `最近一次 2026/12/26 17:26:16`、1440 与 390 均无溢出）。
 - 截图：`images/console-after-failures-latest-1440.png`、`images/console-after-failures-latest-mobile-390.png`。
 - 资源版本 `?v=console-redesign-48`。
+
+## 43. 本窗口（2026-12-28 16:37–20:37）收尾汇总
+
+- 十四轮（第二十七至四十轮）全部提交 `main`、推送并部署生产，生产 revision 依次
+  `7b4e2a6 → c108bfe → 605383a → a542dba → 49071ae → d646e09 → ed53f2b → a0a6a74 → 339db7e → 9e9021b → d567dde → e221a5b → 8fa4542 → 29e2ec4`。
+- 交付：延迟可见性（构成卡 p50 + 最近调用「偏慢」标记）、调用构成三维度（服务 / 端点 / Token + 环比 + p50）、
+  `/mysearch` 上游分布卡、命令面板「切换构成维度」「回到页面顶部」、provider / Social / 接入台失败原因卡、
+  失败原因 chip 服务名兜底与「最近一次」时间（tooltip + 卡头可见摘要）、usage_logs 过滤语义收口为单一 helper、
+  悬浮回到顶部按钮、设置弹窗「重置界面偏好」、112 状态生产 QA 与空库审计。
+- 最终状态：`main` = `29e2ec4`，资源版本 `?v=console-redesign-48`，全量 **Ran 1571 tests OK**，`ui_sweep.py` 150/150，
+  axe 0 违规；生产 `mysearch-stack` revision `29e2ec4`、restart0，v48 生产 QA 112 状态 0 问题 0 pageerror。
+- 部署事故记录：第三十七轮（~8 分钟）与第三十九轮（~12 分钟）`docker stop` 在 122 宿主 Docker daemon 停滞，脚本未中断并自行完成；
+  见 `raw/deploy-d567dde.md`、`raw/deploy-8fa4542.md` 与记忆 `deploy_docker_stop_stall_20261228.md`。
