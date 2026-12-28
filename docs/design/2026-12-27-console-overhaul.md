@@ -1159,3 +1159,23 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 截图：`images/console-after-workspace-failures-1440.png`、`images/console-after-mysearch-failures-1440.png`。
 - 资源版本 `?v=console-redesign-42`。
 
+## 35. 第三十三轮（2026-12-28 傍晚）：失败 chip 服务名兜底 + 全站生产 QA 复扫
+
+### 35.1 前端
+
+- `renderUsageFailures` 服务名兜底顺序改为 `USAGE_MIX_META[service]?.label || WORKSPACE_META[service]?.label || service || '未知'`：
+  生产 `EXA_ENABLED` 未开启时 Exa 工作台被隐藏，原兜底让失败 chip 显示小写 `exa`，现统一显示 `Exa`。
+- `tests/test_console_overview.py` 的 `test_failures_renderer_modes_for_workspace_and_mysearch` 追加 `delete WORKSPACE_META.exa` 断言：
+  标签仍为 `Exa`，chip 为只读 span。
+
+### 35.2 全站生产 QA 复扫（`raw/prod_qa_r33.py`）
+
+- 112 个状态：console 9 视图 × 1440/390 × light/dark、总览趋势 daily/hourly、调用构成 service/endpoint/token、
+  趋势与热力图数据表展开态、命令面板、快捷键说明、设置弹窗 3 tab、请求诊断；`/mysearch` 3 tab × daily/hourly × 数据表展开态。
+- axe-core：overview（数据表展开、hourly、mix token、mix endpoint）+ tavily / firecrawl / social 概览 + `/mysearch` × light/dark。
+- 结果：0 溢出、0 异常文本（undefined/NaN/[object Object]）、0 pageerror、axe 0 违规；预览先跑一遍 112/112 通过，生产部署后复跑通过。
+
+### 35.3 资源版本
+
+- `?v=console-redesign-43`；全量 **Ran 1564 tests OK**。
+

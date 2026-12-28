@@ -5101,7 +5101,7 @@ function renderUsageFailures(containerId, failureData, options = {}) {
         ${reasons.map((item) => {
           const service = String(item.service || '');
           const target = service === 'mysearch' ? 'social' : service;
-          const label = service === 'mysearch' ? 'Social / X' : (WORKSPACE_META[service]?.label || service || '未知');
+          const label = service === 'mysearch' ? 'Social / X' : (USAGE_MIX_META[service]?.label || WORKSPACE_META[service]?.label || service || '未知');
           const content = `<span class="overview-failure-service">${escapeHtml(label)}</span>
             <span class="overview-failure-reason mono">${escapeHtml(item.reason || 'unknown')}</span>
             <span class="overview-failure-count">×${fmtNum(item.count)}</span>`;

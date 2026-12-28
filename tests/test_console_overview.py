@@ -317,6 +317,13 @@ assert.ok(html.includes('>Social / X</span>') && html.includes('unknown'));
 renderUsageFailures('box', {hours: 168, total: 0, reasons: []});
 assert.equal(elements.box.innerHTML, '', 'empty reasons clears the container');
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+
+delete WORKSPACE_META.exa;
+renderUsageFailures('box', data);
+html = elements.box.innerHTML;
+assert.ok(html.includes('>Exa</span>'), 'label still comes from USAGE_MIX_META when exa workspace is hidden');
+assert.ok(!html.includes("setActiveService('exa')"), 'hidden workspace chip is a plain span');
+assert.ok(html.includes("setActiveService('social')"));
 """,
             harness=harness,
         )
