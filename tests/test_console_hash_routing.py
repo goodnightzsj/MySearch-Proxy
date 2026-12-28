@@ -194,12 +194,16 @@ assert.deepEqual(parseLogsHash('#/logs?hours=720&service=tavily&result=failed&q=
 });
 assert.deepEqual(parseLogsHash('#/logs?hours=48&service=nope&result=all&sort=newest&page=1&token_id=abc&q=%20'), {});
 assert.deepEqual(parseLogsHash('#/logs?hours=1&service=mysearch&result=success'), {hours: 1, service: 'mysearch', result: 'success'});
+assert.deepEqual(parseLogsHash('#/logs?result=failed&reason=rate_limited'), {result: 'failed', reason: 'rate_limited'});
+assert.deepEqual(parseLogsHash('#/logs?reason=%20'), {});
 assert.equal(parseLogsHash('#/tavily'), null);
 assert.equal(parseLogsHash('#/logs/extra'), null);
 assert.equal(parseLogsHash(''), null);
 assert.equal(buildLogsHash(), '#/logs?hours=720&service=tavily&result=failed&q=rate_limited&sort=slowest&page=3&token_id=7&endpoint=%2Fapi%2Fsearch');
-globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: ''};
+globalThis.globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all');
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'failed', reason: 'rate_limited', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: ''};
+assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=failed&reason=rate_limited');
 """)
 
     def test_sync_logs_hash_and_restore_page_hash(self) -> None:

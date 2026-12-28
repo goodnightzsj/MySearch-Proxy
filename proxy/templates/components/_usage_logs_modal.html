@@ -35,6 +35,11 @@
           <option value="failed">失败</option>
         </select>
       </label>
+      <label for="usage-logs-reason">失败原因
+        <select id="usage-logs-reason" onchange="applyUsageLogsFilters()">
+          <option value="">全部原因</option>
+        </select>
+      </label>
       <label for="usage-logs-sort">排序
         <select id="usage-logs-sort" onchange="applyUsageLogsFilters()">
           <option value="newest">最新优先</option>

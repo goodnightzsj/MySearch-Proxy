@@ -1704,3 +1704,21 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `#/logs?hours=168&service=all&result=failed` 且 toast「已复制当前视图链接」；Token 抽屉点「查看失败日志」后
   `usageLogsState.tokenId/result=tokenId/failed`、hash 含 `result=failed&token_id=`）。
 - 资源版本 `?v=console-redesign-66`。
+
+## 70. 第六十九轮（2026-12-29 凌晨）：调用日志失败原因精确筛选（`reason` 下拉）
+
+- 后端：`get_usage_logs_page(..., reason=None)` 增 `failure_reason` 精确过滤（可与 service / result / token_id / endpoint / q 叠加）；
+  响应新增 `reasons`：当前 `hours` / `service` / `token_id` / `endpoint` 范围内出现过的非空 `failure_reason` 及次数
+  （按次数倒序、原因名升序，最多 50 个；不受 `result` / `q` / `reason` 影响，供下拉稳定展示）。
+  `GET /api/usage/logs` 增 `reason` 参数并回显（空串表示不过滤）。
+- 前端：弹层筛选栏「结果」后新增「失败原因」下拉 `#usage-logs-reason`（默认「全部原因」）；`usageLogsState` 增 `reason`，
+  `usageLogsQueryString` 带 `reason`；`renderUsageLogsReasons(reasons)` 在每次加载后重建选项（`reason (次数)`），当前值不在
+  列表中时保留一项；`applyUsageLogsFilters` 读取下拉；`resetUsageLogsFilters` 清空；深链 `parseLogsHash` / `buildLogsHash`
+  支持 `reason`（`result` 之后、`q` 之前）。
+- 测试：`tests/test_usage_logs_page.py` 新增 `test_reason_filter_and_reasons_list`（精确匹配 / 非子串 / 服务范围 / 忽略 result
+  与 reason 的 reasons 列表）与端点 `reason` 回显 / `reasons` 断言；`tests/test_console_usage_logs.py` 新增
+  `test_reason_filter_dropdown_and_hash`（请求 / 下拉选项 / 切换 / 重置 / hash）并更新 reset 状态断言；`test_console_hash_routing.py`
+  补 `reason` 解析 / 构建断言；全量 **Ran 1620 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、
+  `ui_sweep.py` 150/150；Playwright 走查预览（720h 失败日志下拉含 `rate_limited (1)`；选中后请求带 `reason=rate_limited`、
+  hash 同步、可见行原因一致；冷深链 `#/logs?hours=720&result=failed&reason=rate_limited` 还原下拉与状态；重置清空下拉与 hash）。
+- 资源版本 `?v=console-redesign-67`。

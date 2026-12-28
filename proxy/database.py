@@ -1443,7 +1443,7 @@ def _usage_logs_like_pattern(value):
 
 
 def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newest", page=1, page_size=50,
-                        token_id=None, endpoint=None):
+                        token_id=None, endpoint=None, reason=None):
     """分页浏览 usage_logs 明细（控制台「调用日志」），按时间倒序或耗时倒序。
 
     过滤语义与 export_usage_logs 对齐：service=None/""/"all" 不过滤；"social" 取
@@ -1451,9 +1451,12 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     通用 Token 的记录（含这些 Token 的任意上游 service 行）；tavily / firecrawl / exa
     按 service 精确过滤。result: None/""/"all" 全部，"success" 只取成功，"failed" 只取
     失败。q 为可选子串，不区分大小写匹配 endpoint 或 failure_reason（LIKE 通配符按字面
-    匹配）。token_id 精确过滤某个 Token（可与 service 组合）；endpoint 精确过滤某个端点。
+    匹配）。token_id 精确过滤某个 Token（可与 service 组合）；endpoint 精确过滤某个端点；
+    reason 精确过滤某个 failure_reason（可与其余过滤叠加）。reasons 返回当前时间 / 服务 /
+    token_id / endpoint 范围内出现过的非空失败原因及次数（按次数倒序，最多 50 个；不受
+    result / q / reason 影响，供筛选下拉稳定展示）。
     sort: "newest"（id 倒序）或 "slowest"（latency_ms 倒序，无耗时排最后）。
-    返回 {"hours", "total", "page", "page_size", "pages", "rows", "p95_ms"}；page 越界会被夹到
+    返回 {"hours", "total", "page", "page_size", "pages", "rows", "p95_ms", "reasons"}；page 越界会被夹到
     [1, pages]，pages 至少为 1；rows 字段与 get_recent_usage_logs 相同，不含凭证与请求内容；
     p95_ms 是当前过滤条件下全部记录（不受分页截断）的耗时 p95，无耗时数据为 None。
     """
@@ -1483,7 +1486,10 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         where_sql, params = _usage_filter_sql(since, normalized_service, alias="u")
     else:
         where_sql, params = _usage_filter_sql(since, alias="u")
+    params = list(params)
     filters = [where_sql]
+    scope_filters = [where_sql]
+    scope_params = list(params)
     if normalized_result == "success":
         filters.append("u.success = 1")
     elif normalized_result == "failed":
@@ -1491,15 +1497,23 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     if token_id is not None:
         filters.append("u.token_id = ?")
         params.append(int(token_id))
+        scope_filters.append("u.token_id = ?")
+        scope_params.append(int(token_id))
     endpoint_filter = str(endpoint or "").strip()
     if endpoint_filter:
         filters.append("u.endpoint = ?")
         params.append(endpoint_filter)
+        scope_filters.append("u.endpoint = ?")
+        scope_params.append(endpoint_filter)
     keyword = str(q or "").strip()
     if keyword:
         pattern = _usage_logs_like_pattern(keyword)
         filters.append("(COALESCE(u.failure_reason, '') LIKE ? ESCAPE '\\' OR COALESCE(u.endpoint, '') LIKE ? ESCAPE '\\')")
         params.extend([pattern, pattern])
+    reason_filter = str(reason or "").strip()
+    if reason_filter:
+        filters.append("u.failure_reason = ?")
+        params.append(reason_filter)
     where = " WHERE " + " AND ".join(filters)
     total = int(conn.execute("SELECT COUNT(*) FROM usage_logs u" + where, params).fetchone()[0] or 0)
     latency_rows = conn.execute(
@@ -1521,6 +1535,12 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         " LIMIT ? OFFSET ?",
         params + [page_size, (page - 1) * page_size],
     ).fetchall()
+    reason_rows = conn.execute(
+        "SELECT u.failure_reason AS reason, COUNT(*) AS count FROM usage_logs u"
+        " WHERE " + " AND ".join(scope_filters + ["COALESCE(u.failure_reason, '') != ''"]) +
+        " GROUP BY u.failure_reason ORDER BY COUNT(*) DESC, u.failure_reason ASC LIMIT 50",
+        scope_params,
+    ).fetchall()
     return {
         "hours": hours,
         "total": total,
@@ -1528,6 +1548,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         "page_size": page_size,
         "pages": pages,
         "p95_ms": p95_ms,
+        "reasons": [{"reason": row["reason"], "count": int(row["count"])} for row in reason_rows],
         "rows": [
             {
                 "id": row["id"],

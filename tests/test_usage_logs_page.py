@@ -147,6 +147,32 @@ class UsageLogsPageTests(unittest.TestCase):
         )
         self.assertEqual(self.db.get_usage_logs_page(q="nomatch")["total"], 0)
 
+    def test_reason_filter_and_reasons_list(self) -> None:
+        self._log("firecrawl", 0, self.now - timedelta(hours=5), endpoint="v2/search", failure_reason="rate_limited")
+        self._log("firecrawl", 0, self.now - timedelta(hours=4), endpoint="v2/search", failure_reason="rate_limited")
+        self._log("tavily", 0, self.now - timedelta(hours=3), endpoint="search", failure_reason="rate_limited")
+        self._log("mysearch", 0, self.now - timedelta(hours=2), endpoint="/api/search", failure_reason="upstream_error")
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="search")
+
+        all_rows = self.db.get_usage_logs_page()
+        self.assertEqual(
+            all_rows["reasons"],
+            [{"reason": "rate_limited", "count": 3}, {"reason": "upstream_error", "count": 1}],
+        )
+        exact = self.db.get_usage_logs_page(reason="rate_limited")
+        self.assertEqual(exact["total"], 3)
+        self.assertEqual({row["failure_reason"] for row in exact["rows"]}, {"rate_limited"})
+        self.assertEqual(exact["reasons"], all_rows["reasons"], "reasons list ignores the active reason filter")
+        self.assertEqual(self.db.get_usage_logs_page(reason="rate")["total"], 0, "reason is an exact match")
+        scoped = self.db.get_usage_logs_page(service="firecrawl", reason="rate_limited")
+        self.assertEqual(scoped["total"], 2)
+        self.assertEqual(scoped["reasons"], [{"reason": "rate_limited", "count": 2}])
+        by_result = self.db.get_usage_logs_page(result="success")
+        self.assertEqual(by_result["total"], 1)
+        self.assertEqual(by_result["reasons"], all_rows["reasons"], "reasons list ignores the result filter")
+        combined = self.db.get_usage_logs_page(service="tavily", reason="upstream_error")
+        self.assertEqual(combined["total"], 0)
+
     def test_slowest_sort_puts_null_latency_last(self) -> None:
         self._log("tavily", 1, self.now - timedelta(hours=4), endpoint="a", latency=100)
         self._log("tavily", 1, self.now - timedelta(hours=3), endpoint="b", latency=900)
@@ -257,6 +283,11 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["service"], "all")
         self.assertEqual(payload["result"], "all")
         self.assertEqual(payload["sort"], "newest")
+        self.assertEqual(payload["reason"], "")
+        self.assertEqual(
+            payload["reasons"],
+            [{"reason": "rate_limited", "count": 1}, {"reason": "upstream_error", "count": 1}],
+        )
         self.assertEqual(
             set(payload["rows"][0]),
             {"id", "service", "endpoint", "success", "latency_ms", "created_at",
@@ -277,6 +308,11 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         searched = (await self._get("/api/usage/logs?q=rate", headers)).json()
         self.assertEqual(searched["q"], "rate")
         self.assertEqual([row["endpoint"] for row in searched["rows"]], ["v2/search"])
+
+        by_reason = (await self._get("/api/usage/logs?reason=upstream_error", headers)).json()
+        self.assertEqual(by_reason["reason"], "upstream_error")
+        self.assertEqual([row["endpoint"] for row in by_reason["rows"]], ["/api/search"])
+        self.assertEqual(len(by_reason["reasons"]), 2, "reasons list stays scoped to hours/service/token/endpoint only")
 
         mysearch = (await self._get("/api/usage/logs?service=mysearch", headers)).json()
         self.assertEqual(mysearch["service"], "mysearch")

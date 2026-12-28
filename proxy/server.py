@@ -2829,6 +2829,7 @@ async def usage_logs_page(
     page_size: int = USAGE_LOGS_PAGE_SIZE_DEFAULT,
     token_id: int | None = None,
     endpoint: str = "",
+    reason: str = "",
     _=Depends(verify_admin),
 ):
     """分页浏览 usage_logs 明细（控制台「调用日志」）；service 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
@@ -2842,6 +2843,7 @@ async def usage_logs_page(
     if normalized_sort not in USAGE_LOGS_SORT_VALUES:
         raise HTTPException(status_code=400, detail="unsupported sort")
     endpoint_filter = (endpoint or "").strip()
+    reason_filter = (reason or "").strip()
     payload = db.get_usage_logs_page(
         hours=max(1, min(int(hours), db.USAGE_LOGS_PAGE_HOURS_MAX)),
         service=normalized or None,
@@ -2852,6 +2854,7 @@ async def usage_logs_page(
         page_size=max(1, min(int(page_size), db.USAGE_LOGS_PAGE_SIZE_MAX)),
         token_id=token_id,
         endpoint=endpoint_filter or None,
+        reason=reason_filter or None,
     )
     payload.update({
         "service": normalized or "all",
@@ -2860,6 +2863,7 @@ async def usage_logs_page(
         "sort": normalized_sort,
         "token_id": token_id,
         "endpoint": endpoint_filter,
+        "reason": reason_filter,
     })
     return payload
 

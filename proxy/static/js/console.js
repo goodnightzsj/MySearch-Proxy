@@ -852,6 +852,8 @@ function parseLogsHash(hash) {
   if (USAGE_LOGS_SERVICE_VALUES.includes(service)) options.service = service;
   const result = params.get('result') || '';
   if (result === 'failed' || result === 'success') options.result = result;
+  const reason = (params.get('reason') || '').trim();
+  if (reason) options.reason = reason;
   const q = (params.get('q') || '').trim();
   if (q) options.q = q;
   if (params.get('sort') === 'slowest') options.sort = 'slowest';
@@ -869,6 +871,7 @@ function buildLogsHash() {
   params.set('hours', String(usageLogsState.hours || 168));
   params.set('service', usageLogsState.service || 'all');
   params.set('result', usageLogsState.result || 'all');
+  if (usageLogsState.reason) params.set('reason', usageLogsState.reason);
   if (usageLogsState.q) params.set('q', usageLogsState.q);
   if (usageLogsState.sort === 'slowest') params.set('sort', 'slowest');
   if (usageLogsState.page > 1) params.set('page', String(usageLogsState.page));
@@ -5469,7 +5472,7 @@ function renderRecentUsage(service, recent) {
 const USAGE_LOGS_PAGE_SIZE = 50;
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
 let usageLogsGeneration = 0;
 
 function usageLogsDefaultService() {
@@ -5552,6 +5555,7 @@ function resetUsageLogsFilters() {
     hours: 168,
     service: usageLogsDefaultService(),
     result: 'all',
+    reason: '',
     q: '',
     sort: 'newest',
     page: 1,
@@ -5565,6 +5569,7 @@ function resetUsageLogsFilters() {
   setValue('usage-logs-hours', String(usageLogsState.hours));
   setValue('usage-logs-service', usageLogsState.service);
   setValue('usage-logs-result', usageLogsState.result);
+  setValue('usage-logs-reason', '');
   setValue('usage-logs-sort', usageLogsState.sort);
   setValue('usage-logs-q', '');
   renderUsageLogsScope();
@@ -5576,6 +5581,7 @@ function usageLogsQueryString() {
   params.set('hours', String(usageLogsState.hours));
   params.set('service', usageLogsState.service || 'all');
   params.set('result', usageLogsState.result || 'all');
+  if (usageLogsState.reason) params.set('reason', usageLogsState.reason);
   if (usageLogsState.q) params.set('q', usageLogsState.q);
   params.set('sort', usageLogsState.sort || 'newest');
   if (usageLogsState.tokenId !== null && usageLogsState.tokenId !== undefined) {
@@ -5599,6 +5605,7 @@ function openUsageLogs(options = {}) {
     hours: USAGE_LOGS_HOURS_OPTIONS.includes(requestedHours) ? requestedHours : 168,
     service: options.service || usageLogsDefaultService(),
     result: options.result === 'failed' || options.result === 'success' ? options.result : 'all',
+    reason: String(options.reason || '').trim(),
     q: options.q || '',
     sort: options.sort === 'slowest' ? 'slowest' : 'newest',
     page: Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1,
@@ -5616,6 +5623,8 @@ function openUsageLogs(options = {}) {
   setValue('usage-logs-result', usageLogsState.result);
   setValue('usage-logs-sort', usageLogsState.sort);
   setValue('usage-logs-q', usageLogsState.q);
+  const reasonSelect = document.getElementById('usage-logs-reason');
+  if (reasonSelect) reasonSelect.value = usageLogsState.reason;
   renderUsageLogsScope();
   shell.classList.remove('hidden');
   syncOverlayState();
@@ -5638,6 +5647,7 @@ function applyUsageLogsFilters() {
   usageLogsState.hours = USAGE_LOGS_HOURS_OPTIONS.includes(hours) ? hours : 168;
   usageLogsState.service = PAGE_KIND === 'mysearch' ? 'mysearch' : read('usage-logs-service', 'all');
   usageLogsState.result = read('usage-logs-result', 'all');
+  usageLogsState.reason = String(read('usage-logs-reason', '')).trim();
   usageLogsState.sort = read('usage-logs-sort', 'newest') === 'slowest' ? 'slowest' : 'newest';
   usageLogsState.q = String(read('usage-logs-q', '')).trim();
   usageLogsState.page = 1;
@@ -5659,6 +5669,7 @@ async function loadUsageLogs() {
     if (generation !== usageLogsGeneration) return;
     usageLogsState.page = Number(payload.page) || 1;
     renderUsageLogs(payload);
+    renderUsageLogsReasons(payload.reasons);
     syncLogsHash();
     setStatus('usage-logs-status', Number(payload.total) > 0 ? `共 ${fmtNum(payload.total)} 条记录。` : '当前筛选没有记录。');
   } catch (error) {
@@ -5667,6 +5678,26 @@ async function loadUsageLogs() {
   } finally {
     if (generation === usageLogsGeneration && body) body.setAttribute('aria-busy', 'false');
   }
+}
+
+function renderUsageLogsReasons(reasons) {
+  const select = document.getElementById('usage-logs-reason');
+  if (!select) return;
+  const current = usageLogsState.reason || '';
+  const items = Array.isArray(reasons) ? reasons : [];
+  const options = ['<option value="">全部原因</option>'];
+  const seen = new Set();
+  items.forEach((item) => {
+    const reason = String(item?.reason || '');
+    if (!reason || seen.has(reason)) return;
+    seen.add(reason);
+    options.push(`<option value="${escapeHtml(reason)}">${escapeHtml(reason)} (${fmtNum(item.count || 0)})</option>`);
+  });
+  if (current && !seen.has(current)) {
+    options.push(`<option value="${escapeHtml(current)}">${escapeHtml(current)}</option>`);
+  }
+  select.innerHTML = options.join('');
+  select.value = current;
 }
 
 function renderUsageLogs(payload) {

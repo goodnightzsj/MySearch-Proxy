@@ -26,7 +26,7 @@ const USAGE_MIX_META = {
 };
 const USAGE_LOGS_PAGE_SIZE = 50;
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
 let usageLogsGeneration = 0;
 let latestServices = {};
 let latestMySearch = {};
@@ -82,6 +82,7 @@ elements['usage-logs-scope'] = makeEl('usage-logs-scope', {classes: ['hidden']})
 elements['usage-logs-hours'] = makeEl('usage-logs-hours', {value: '168'});
 elements['usage-logs-service'] = makeEl('usage-logs-service', {value: 'all'});
 elements['usage-logs-result'] = makeEl('usage-logs-result', {value: 'all'});
+elements['usage-logs-reason'] = makeEl('usage-logs-reason', {value: ''});
 elements['usage-logs-sort'] = makeEl('usage-logs-sort', {value: 'newest'});
 elements['usage-logs-q'] = makeEl('usage-logs-q', {value: ''});
 elements['usage-logs-status'] = makeEl('usage-logs-status');
@@ -108,6 +109,7 @@ FUNCTIONS = (
     "setUsageLogsPage",
     "loadUsageLogs",
     "renderUsageLogs",
+    "renderUsageLogsReasons",
     "resetUsageLogsFilters",
     "parseLogsHash",
     "buildLogsHash",
@@ -408,12 +410,13 @@ resetUsageLogsFilters();
 await flush();
 const query = apiCalls[apiCalls.length - 1][1];
 assert.equal(query, '/api/usage/logs?hours=168&service=tavily&result=all&sort=newest&page=1&page_size=50', 'reset restores defaults and clears q/token/endpoint');
-assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' });
+assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', reason: '', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' });
 assert.equal(elements['usage-logs-hours'].value, '168');
 assert.equal(elements['usage-logs-service'].value, 'tavily');
 assert.equal(elements['usage-logs-result'].value, 'all');
 assert.equal(elements['usage-logs-sort'].value, 'newest');
 assert.equal(elements['usage-logs-q'].value, '');
+assert.equal(elements['usage-logs-reason'].value, '');
 assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), true, 'scope chips cleared');
 
 setPageKind('mysearch');
@@ -423,6 +426,40 @@ resetUsageLogsFilters();
 await flush();
 assert.equal(usageLogsState.service, 'mysearch', 'mysearch page resets to mysearch scope');
 assert.ok(apiCalls[apiCalls.length - 1][1].includes('service=mysearch'));
+""")
+
+    def test_reason_filter_dropdown_and_hash(self) -> None:
+        self.run_console(r"""
+globalThis.window = {
+  location: {hash: ''},
+  history: {replaceState: (state, title, url) => { window.location.hash = url; }},
+};
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.isShellVisible = id => id === 'usage-logs' && !elements['usage-logs'].classList.contains('hidden');
+apiPayloads.push({hours: 168, total: 7, page: 1, page_size: 50, pages: 1, service: 'all', result: 'failed', reason: 'rate_limited', q: '', sort: 'newest',
+  reasons: [{reason: 'rate_limited', count: 5}, {reason: 'timeout', count: 2}], rows: []});
+openUsageLogs({ result: 'failed', reason: 'rate_limited' });
+await flush();
+const query = apiCalls[apiCalls.length - 1][1];
+assert.ok(query.includes('result=failed&reason=rate_limited'), query);
+assert.equal(elements['usage-logs-reason'].value, 'rate_limited');
+assert.ok(elements['usage-logs-reason'].innerHTML.includes('<option value="rate_limited">rate_limited (5)</option>'));
+assert.ok(elements['usage-logs-reason'].innerHTML.includes('<option value="timeout">timeout (2)</option>'));
+assert.equal(window.location.hash, '#/logs?hours=168&service=all&result=failed&reason=rate_limited');
+
+elements['usage-logs-reason'].value = 'timeout';
+apiPayloads.push({hours: 168, total: 2, page: 1, page_size: 50, pages: 1, service: 'all', result: 'failed', reason: 'timeout', q: '', sort: 'newest',
+  reasons: [{reason: 'rate_limited', count: 5}, {reason: 'timeout', count: 2}], rows: []});
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.reason, 'timeout');
+assert.ok(apiCalls[apiCalls.length - 1][1].includes('reason=timeout'));
+
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', reasons: [], rows: []});
+resetUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.reason, '');
+assert.equal(elements['usage-logs-reason'].value, '');
 """)
 
     def test_one_hour_range_option(self) -> None:
@@ -485,6 +522,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
             'data-overlay-autofocus="true"',
             'onclick="closeUsageLogs()"',
             'id="usage-logs-hours"', '<option value="1">近 1 小时</option>', 'id="usage-logs-service"', 'id="usage-logs-result"',
+            'id="usage-logs-reason" onchange="applyUsageLogsFilters()"', '<option value="">全部原因</option>',
             'id="usage-logs-sort"', 'id="usage-logs-q"', 'id="usage-logs-body"',
             'id="usage-logs-prev"', 'id="usage-logs-next"', 'id="usage-logs-export"',
             'id="usage-logs-scope" class="usage-logs-scope hidden"',
