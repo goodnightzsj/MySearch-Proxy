@@ -868,6 +868,8 @@ function parseLogsHash(hash) {
   if (params.get('sort') === 'slowest') options.sort = 'slowest';
   const page = Number(params.get('page'));
   if (Number.isInteger(page) && page > 1) options.page = page;
+  const pageSize = Number(params.get('page_size'));
+  if (USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(pageSize)) options.pageSize = pageSize;
   const tokenId = Number(params.get('token_id'));
   if (Number.isInteger(tokenId) && tokenId > 0) options.tokenId = tokenId;
   const endpoint = (params.get('endpoint') || '').trim();
@@ -884,6 +886,9 @@ function buildLogsHash() {
   if (usageLogsState.q) params.set('q', usageLogsState.q);
   if (usageLogsState.sort === 'slowest') params.set('sort', 'slowest');
   if (usageLogsState.page > 1) params.set('page', String(usageLogsState.page));
+  if (usageLogsState.pageSize && usageLogsState.pageSize !== USAGE_LOGS_PAGE_SIZE) {
+    params.set('page_size', String(usageLogsState.pageSize));
+  }
   if (usageLogsState.tokenId !== null && usageLogsState.tokenId !== undefined) {
     params.set('token_id', String(usageLogsState.tokenId));
   }
@@ -5487,9 +5492,10 @@ function renderRecentUsage(service, recent) {
 }
 
 const USAGE_LOGS_PAGE_SIZE = 50;
+const USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: '' };
 let usageLogsGeneration = 0;
 
 function usageLogsDefaultService() {
@@ -5576,6 +5582,7 @@ function resetUsageLogsFilters() {
     q: '',
     sort: 'newest',
     page: 1,
+    pageSize: USAGE_LOGS_PAGE_SIZE,
     tokenId: null,
     endpoint: '',
   };
@@ -5588,6 +5595,7 @@ function resetUsageLogsFilters() {
   setValue('usage-logs-result', usageLogsState.result);
   setValue('usage-logs-reason', '');
   setValue('usage-logs-sort', usageLogsState.sort);
+  setValue('usage-logs-page-size', String(usageLogsState.pageSize));
   setValue('usage-logs-q', '');
   renderUsageLogsScope();
   loadUsageLogs();
@@ -5606,7 +5614,7 @@ function usageLogsQueryString() {
   }
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   params.set('page', String(usageLogsState.page || 1));
-  params.set('page_size', String(USAGE_LOGS_PAGE_SIZE));
+  params.set('page_size', String(usageLogsState.pageSize || USAGE_LOGS_PAGE_SIZE));
   return params.toString();
 }
 
@@ -5626,6 +5634,7 @@ function openUsageLogs(options = {}) {
     q: options.q || '',
     sort: options.sort === 'slowest' ? 'slowest' : 'newest',
     page: Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1,
+    pageSize: USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(Number(options.pageSize)) ? Number(options.pageSize) : USAGE_LOGS_PAGE_SIZE,
     tokenId,
     endpoint: String(options.endpoint || '').trim(),
   };
@@ -5640,6 +5649,7 @@ function openUsageLogs(options = {}) {
   setValue('usage-logs-result', usageLogsState.result);
   setValue('usage-logs-sort', usageLogsState.sort);
   setValue('usage-logs-q', usageLogsState.q);
+  setValue('usage-logs-page-size', String(usageLogsState.pageSize));
   const reasonSelect = document.getElementById('usage-logs-reason');
   if (reasonSelect) reasonSelect.value = usageLogsState.reason;
   renderUsageLogsScope();
@@ -5667,6 +5677,8 @@ function applyUsageLogsFilters() {
   usageLogsState.reason = String(read('usage-logs-reason', '')).trim();
   usageLogsState.sort = read('usage-logs-sort', 'newest') === 'slowest' ? 'slowest' : 'newest';
   usageLogsState.q = String(read('usage-logs-q', '')).trim();
+  const pageSize = Number(read('usage-logs-page-size', String(USAGE_LOGS_PAGE_SIZE)));
+  usageLogsState.pageSize = USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(pageSize) ? pageSize : USAGE_LOGS_PAGE_SIZE;
   usageLogsState.page = 1;
   loadUsageLogs();
 }

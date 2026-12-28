@@ -64,6 +64,12 @@
         <button type="button" class="btn btn-soft btn-sm" id="usage-logs-copy-link" onclick="copyLogsLink()" title="复制当前筛选条件的调用日志链接">复制链接</button>
         <a class="btn btn-soft btn-sm" id="usage-logs-export" href="/api/usage/export.csv?days=7&service=all" download title="按当前时间范围、服务、结果与搜索词导出 CSV（排序不参与导出）">导出 CSV</a>
         <div class="usage-logs-pager">
+          <label class="usage-logs-page-size" for="usage-logs-page-size">每页
+            <select id="usage-logs-page-size" onchange="applyUsageLogsFilters()">
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+            </select>
+          </label>
           <button type="button" class="btn btn-soft btn-sm" id="usage-logs-prev" onclick="setUsageLogsPage(-1)">上一页</button>
           <span id="usage-logs-page-label">第 1 / 1 页</span>
           <button type="button" class="btn btn-soft btn-sm" id="usage-logs-next" onclick="setUsageLogsPage(1)">下一页</button>

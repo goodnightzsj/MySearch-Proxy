@@ -1848,3 +1848,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
     v69（192 态）全部 0 问题 0 pageerror、axe 0 违规。
 - 最终状态：`main` = `3e4d364` + 本轮 docs，资源版本 `?v=console-redesign-72`；生产 `mysearch-stack` 运行 `:latest`
   （revision 本轮 docs 提交，见 `raw/deploy-*.md`）、restart0。
+
+## 80. 第七十九轮（2026-12-29 凌晨）：调用日志每页条数可选（50 / 100）
+
+- 前端：`USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100]`；`usageLogsState` 增 `pageSize`（默认 50）；弹层底栏分页区新增「每页」
+  下拉 `#usage-logs-page-size`（`onchange="applyUsageLogsFilters()"`，切换回第 1 页）；`usageLogsQueryString` 使用
+  `usageLogsState.pageSize`；`openUsageLogs` 接受 `pageSize`（仅 50/100）并同步下拉；`applyUsageLogsFilters` 读取下拉；
+  `resetUsageLogsFilters` 重置为 50；深链 `parseLogsHash` / `buildLogsHash` 支持 `page_size`（仅非 50 写入，`page` 之后、
+  `token_id` 之前）；CSS `.usage-logs-page-size`（紧凑下拉）。
+- 测试：`tests/test_console_usage_logs.py` harness 补 `USAGE_LOGS_PAGE_SIZE_OPTIONS` 与 `#usage-logs-page-size` 元素，
+  `test_logs_hash_sync_and_page_option` 增 `pageSize=100` 请求 / 下拉 / hash 断言与重置回 50 断言，reset 状态与模板断言更新；
+  `tests/test_console_hash_routing.py` 补 `page_size` 解析 / 构建断言；全量 **Ran 1622 tests OK**；`ruff check .`、
+  `node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查预览（下拉含 50/100；选 100 后请求
+  `page_size=100`、摘要「每页 100 条」、100 行、hash 含 `page_size=100`；冷深链 `#/logs?hours=720&result=failed&page_size=100`
+  还原下拉与状态；重置回 50 且 hash 去掉 `page_size`）。
+- 资源版本 `?v=console-redesign-73`。

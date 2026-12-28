@@ -187,6 +187,8 @@ assert.equal(parseQuickstartHash('#/install/extra'), 'install');
         self.run_console(r"""
 globalThis.USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.USAGE_LOGS_PAGE_SIZE = 50;
+globalThis.USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 globalThis.usageLogsState = {hours: 720, service: 'tavily', result: 'failed', q: 'rate_limited', sort: 'slowest', page: 3, tokenId: 7, endpoint: '/api/search'};
 assert.deepEqual(parseLogsHash('#/logs'), {});
 assert.deepEqual(parseLogsHash('#/logs?hours=720&service=tavily&result=failed&q=rate_limited&sort=slowest&page=3&token_id=7&endpoint=%2Fapi%2Fsearch'), {
@@ -196,6 +198,8 @@ assert.deepEqual(parseLogsHash('#/logs?hours=48&service=nope&result=all&sort=new
 assert.deepEqual(parseLogsHash('#/logs?hours=1&service=mysearch&result=success'), {hours: 1, service: 'mysearch', result: 'success'});
 assert.deepEqual(parseLogsHash('#/logs?result=failed&reason=rate_limited'), {result: 'failed', reason: 'rate_limited'});
 assert.deepEqual(parseLogsHash('#/logs?reason=%20'), {});
+assert.deepEqual(parseLogsHash('#/logs?page_size=100'), {pageSize: 100});
+assert.deepEqual(parseLogsHash('#/logs?page_size=500'), {});
 assert.equal(parseLogsHash('#/tavily'), null);
 assert.equal(parseLogsHash('#/logs/extra'), null);
 assert.equal(parseLogsHash(''), null);
@@ -204,12 +208,18 @@ globalThis.globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'failed', reason: 'rate_limited', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=failed&reason=rate_limited');
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 100, tokenId: null, endpoint: ''};
+assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&page_size=100');
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: ''};
+assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all');
 """)
 
     def test_sync_logs_hash_and_restore_page_hash(self) -> None:
         self.run_console(r"""
 globalThis.USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.USAGE_LOGS_PAGE_SIZE = 50;
+globalThis.USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'failed', q: '', sort: 'newest', page: 2, tokenId: null, endpoint: ''};
 globalThis.logsVisible = false;
 globalThis.isShellVisible = id => id === 'usage-logs' && logsVisible;
@@ -236,6 +246,8 @@ assert.deepEqual(historyCalls, [['replace', '#/tavily']], 'closing restores the 
         self.run_console(r"""
 globalThis.USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.USAGE_LOGS_PAGE_SIZE = 50;
+globalThis.USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 globalThis.logsVisible = false;
 globalThis.isShellVisible = id => id === 'usage-logs' && logsVisible;
 globalThis.opened = [];

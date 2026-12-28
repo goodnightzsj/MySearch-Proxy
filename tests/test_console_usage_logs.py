@@ -25,8 +25,9 @@ const USAGE_MIX_META = {
   mysearch: {label: 'MySearch', target: ''},
 };
 const USAGE_LOGS_PAGE_SIZE = 50;
+const USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: '' };
 let usageLogsGeneration = 0;
 let latestServices = {};
 let latestMySearch = {};
@@ -85,6 +86,7 @@ elements['usage-logs-result'] = makeEl('usage-logs-result', {value: 'all'});
 elements['usage-logs-reason'] = makeEl('usage-logs-reason', {value: ''});
 elements['usage-logs-sort'] = makeEl('usage-logs-sort', {value: 'newest'});
 elements['usage-logs-q'] = makeEl('usage-logs-q', {value: ''});
+elements['usage-logs-page-size'] = makeEl('usage-logs-page-size', {value: '50'});
 elements['usage-logs-status'] = makeEl('usage-logs-status');
 elements['usage-logs-body'] = makeEl('usage-logs-body');
 elements['usage-logs-summary'] = makeEl('usage-logs-summary');
@@ -410,13 +412,14 @@ resetUsageLogsFilters();
 await flush();
 const query = apiCalls[apiCalls.length - 1][1];
 assert.equal(query, '/api/usage/logs?hours=168&service=tavily&result=all&sort=newest&page=1&page_size=50', 'reset restores defaults and clears q/token/endpoint');
-assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', reason: '', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' });
+assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: '' });
 assert.equal(elements['usage-logs-hours'].value, '168');
 assert.equal(elements['usage-logs-service'].value, 'tavily');
 assert.equal(elements['usage-logs-result'].value, 'all');
 assert.equal(elements['usage-logs-sort'].value, 'newest');
 assert.equal(elements['usage-logs-q'].value, '');
 assert.equal(elements['usage-logs-reason'].value, '');
+assert.equal(elements['usage-logs-page-size'].value, '50');
 assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), true, 'scope chips cleared');
 
 setPageKind('mysearch');
@@ -493,9 +496,19 @@ assert.equal(window.location.hash, '#/logs?hours=720&service=tavily&result=faile
 await copyLogsLink();
 assert.deepEqual(copiedLinks, ['#/logs?hours=720&service=tavily&result=failed&q=rate&sort=slowest&page=3&token_id=7&endpoint=%2Fapi%2Fsearch'], 'copy link copies the synced logs deep link');
 
+apiPayloads.push({hours: 168, total: 120, page: 1, page_size: 100, pages: 2, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ pageSize: 100 });
+await flush();
+assert.equal(usageLogsState.pageSize, 100);
+assert.equal(elements['usage-logs-page-size'].value, '100');
+assert.ok(apiCalls[apiCalls.length - 1][1].includes('page_size=100'), apiCalls[apiCalls.length - 1][1]);
+assert.equal(window.location.hash, '#/logs?hours=168&service=all&result=all&page_size=100');
+
 apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
 resetUsageLogsFilters();
 await flush();
+assert.equal(usageLogsState.pageSize, 50);
+assert.equal(elements['usage-logs-page-size'].value, '50');
 assert.equal(window.location.hash, '#/logs?hours=168&service=all&result=all', 'reset rewrites the hash');
 
 closeUsageLogs();
@@ -524,6 +537,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
             'id="usage-logs-hours"', '<option value="1">近 1 小时</option>', 'id="usage-logs-service"', 'id="usage-logs-result"',
             'id="usage-logs-reason" onchange="applyUsageLogsFilters()"', '<option value="">全部原因</option>',
             'id="usage-logs-sort"', 'id="usage-logs-q"', 'id="usage-logs-body"',
+            'id="usage-logs-page-size" onchange="applyUsageLogsFilters()"', '<option value="100">100</option>',
             'id="usage-logs-prev"', 'id="usage-logs-next"', 'id="usage-logs-export"',
             'id="usage-logs-scope" class="usage-logs-scope hidden"',
             'id="usage-logs-body" class="usage-logs-body" tabindex="0" role="region" aria-label="调用日志列表"',
