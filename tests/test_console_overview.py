@@ -297,7 +297,7 @@ const document = {getElementById: id => elements[id] || null};
             r"""
 const data = {hours: 168, total: 5, reasons: [
   {service: 'exa', reason: 'key_pool_empty', count: 4},
-  {service: 'mysearch', reason: '', count: 1},
+  {service: 'mysearch', reason: '', count: 1, last_at: '2026-12-27T04:00:00Z'},
 ]};
 renderUsageFailures('box', data, {current: 'exa'});
 let html = elements.box.innerHTML;
@@ -306,12 +306,14 @@ assert.equal((html.match(/<button /g) || []).length, 1, 'only the other-service 
 assert.ok(html.includes("setActiveService('social')"));
 assert.ok(!html.includes("setActiveService('exa')"), 'current workspace chip is a plain span');
 assert.ok(html.includes('>Exa</span>') && html.includes('key_pool_empty') && html.includes('×4'));
+assert.ok(html.includes('title="最近一次：12:00"'), 'chip title shows last failure time when last_at is present');
+assert.ok(html.includes('<span class="overview-failure-chip">'), 'exa chip without last_at has no title attribute');
 
 renderUsageFailures('box', data, {consoleLinks: true});
 html = elements.box.innerHTML;
 assert.equal((html.match(/<button /g) || []).length, 0, 'mysearch page chips are links, not buttons');
 assert.ok(html.includes('<a class="overview-failure-chip" href="/#/exa">'));
-assert.ok(html.includes('<a class="overview-failure-chip" href="/#/social">'), 'mysearch failure maps to social');
+assert.ok(html.includes('<a class="overview-failure-chip" href="/#/social" title="最近一次：12:00">'), 'mysearch failure maps to social');
 assert.ok(html.includes('>Social / X</span>') && html.includes('unknown'));
 
 renderUsageFailures('box', {hours: 168, total: 0, reasons: []});

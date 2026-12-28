@@ -1264,3 +1264,22 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（滚动 1200 后命令面板搜「顶部」→ 唯一项 `回到页面顶部` / `滚动到当前页面顶部`，Enter 后 scrollY 0 且面板关闭）。
 - 资源版本 `?v=console-redesign-46`。
 
+## 41. 第三十九轮（2026-12-28 晚上）：失败原因 chip 显示最近一次失败时间
+
+### 41.1 后端
+
+- `db.get_usage_failures` 的 reasons 每项新增 `last_at`：`strftime('%Y-%m-%dT%H:%M:%SZ', MAX(created_at))`（该组窗口内最近一次失败的 ISO UTC 时间）。
+
+### 41.2 前端
+
+- `renderUsageFailures` 在 `item.last_at` 存在时给 chip 加 `title="最近一次：<formatTime(last_at)>"`（本地时区；span / a / button 三种形态都带）；无 `last_at` 时不加 title。
+
+### 41.3 测试与验证
+
+- `tests/test_recent_usage_logs.py`：既有失败聚合测试与过滤测试的期望补 `last_at`；dashboard 失败测试改为比较去掉 `last_at` 的字段并正则校验 ISO 格式。
+- `tests/test_overview_endpoint.py`：failures 期望补 `last_at`（exa 当前时间、firecrawl 两天前）。
+- `tests/test_console_overview.py`：renderer 模式测试给 mysearch 项加 `last_at`，断言 `title="最近一次：12:00"` 且无 `last_at` 的 exa chip 不带 title、链接形态带 title。
+- 全量 **Ran 1571 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（总览 3 个 chip title `最近一次：2026/12/27 16:42:12` 等、Tavily 工作台 2 个、`/mysearch` 链接 chip 带 title，无 page error）。
+- 资源版本 `?v=console-redesign-47`。
+

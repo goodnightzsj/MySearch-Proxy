@@ -1662,8 +1662,9 @@ def get_usage_failures(hours=168, limit=5, service=None, exact_service=False, en
     service 过滤，exact_service=True 时严格按 service 过滤，endpoint 可选再按端点精确过滤
     （Social 失败取 service="mysearch" 且 endpoint="social/search"），传入 token_ids 时
     只统计这些 token 的记录（空列表返回空结果，不查库）。
-    返回 {"hours", "total", "reasons": [{"service", "reason", "count"}]}；
-    failure_reason 为空时归入 ""（前端显示为 unknown）。
+    返回 {"hours", "total", "reasons": [{"service", "reason", "count", "last_at"}]}；
+    failure_reason 为空时归入 ""（前端显示为 unknown）；last_at 是该组最近一次失败的
+    ISO UTC 时间（YYYY-MM-DDTHH:MM:SSZ）。
     """
     hours = max(1, min(int(hours), 168))
     limit = max(1, min(int(limit), 20))
@@ -1676,7 +1677,8 @@ def get_usage_failures(hours=168, limit=5, service=None, exact_service=False, en
     conn = get_conn()
     total = conn.execute("SELECT COUNT(*) FROM usage_logs" + where, params).fetchone()[0]
     rows = conn.execute(
-        "SELECT service, COALESCE(failure_reason, '') AS failure_reason, COUNT(*) AS count"
+        "SELECT service, COALESCE(failure_reason, '') AS failure_reason, COUNT(*) AS count,"
+        " strftime('%Y-%m-%dT%H:%M:%SZ', MAX(created_at)) AS last_at"
         " FROM usage_logs" + where +
         " GROUP BY service, COALESCE(failure_reason, '')"
         " ORDER BY count DESC, service, failure_reason LIMIT ?",
@@ -1686,7 +1688,12 @@ def get_usage_failures(hours=168, limit=5, service=None, exact_service=False, en
         "hours": hours,
         "total": int(total or 0),
         "reasons": [
-            {"service": row["service"], "reason": row["failure_reason"] or "", "count": int(row["count"])}
+            {
+                "service": row["service"],
+                "reason": row["failure_reason"] or "",
+                "count": int(row["count"]),
+                "last_at": row["last_at"] or "",
+            }
             for row in rows
         ],
     }

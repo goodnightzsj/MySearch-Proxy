@@ -187,10 +187,11 @@ class RecentUsageLogsTests(unittest.TestCase):
         result = self.db.get_usage_failures(hours=168, limit=5)
         self.assertEqual(result["hours"], 168)
         self.assertEqual(result["total"], 4)
+        iso = lambda when: when.strftime("%Y-%m-%dT%H:%M:%SZ")
         self.assertEqual(result["reasons"], [
-            {"service": "exa", "reason": "key_pool_empty", "count": 2},
-            {"service": "firecrawl", "reason": "", "count": 1},
-            {"service": "tavily", "reason": "rate_limited", "count": 1},
+            {"service": "exa", "reason": "key_pool_empty", "count": 2, "last_at": iso(self.now - timedelta(hours=1))},
+            {"service": "firecrawl", "reason": "", "count": 1, "last_at": iso(self.now - timedelta(hours=4))},
+            {"service": "tavily", "reason": "rate_limited", "count": 1, "last_at": iso(self.now - timedelta(hours=3))},
         ])
         top = self.db.get_usage_failures(hours=168, limit=2)
         self.assertEqual(len(top["reasons"]), 2)
@@ -209,20 +210,25 @@ class RecentUsageLogsTests(unittest.TestCase):
         self._log("tavily", 0, self.now - timedelta(hours=4), failure_reason="rate_limited", token_id=other["id"])
         self._log("tavily", 0, self.now - timedelta(days=10), failure_reason="old_failure", token_id=token["id"])
 
+        iso = lambda when: when.strftime("%Y-%m-%dT%H:%M:%SZ")
         tavily_only = self.db.get_usage_failures(hours=168, service="tavily")
         self.assertEqual(tavily_only["total"], 1)
-        self.assertEqual(tavily_only["reasons"], [{"service": "tavily", "reason": "rate_limited", "count": 1}])
+        self.assertEqual(tavily_only["reasons"], [
+            {"service": "tavily", "reason": "rate_limited", "count": 1, "last_at": iso(self.now - timedelta(hours=4))},
+        ])
 
         social_only = self.db.get_usage_failures(hours=168, service="mysearch", exact_service=True, endpoint="social/search")
         self.assertEqual(social_only["total"], 1)
-        self.assertEqual(social_only["reasons"], [{"service": "mysearch", "reason": "upstream_error", "count": 1}])
+        self.assertEqual(social_only["reasons"], [
+            {"service": "mysearch", "reason": "upstream_error", "count": 1, "last_at": iso(self.now - timedelta(hours=2))},
+        ])
 
         mine = self.db.get_usage_failures(hours=168, token_ids=[token["id"]])
         self.assertEqual(mine["total"], 3)
         self.assertEqual(mine["reasons"], [
-            {"service": "exa", "reason": "key_pool_empty", "count": 1},
-            {"service": "mysearch", "reason": "rate_limited", "count": 1},
-            {"service": "mysearch", "reason": "upstream_error", "count": 1},
+            {"service": "exa", "reason": "key_pool_empty", "count": 1, "last_at": iso(self.now - timedelta(hours=1))},
+            {"service": "mysearch", "reason": "rate_limited", "count": 1, "last_at": iso(self.now - timedelta(hours=3))},
+            {"service": "mysearch", "reason": "upstream_error", "count": 1, "last_at": iso(self.now - timedelta(hours=2))},
         ])
         self.assertEqual(self.db.get_usage_failures(hours=168, token_ids=[]), {"hours": 168, "total": 0, "reasons": []})
         self.assertEqual(self.db.get_usage_failures(hours=0, token_ids=[])["hours"], 1)
@@ -333,15 +339,19 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
         server.db.log_usage(None, None, "key_pool_empty", 0, 0, service="exa", failure_reason="key_pool_empty")
         server.db.log_usage(None, None, "v2/search", 0, 90, service="firecrawl", failure_reason="upstream_error")
 
+        def without_last_at(reasons):
+            return [{key: value for key, value in item.items() if key != "last_at"} for item in reasons]
+
         firecrawl = await server.build_service_dashboard("firecrawl", auto_sync=False)
-        self.assertEqual(firecrawl["failures"], {
-            "hours": server.USAGE_FAILURE_HOURS,
-            "total": 1,
-            "reasons": [{"service": "firecrawl", "reason": "upstream_error", "count": 1}],
-        })
+        self.assertEqual(firecrawl["failures"]["hours"], server.USAGE_FAILURE_HOURS)
+        self.assertEqual(firecrawl["failures"]["total"], 1)
+        self.assertEqual(without_last_at(firecrawl["failures"]["reasons"]), [
+            {"service": "firecrawl", "reason": "upstream_error", "count": 1},
+        ])
+        self.assertRegex(firecrawl["failures"]["reasons"][0]["last_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
         mysearch = await server.build_mysearch_dashboard()
         self.assertEqual(mysearch["failures"]["total"], 2)
-        self.assertEqual(mysearch["failures"]["reasons"], [
+        self.assertEqual(without_last_at(mysearch["failures"]["reasons"]), [
             {"service": "mysearch", "reason": "upstream_error", "count": 1},
             {"service": "tavily", "reason": "rate_limited", "count": 1},
         ])
@@ -359,7 +369,7 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(server, "build_social_upstream_visibility", return_value=visibility):
             social = await server.build_social_dashboard()
         self.assertEqual(social["failures"]["total"], 1)
-        self.assertEqual(social["failures"]["reasons"], [
+        self.assertEqual(without_last_at(social["failures"]["reasons"]), [
             {"service": "mysearch", "reason": "upstream_error", "count": 1},
         ])
 

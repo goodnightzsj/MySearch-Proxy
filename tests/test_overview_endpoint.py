@@ -143,8 +143,10 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(failures["hours"], server.USAGE_FAILURE_HOURS)
         self.assertEqual(failures["total"], 3)
         self.assertEqual(failures["reasons"], [
-            {"service": "exa", "reason": "key_pool_empty", "count": 2},
-            {"service": "firecrawl", "reason": "rate_limited", "count": 1},
+            {"service": "exa", "reason": "key_pool_empty", "count": 2,
+             "last_at": self.now.strftime("%Y-%m-%dT%H:%M:%SZ")},
+            {"service": "firecrawl", "reason": "rate_limited", "count": 1,
+             "last_at": (self.now - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")},
         ])
 
 
