@@ -1750,3 +1750,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Token 抽屉存在「查看失败日志」按钮，点击后 `usageLogsState.tokenId` 为该 Token 且 `result=failed`；控制台冷深链带
   `&reason=` 时（服务切为 `all` 以免与原因所在服务不匹配）还原 `reason` 与下拉值，hash 含 `reason=`。
 - 无代码改动；资源版本保持 `?v=console-redesign-68`。
+
+## 73. 第七十二轮（2026-12-29 凌晨）：「最近调用」失败原因单元格下钻调用日志
+
+- 前端：`renderRecentUsage` 失败行的失败原因单元格渲染为 `.usage-logs-cell-link` 按钮（`title="在调用日志中按此失败原因筛选"`，
+  原因值经 `JSON.stringify` + `escapeHtml` 双转义；成功行保持 `—`），点击 `openUsageLogs({ service: <卡片范围>, result: 'failed',
+  reason: <原因> })`——总览卡 `service='all'`，provider / social / `/mysearch` 卡沿用各自 `exportService`；与日志弹层失败原因
+  下钻、`reason` 精确筛选和深链打通。
+- 测试：`tests/test_console_recent_usage.py` 补按钮存在 / 仅失败行 / `service='tavily'` 下钻参数 / 总览 `all` / mysearch 范围 /
+  XSS 双转义断言；全量 **Ran 1621 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；
+  Playwright 走查预览（总览卡失败行原因按钮点击后弹层打开、`usageLogsState` 为 `result=failed` + 对应 `reason` + `service=all`、
+  请求带 `reason=` 与 hash 同步、关闭恢复 `#/overview`）。
+- 资源版本 `?v=console-redesign-69`。

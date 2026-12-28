@@ -5408,7 +5408,9 @@ function renderRecentUsage(service, recent) {
   const p95 = summary && typeof summary.p95_ms === 'number' && Number.isFinite(summary.p95_ms) ? summary.p95_ms : null;
   const body = rows.map((row) => {
     const ok = row.success === true || row.success === 1;
-    const reason = row.failure_reason ? escapeHtml(row.failure_reason) : '—';
+    const reason = row.failure_reason
+      ? `<button type="button" class="usage-logs-cell-link" title="在调用日志中按此失败原因筛选" onclick="openUsageLogs({ service: '${escapeHtml(exportService)}', result: 'failed', reason: ${escapeHtml(JSON.stringify(String(row.failure_reason)))} })">${escapeHtml(row.failure_reason)}</button>`
+      : '—';
     const status = !ok && row.upstream_status !== null && row.upstream_status !== undefined
       ? `<span class="recent-usage-http">HTTP ${escapeHtml(row.upstream_status)}</span>`
       : '';
