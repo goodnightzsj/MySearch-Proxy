@@ -967,3 +967,27 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   axe-core 0 违规（浅/深，趋势与热力图数据表均展开状态下复扫，修复了展开时暴露的 `scrollable-region-focusable`）。
 - 截图：`images/console-after-heatmap-table-1440.png`。
 - 资源版本 `?v=console-redesign-34`（数据表焦点修复后由 33 升到 34）。
+
+
+## 28. 第二十六轮（2026-12-28 下午）：全站生产 QA 复扫与空数据审计
+
+### 28.1 生产 QA（Playwright，`192.168.31.122:9874`）
+
+- 资产版本确认 `?v=console-redesign-34`。
+- 100 个状态：console 9 个视图（overview / tavily overview+tokens+keys / firecrawl overview+tokens+keys /
+  social overview+integration）× 2 宽度（1440 / 390）× 2 主题（light / dark），加 overview 趋势 daily/hourly、
+  趋势与热力图数据表展开态、命令面板、快捷键说明、设置弹窗 3 tab、请求诊断，以及 `/mysearch` 3 个 tab、
+  daily/hourly 与数据表展开态。
+- 断言：无横向溢出、无 `undefined` / `NaN` / `[object Object]` 文本、无 pageerror。
+- axe-core 4.10.2（document 级）：overview（数据表展开态 + hourly）、tavily / firecrawl / social overview、
+  `/mysearch` × light / dark → **0 violations**。
+
+### 28.2 空数据审计（本地临时端口 9875，空 DB）
+
+- 总览 / 三工作台 / Token / Key 分区 × 1440 / 390 × light / dark：无溢出、无异常文本、无 pageerror。
+- 空态卡片：调用构成「近 7 天暂无调用记录」、热力图「近 28 天暂无调用记录」、最近调用空态；
+  标题 `(3) MySearch Proxy Console`；`/mysearch` 配置 / Token 空态正常。
+
+### 28.3 结论
+
+- 无新增缺陷，无需改代码；资源版本保持 `console-redesign-34`，生产 revision 与 `main` 同步。
