@@ -165,10 +165,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `images/console-after-usage-mix-mobile-390.png`
 - 导出范围与同步按钮去死控件（第二十三轮）：`images/console-after-sync-button-1440.png`
 - 调用构成环比（第二十四轮）：`images/console-after-usage-mix-delta-1440.png`
+- 热力图数据表（第二十五轮）：`images/console-after-heatmap-table-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,548 项全部通过（第二十四轮后；见
+- `python -m unittest discover -s tests`：1,549 项全部通过（第二十五轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -943,3 +944,26 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（摘要 `近 7 天共 94 次 较前 7 天 ↓ 10% 有调用工作台 4 成功率 93%`、1440 与 390 宽无溢出）。
 - 截图：`images/console-after-usage-mix-delta-1440.png`。
 - 资源版本 `?v=console-redesign-32`。
+
+
+## 27. 第二十五轮（2026-12-28 下午）：热力图数据表视图
+
+### 27.1 前端
+
+- `renderUsageHeatmap` 在完整热力图卡（非空态）底部追加 `<details class="trend-table heat-table">` 数据表视图，
+  复用趋势卡 `.trend-table` 样式：`<summary>查看数据表（N 个非零时段）</summary>`，表头 `星期 / 小时 / 成功 / 失败 / 合计`，
+  按网格顺序（周一到周日、00:00–23:00，本地时区格）只列出 `total > 0` 的时段，避免 168 行零值噪音；
+  补齐 dataviz 对图表「表格视图」的要求（与趋势卡数据表一致）。
+- 同时修复趋势卡与热力图卡数据表的可访问性：`.trend-table-wrap` 是 `overflow:auto` 的滚动区域，展开后 axe 报
+  `scrollable-region-focusable`；两处容器都加 `tabindex="0" role="region" aria-label="…数据表"`，并加 `.trend-table-wrap:focus-visible`
+  品牌色 outline。
+
+### 27.2 测试与验证
+
+- `tests/test_console_heatmap.py` 新增 `test_heatmap_data_table_lists_nonzero_slots_in_grid_order`
+  （3 个非零时段的表格顺序与数值、零值时段不出现、无 NaN/undefined），并断言两处 `.trend-table-wrap` 的 `tabindex="0"` / `role="region"` / aria-label 与 focus-visible 样式。
+- 全量 **Ran 1549 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（总览热力图数据表展开：141 个非零时段、表头与行顺序正确、展开后无横向溢出）；
+  axe-core 0 违规（浅/深，趋势与热力图数据表均展开状态下复扫，修复了展开时暴露的 `scrollable-region-focusable`）。
+- 截图：`images/console-after-heatmap-table-1440.png`。
+- 资源版本 `?v=console-redesign-34`（数据表焦点修复后由 33 升到 34）。

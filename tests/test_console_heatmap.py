@@ -118,6 +118,36 @@ renderUsageHeatmap('overview', {});
 assert.equal(root.innerHTML, '');
 """)
 
+    def test_heatmap_data_table_lists_nonzero_slots_in_grid_order(self) -> None:
+        self.run_console(r"""
+process.env.TZ = 'UTC';
+const cells = [];
+for (let weekday = 0; weekday < 7; weekday += 1) {
+  for (let hour = 0; hour < 24; hour += 1) {
+    cells.push({weekday, hour, success: 0, failed: 0, total: 0});
+  }
+}
+cells[4 * 24 + 12] = {weekday: 4, hour: 12, success: 2, failed: 0, total: 2};
+cells[0 * 24 + 0] = {weekday: 0, hour: 0, success: 1, failed: 0, total: 1};
+cells[2 * 24 + 5] = {weekday: 2, hour: 5, success: 3, failed: 1, total: 4};
+renderUsageHeatmap('overview', {heatmap: cells});
+const html = root.innerHTML;
+assert.ok(html.includes('查看数据表（3 个非零时段）'));
+const table = html.slice(html.indexOf('<details'));
+assert.ok(table.includes('<th scope="col">星期</th>'));
+assert.ok(table.includes('<th scope="col">小时</th>'));
+assert.ok(table.includes('<th scope="col">合计</th>'));
+const rows = [...table.matchAll(/<tr><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g)];
+assert.equal(rows.length, 3);
+assert.deepEqual(rows.map(r => r.slice(1)), [
+  ['周一', '00:00', '1', '0', '1'],
+  ['周三', '05:00', '3', '1', '4'],
+  ['周五', '12:00', '2', '0', '2'],
+]);
+assert.ok(!table.includes('周二'), 'zero slots are omitted from the table');
+assert.ok(!table.includes('NaN') && !table.includes('undefined'));
+""")
+
     def test_heatmap_keyboard_navigation(self) -> None:
         self.run_console(r"""
 const cells = Array.from({length: 168}, (_, index) => ({
@@ -162,6 +192,8 @@ assert.equal(handleHeatmapKey({key: 'a', target: cells[0], preventDefault() {}})
         self.assertIn("renderUsageHeatmap(service, payload);", source)
         self.assertIn("renderUsageHeatmap('social', social);", source)
         self.assertIn("renderUsageHeatmap('mysearch', mysearch || {});", source)
+        self.assertIn('<div class="trend-table-wrap" tabindex="0" role="region" aria-label="活跃度热力图数据表">', source)
+        self.assertIn('<div class="trend-table-wrap" tabindex="0" role="region" aria-label="用量趋势数据表">', source)
         self.assertIn(".usage-trend-card, .usage-heatmap-card", source)
         css = CSS.read_text(encoding="utf-8")
         for token in (
@@ -173,6 +205,7 @@ assert.equal(handleHeatmapKey({key: 'a', target: cells[0], preventDefault() {}})
             "--heat-4: rgba(15, 125, 90, 0.92);",
             "--heat-4: rgba(47, 184, 120, 0.94);",
             "  .heat-grid {\n    grid-template-columns: 26px repeat(24, minmax(0, 1fr));",
+            ".trend-table-wrap:focus-visible {",
         ):
             self.assertIn(token, css)
 

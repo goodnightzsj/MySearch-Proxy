@@ -4556,6 +4556,12 @@ function renderUsageHeatmap(service, payload) {
     return `<span class="heat-day" aria-hidden="true">${dayLabel}</span>${cells}`;
   }).join('');
   const xaxis = [0, 6, 12, 18].map((hour) => `<span class="heat-axis-label" style="grid-column: ${hour + 2}" aria-hidden="true">${String(hour).padStart(2, '0')}:00</span>`).join('');
+  // 数据表视图（dataviz 要求图表配表格）：按网格顺序只列非零时段，避免 168 行零值噪音。
+  const activeSlots = grid.reduce((count, cell) => count + (cell.total > 0 ? 1 : 0), 0);
+  const tableRows = grid.map((cell, index) => ({ cell, index }))
+    .filter(({ cell }) => cell.total > 0)
+    .map(({ cell, index }) => `<tr><td>${dayLabels[Math.floor(index / 24)]}</td><td>${String(index % 24).padStart(2, '0')}:00</td><td>${fmtNum(cell.success)}</td><td>${fmtNum(cell.failed)}</td><td>${fmtNum(cell.total)}</td></tr>`)
+    .join('');
   container.innerHTML = `
     <section class="subcard usage-heatmap-card" aria-labelledby="${titleId}">
       <div class="usage-heatmap-head">
@@ -4572,6 +4578,15 @@ function renderUsageHeatmap(service, payload) {
       </div>
       <div class="heat-grid" role="group" aria-label="近 28 天按星期与小时的调用热力图" onkeydown="handleHeatmapKey(event)">${rows}</div>
       <div class="heat-xaxis" aria-hidden="true">${xaxis}</div>
+      <details class="trend-table heat-table">
+        <summary>查看数据表（${fmtNum(activeSlots)} 个非零时段）</summary>
+        <div class="trend-table-wrap" tabindex="0" role="region" aria-label="活跃度热力图数据表">
+          <table>
+            <thead><tr><th scope="col">星期</th><th scope="col">小时</th><th scope="col">成功</th><th scope="col">失败</th><th scope="col">合计</th></tr></thead>
+            <tbody>${tableRows}</tbody>
+          </table>
+        </div>
+      </details>
       <div class="trend-tip" role="tooltip" hidden></div>
     </section>`;
 }
@@ -4781,7 +4796,7 @@ function renderUsageTrend(service, payload) {
       <div class="trend-xaxis" aria-hidden="true"><span>${series[0].axis}</span><span>${middle.axis}</span><span>${series[series.length - 1].axis}</span></div>
       <details class="trend-table">
         <summary>查看数据表</summary>
-        <div class="trend-table-wrap">
+        <div class="trend-table-wrap" tabindex="0" role="region" aria-label="用量趋势数据表">
           <table>
             <thead><tr><th scope="col">${tableHead}</th><th scope="col">成功</th><th scope="col">失败</th><th scope="col">合计</th>${showPrevious ? '<th scope="col">上期</th>' : ''}</tr></thead>
             <tbody>${rows}</tbody>
