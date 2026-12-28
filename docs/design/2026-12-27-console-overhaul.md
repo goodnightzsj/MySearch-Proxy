@@ -1963,3 +1963,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   且 hash `#/logs?hours=168&service=all&result=failed`；tavily 工作台诊断点「失败日志」→ `{service:'tavily', result:'failed',
   hours:24}`）。
 - 资源版本 `?v=console-redesign-79`。
+
+## 89. 第八十八轮（2026-12-29 清晨）：生产 QA v72（Token 最近调用端点下钻与诊断失败日志）
+
+- 生产 QA（`raw/prod_qa_r88.py`，v72）：204 状态 → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+  新增断言：诊断抽屉 `#diagnostics-failed-logs` onclick 为 `openDiagnosticsFailedLogs('all')`（总览），点击后弹层
+  `{service:'all', result:'failed', hours:24}` 且可见，随后关闭；Token 抽屉遍历该服务 Token 找到含最近调用的 Token（生产
+  mysearch #3），`#token-recent-calls button.token-recent-endpoint` 的 onclick 含 `openUsageLogs({ service:` / `tokenId:` /
+  `result: 'all'`，点击后 `usageLogsState` 为 `{tokenId, endpoint, result:'all'}`，关闭后重开抽屉继续后续断言；其余沿用
+  v71（每页条数、导出 reason、精确原因下钻、失败原因 chip、最近调用端点 chip/行、备份列表、自动刷新间隔等）。
+- 无代码改动；资源版本保持 `?v=console-redesign-79`。
