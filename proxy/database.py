@@ -1718,17 +1718,22 @@ def get_token_breakdown(hours=168, limit=5):
     }
 
 
-def export_usage_logs(days=7, service=None, limit=50000):
+def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None):
     """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
 
     只返回对账需要的字段，不含任何凭证、请求内容或上游响应；token 只带名称。
     service 支持 tavily / firecrawl / exa；"social" 取 service="mysearch" 且
     endpoint="social/search"；"mysearch" 取 token 属于 mysearch 通用 Token 的记录
-    （与接入台最近调用同口径）；None / "all" 不过滤。
+    （与接入台最近调用同口径）；None / "all" 不过滤。result: None/""/"all" 全部，
+    "success" 只取成功，"failed" 只取失败。q 为可选子串，不区分大小写按字面匹配
+    endpoint 或 failure_reason（与 get_usage_logs_page 同口径）。
     返回 {"days", "since", "rows": [...]}，最多 limit 行。
     """
     days = max(1, min(int(days), 90))
     limit = max(1, min(int(limit), 100000))
+    normalized_result = (result or "").strip().lower() or "all"
+    if normalized_result not in USAGE_LOGS_RESULT_VALUES:
+        raise ValueError(f"unsupported result: {result}")
     start = (datetime.now(timezone.utc).date() - timedelta(days=days - 1)).strftime("%Y-%m-%d")
     filters = ["u.created_at >= ?"]
     params = [start]
@@ -1742,6 +1747,15 @@ def export_usage_logs(days=7, service=None, limit=50000):
         else:
             filters.append("u.service = ?")
             params.append(normalize_service(service))
+    if normalized_result == "success":
+        filters.append("u.success = 1")
+    elif normalized_result == "failed":
+        filters.append("u.success = 0")
+    keyword = str(q or "").strip()
+    if keyword:
+        pattern = _usage_logs_like_pattern(keyword)
+        filters.append("(COALESCE(u.failure_reason, '') LIKE ? ESCAPE '\\' OR COALESCE(u.endpoint, '') LIKE ? ESCAPE '\\')")
+        params.extend([pattern, pattern])
     conn = get_conn()
     rows = conn.execute(
         "SELECT u.id, strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at, u.service, u.endpoint,"

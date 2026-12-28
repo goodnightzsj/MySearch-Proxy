@@ -181,7 +181,7 @@ usageLogsState.page = 4;
 applyUsageLogsFilters();
 await flush();
 assert.deepEqual(apiCalls[apiCalls.length - 1], ['GET', '/api/usage/logs?hours=720&service=all&result=failed&q=rate_limited&sort=slowest&page=1&page_size=50'], 'filters reset page to 1');
-assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=30&service=all', '720h maps to 30-day export');
+assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=30&service=all&result=failed&q=rate_limited', '720h maps to 30-day export and keeps result/q filters');
 assert.equal(elements['usage-logs-page-label'].textContent, '第 1 / 3 页');
 assert.equal(elements['usage-logs-prev'].disabled, true);
 assert.equal(elements['usage-logs-next'].disabled, false);
@@ -205,6 +205,7 @@ assert.ok(apiCalls[apiCalls.length - 1][1].includes('page=1'), 'page never drops
 assert.equal(elements['usage-logs-summary'].textContent, '共 0 条 · 每页 50 条');
 assert.equal(elements['usage-logs-next'].disabled, true);
 assert.equal(statusCalls[statusCalls.length - 1][1], '当前筛选没有记录。');
+assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=30&service=all&result=failed', 'empty q drops the keyword param');
 
 apiPayloads.push({hours: 24, total: 1, page: 1, page_size: 50, pages: 1, service: 'social', result: 'all', q: '', sort: 'newest', rows: []});
 usageLogsState.hours = 24;

@@ -2747,12 +2747,27 @@ def _csv_cell(value):
 
 
 @app.get("/api/usage/export.csv")
-async def export_usage_csv(days: int = USAGE_EXPORT_DAYS_DEFAULT, service: str = "", _=Depends(verify_admin)):
-    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用。"""
+async def export_usage_csv(
+    days: int = USAGE_EXPORT_DAYS_DEFAULT,
+    service: str = "",
+    result: str = "",
+    q: str = "",
+    _=Depends(verify_admin),
+):
+    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q 与调用日志同口径。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
-    export = db.export_usage_logs(days=days, service=normalized or None, limit=USAGE_EXPORT_MAX_ROWS)
+    normalized_result = (result or "").strip().lower()
+    if normalized_result not in USAGE_LOGS_RESULT_VALUES:
+        raise HTTPException(status_code=400, detail="unsupported result")
+    export = db.export_usage_logs(
+        days=days,
+        service=normalized or None,
+        limit=USAGE_EXPORT_MAX_ROWS,
+        result=normalized_result or None,
+        q=q,
+    )
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow([

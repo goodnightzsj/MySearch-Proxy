@@ -5422,7 +5422,12 @@ function renderUsageLogs(payload) {
   if (exportLink) {
     const hours = Number(payload?.hours) || 168;
     const days = hours >= 720 ? 30 : hours >= 168 ? 7 : 1;
-    exportLink.href = `/api/usage/export.csv?days=${days}&service=${encodeURIComponent(payload?.service || 'all')}`;
+    const exportParams = new URLSearchParams();
+    exportParams.set('days', String(days));
+    exportParams.set('service', payload?.service || 'all');
+    if (payload?.result && payload.result !== 'all') exportParams.set('result', payload.result);
+    if (payload?.q) exportParams.set('q', payload.q);
+    exportLink.href = `/api/usage/export.csv?${exportParams.toString()}`;
   }
   if (!rows.length) {
     body.innerHTML = '<p class="usage-logs-empty">当前筛选条件下没有调用记录；可以放宽时间范围、结果或搜索词。</p>';

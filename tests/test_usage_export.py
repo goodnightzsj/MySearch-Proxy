@@ -106,6 +106,24 @@ class ExportUsageLogsTests(unittest.TestCase):
         )
         self.assertEqual(len(self.db.export_usage_logs(days=7, service="all")["rows"]), 4)
 
+    def test_export_result_and_keyword_filters(self) -> None:
+        self._log("tavily", 1, self.now - timedelta(hours=3), endpoint="/api/search", latency=120)
+        self._log("tavily", 0, self.now - timedelta(hours=2), endpoint="/api/search", latency=880,
+                  failure_reason="rate_limited")
+        self._log("mysearch", 1, self.now - timedelta(hours=1), endpoint="social/search")
+        failed = self.db.export_usage_logs(days=7, result="failed")
+        self.assertEqual([row["failure_reason"] for row in failed["rows"]], ["rate_limited"])
+        success = self.db.export_usage_logs(days=7, result="success")
+        self.assertEqual({row["endpoint"] for row in success["rows"]}, {"/api/search", "social/search"})
+        self.assertEqual(len(success["rows"]), 2)
+        keyword = self.db.export_usage_logs(days=7, q="RATE")
+        self.assertEqual([row["failure_reason"] for row in keyword["rows"]], ["rate_limited"])
+        combined = self.db.export_usage_logs(days=7, q="social", result="success")
+        self.assertEqual([row["endpoint"] for row in combined["rows"]], ["social/search"])
+        self.assertEqual(self.db.export_usage_logs(days=7, q="%")["rows"], [], "LIKE wildcard is literal")
+        with self.assertRaises(ValueError):
+            self.db.export_usage_logs(days=7, result="weird")
+
     def test_export_days_window_includes_whole_days(self) -> None:
         self._log("tavily", 1, self.now, endpoint="search")
         self._log("tavily", 1, self.now - timedelta(days=1), endpoint="extract")
@@ -199,6 +217,31 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("mysearch-usage-social-7d-", scoped.headers["content-disposition"])
         scoped_rows = list(csv.reader(io.StringIO(scoped.text.lstrip("﻿"))))
         self.assertEqual([row[3] for row in scoped_rows[1:]], ["social/search"])
+
+    async def test_export_result_and_keyword_filters(self) -> None:
+        conn = server.db.get_conn()
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        conn.execute(
+            "INSERT INTO usage_logs (service, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+            " VALUES ('tavily', 'search', 0, 200, ?, 'rate_limited', 429)", (now,),
+        )
+        conn.execute(
+            "INSERT INTO usage_logs (service, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+            " VALUES ('tavily', 'extract', 1, 100, ?, '', NULL)", (now,),
+        )
+        conn.commit()
+        headers = {"X-Admin-Password": "admin-test"}
+        bad = await self._get("/api/usage/export.csv?result=weird", headers)
+        self.assertEqual(bad.status_code, 400)
+        failed = await self._get("/api/usage/export.csv?days=7&result=failed", headers)
+        self.assertEqual(failed.status_code, 200)
+        rows = list(csv.reader(io.StringIO(failed.text.lstrip("\ufeff"))))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][3], "search")
+        self.assertEqual(rows[1][6], "rate_limited")
+        searched = await self._get("/api/usage/export.csv?days=7&q=extract", headers)
+        rows = list(csv.reader(io.StringIO(searched.text.lstrip("\ufeff"))))
+        self.assertEqual([row[3] for row in rows[1:]], ["extract"])
 
     async def test_mysearch_scope_exports_only_mysearch_token_rows(self) -> None:
         conn = server.db.get_conn()

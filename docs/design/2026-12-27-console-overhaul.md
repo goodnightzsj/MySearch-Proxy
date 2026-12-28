@@ -1428,3 +1428,24 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 全量 **Ran 1595 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
   Playwright 走查预览（构成卡按端点 / 按 Token 点击行 → 调用日志带 chip、移除后恢复；无 page error）。
 - 资源版本 `?v=console-redesign-53`。
+
+## 49. 第四十八轮（2026-12-28 晚上）：CSV 导出跟随结果与搜索词过滤
+
+### 49.1 后端
+
+- `db.export_usage_logs(days=7, service=None, limit=50000, result=None, q=None)`：`result`（`all` / `success` / `failed`，非法值 `ValueError`）与 `q`
+  （与 `get_usage_logs_page` 同一 `_usage_logs_like_pattern` 字面 LIKE，匹配 endpoint 或 failure_reason）过滤；
+  `GET /api/usage/export.csv` 新增 `result` / `q` 查询参数（`result` 非法 400）。
+
+### 49.2 前端
+
+- `renderUsageLogs` 的导出链接改为用 `payload` 回显的 `hours` / `service` / `result` / `q` 组装（`URLSearchParams`），排序仍不参与导出；
+  模板按钮 title 改为「按当前时间范围、服务、结果与搜索词导出 CSV（排序不参与导出）」。
+
+### 49.3 测试与验证
+
+- `tests/test_usage_export.py`：DB 与端点各新增 1 项（result / q / 组合 / 字面通配符 / 非法 result 400）；
+  `tests/test_console_usage_logs.py`：导出链接断言更新（含 `result=failed&q=rate_limited` 与空 q 省略）。
+- 全量 **Ran 1597 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（失败 + 关键字筛选后导出链接带 `result` 与 `q`，清空后移除）。
+- 资源版本 `?v=console-redesign-54`。
