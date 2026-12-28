@@ -1419,6 +1419,7 @@ def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False
 
 
 USAGE_BREAKDOWN_ORDER = ("tavily", "firecrawl", "exa", "social", "mysearch")
+USAGE_BREAKDOWN_HOURS_MAX = 720
 
 
 USAGE_LOGS_PAGE_HOURS_MAX = 720
@@ -1549,7 +1550,7 @@ def get_usage_breakdown(hours=168, token_ids=None):
     只包含窗口内有记录的分组；previous_total 是紧邻前一个等长窗口的调用总数（无基线为 0）；
     p50_ms / p95_ms 是该分组窗口内全部记录（含失败）的耗时分位数，无耗时数据为 None。
     """
-    hours = max(1, min(int(hours), 168))
+    hours = max(1, min(int(hours), USAGE_BREAKDOWN_HOURS_MAX))
     ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
     if ids == []:
         return {"hours": hours, "total": 0, "previous_total": 0, "items": []}
@@ -1615,7 +1616,7 @@ def get_endpoint_breakdown(hours=168, limit=5):
     （endpoint 为空字符串、p50_ms / p95_ms 为 None）；endpoint 为空的记录单独成组（前端显示为未记录端点）；
     endpoint_count 是窗口内不同端点数（含被合并进 other 的）；只包含窗口内有记录的分组。
     """
-    hours = max(1, min(int(hours), 168))
+    hours = max(1, min(int(hours), USAGE_BREAKDOWN_HOURS_MAX))
     limit = max(1, min(int(limit), 20))
     since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
     since = since_dt.strftime("%Y-%m-%d %H:%M:%S")
@@ -1687,7 +1688,7 @@ def get_token_breakdown(hours=168, limit=5):
     未归属排最后），其余合并为 other=True 一行（token=""、p50_ms / p95_ms=None）；token_count 是
     窗口内不同 Token 分组数（含未归属与并入 other 的）。
     """
-    hours = max(1, min(int(hours), 168))
+    hours = max(1, min(int(hours), USAGE_BREAKDOWN_HOURS_MAX))
     limit = max(1, min(int(limit), 20))
     since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
     since = since_dt.strftime("%Y-%m-%d %H:%M:%S")

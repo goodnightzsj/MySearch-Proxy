@@ -19,11 +19,12 @@ const THEME_KEY = 'mysearch_proxy_console_theme';
 const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
 const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
 const USAGE_MIX_MODE_KEY = 'mysearch_proxy_mix_mode';
+const USAGE_MIX_HOURS_KEY = 'mysearch_proxy_mix_hours';
 const AUTO_REFRESH_KEY = 'mysearch_proxy_auto_refresh';
 const PALETTE_RECENT_KEY = 'mysearch_proxy_palette_recent';
 const ACTIVE_SERVICE_KEY = 'multi_service_proxy_active_service';
 const store = new Map([
-  [THEME_KEY, 'dark'], [TREND_DAYS_KEY, '30'], [TREND_MODE_KEY, 'hourly'], [USAGE_MIX_MODE_KEY, 'token'],
+  [THEME_KEY, 'dark'], [TREND_DAYS_KEY, '30'], [TREND_MODE_KEY, 'hourly'], [USAGE_MIX_MODE_KEY, 'token'], [USAGE_MIX_HOURS_KEY, '720'],
   [AUTO_REFRESH_KEY, '1'], [PALETTE_RECENT_KEY, '["action-theme"]'], [ACTIVE_SERVICE_KEY, 'tavily'],
   ['multi_service_proxy_pwd', 'pwd-keep'], ['other_key', 'keep'],
 ]);
@@ -79,7 +80,7 @@ assert.equal(reloaded, 1);
 failRemove = true;
 const button = {disabled: false};
 resetUiPreferences(button);
-assert.equal(store.size, 9, 'nothing removed when storage throws');
+assert.equal(store.size, 10, 'nothing removed when storage throws');
 assert.equal(button.disabled, false);
 assert.equal(timeouts.length, 0, 'no reload on failure');
 assert.equal(reloaded, 0);
@@ -99,7 +100,7 @@ assert.ok(toasts[0].message.includes('storage denied'));
         self.assertLess(console_start, button_pos)
         self.assertLess(button_pos, next_panel, 'reset button lives in the console settings tab')
         source = CONSOLE.read_text(encoding="utf-8")
-        for key in ("THEME_KEY", "TREND_DAYS_KEY", "TREND_MODE_KEY", "USAGE_MIX_MODE_KEY",
+        for key in ("THEME_KEY", "TREND_DAYS_KEY", "TREND_MODE_KEY", "USAGE_MIX_MODE_KEY", "USAGE_MIX_HOURS_KEY",
                     "AUTO_REFRESH_KEY", "PALETTE_RECENT_KEY", "ACTIVE_SERVICE_KEY"):
             self.assertIn(key, source[source.index("function resetUiPreferences("):source.index("async function changePwd(")])
 

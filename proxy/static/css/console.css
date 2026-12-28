@@ -2175,6 +2175,13 @@ button.hero-focus-stamp:disabled {
   flex-wrap: wrap;
 }
 
+.usage-mix-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .usage-mix-list {
   display: flex;
   flex-direction: column;

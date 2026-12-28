@@ -2735,6 +2735,18 @@ async def overview(_=Depends(verify_admin)):
     }
 
 
+@app.get("/api/usage/mix")
+async def usage_mix(hours: int = RECENT_USAGE_HOURS, _=Depends(verify_admin)):
+    """调用构成（服务 / 端点 / Token）按指定窗口聚合（总览构成卡时间范围切换；hours 夹到 1..720）。"""
+    window = max(1, min(int(hours), db.USAGE_BREAKDOWN_HOURS_MAX))
+    return {
+        "hours": window,
+        "breakdown": db.get_usage_breakdown(hours=window),
+        "breakdown_endpoints": db.get_endpoint_breakdown(hours=window),
+        "breakdown_tokens": db.get_token_breakdown(hours=window),
+    }
+
+
 USAGE_EXPORT_DAYS_DEFAULT = 7
 USAGE_EXPORT_MAX_ROWS = 50000
 USAGE_EXPORT_SERVICES = ("", "all", "tavily", "firecrawl", "exa", "social", "mysearch")

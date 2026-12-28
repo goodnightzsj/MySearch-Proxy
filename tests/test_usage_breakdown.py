@@ -115,7 +115,7 @@ class UsageBreakdownDbTests(unittest.TestCase):
         empty = self.db.get_endpoint_breakdown(hours=168)
         self.assertEqual(empty, {"hours": 168, "total": 0, "previous_total": 0, "endpoint_count": 0, "items": []})
         self.assertEqual(self.db.get_endpoint_breakdown(hours=0)["hours"], 1)
-        self.assertEqual(self.db.get_endpoint_breakdown(hours=999)["hours"], 168)
+        self.assertEqual(self.db.get_endpoint_breakdown(hours=999)["hours"], 720)
         self.assertEqual(self.db.get_endpoint_breakdown(hours=168, limit=999)["items"], [])
         self._log("tavily", 1, self.now - timedelta(days=8), endpoint="old", latency=10)
         self._log("tavily", 1, self.now - timedelta(days=15), endpoint="older", latency=10)
@@ -159,7 +159,7 @@ class UsageBreakdownDbTests(unittest.TestCase):
         empty = self.db.get_token_breakdown(hours=168)
         self.assertEqual(empty, {"hours": 168, "total": 0, "previous_total": 0, "token_count": 0, "items": []})
         self.assertEqual(self.db.get_token_breakdown(hours=0)["hours"], 1)
-        self.assertEqual(self.db.get_token_breakdown(hours=999)["hours"], 168)
+        self.assertEqual(self.db.get_token_breakdown(hours=999)["hours"], 720)
         self.assertEqual(self.db.get_token_breakdown(hours=168, limit=999)["items"], [])
         self._log("tavily", 1, self.now - timedelta(days=8), token_id=None)
         self.assertEqual(self.db.get_token_breakdown(hours=168)["total"], 0)
@@ -202,7 +202,7 @@ class UsageBreakdownDbTests(unittest.TestCase):
         empty = self.db.get_usage_breakdown(hours=168)
         self.assertEqual(empty, {"hours": 168, "total": 0, "previous_total": 0, "items": []})
         self.assertEqual(self.db.get_usage_breakdown(hours=0)["hours"], 1)
-        self.assertEqual(self.db.get_usage_breakdown(hours=999)["hours"], 168)
+        self.assertEqual(self.db.get_usage_breakdown(hours=999)["hours"], 720)
         self._log("tavily", 1, self.now - timedelta(hours=3))
         self.assertEqual(self.db.get_usage_breakdown(hours=1)["total"], 0)
         self.assertEqual(self.db.get_usage_breakdown(hours=24)["total"], 1)
@@ -232,14 +232,33 @@ const USAGE_MIX_META = {
 const USAGE_MIX_ORDER = ['tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
 const USAGE_MIX_MODE_KEY = 'mysearch_proxy_mix_mode';
 let usageMixMode = 'service';
+const USAGE_MIX_HOURS_KEY = 'mysearch_proxy_mix_hours';
+const USAGE_MIX_HOURS_OPTIONS = [24, 168, 720];
+let usageMixHours = 168;
+let latestUsageMix = null;
+let usageMixGeneration = 0;
 const localStorage = {
   data: {},
   getItem(key) { return Object.prototype.hasOwnProperty.call(this.data, key) ? this.data[key] : null; },
   setItem(key, value) { this.data[key] = String(value); },
 };
+const apiCalls = [];
+const apiPayloads = [];
+async function api(method, path) {
+  apiCalls.push([method, path]);
+  if (!apiPayloads.length) throw new Error('no payload queued');
+  const next = apiPayloads.shift();
+  if (next instanceof Error) throw next;
+  return next;
+}
+const toasts = [];
+const showToast = (message, type = 'info') => { toasts.push([message, type]); };
 """
 
-FUNCTIONS = ("formatUsageWindow", "renderUsageBreakdown", "setUsageMixMode", "renderMysearchBreakdown")
+FUNCTIONS = (
+    "formatUsageWindow", "renderUsageBreakdown", "renderUsageMixCard", "refreshUsageMix",
+    "setUsageMixHours", "setUsageMixMode", "renderMysearchBreakdown",
+)
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -248,7 +267,7 @@ class ConsoleUsageBreakdownTests(unittest.TestCase):
         source = CONSOLE.read_text(encoding="utf-8")
         functions = []
         for name in FUNCTIONS:
-            match = re.search(rf"^function {re.escape(name)}\(", source, re.MULTILINE)
+            match = re.search(rf"^(?:async )?function {re.escape(name)}\(", source, re.MULTILINE)
             self.assertIsNotNone(match, name)
             start = match.start()
             end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
@@ -499,16 +518,73 @@ renderMysearchBreakdown(undefined);
 assert.ok(root.innerHTML.includes('近 7 天暂无调用记录。'));
 """)
 
+    def test_mix_hours_switch_fetches_and_rerenders(self) -> None:
+        self.run_console(r"""
+const servicePayload = {hours: 168, total: 5, previous_total: 0, items: [{service: 'tavily', success: 5, failed: 0, total: 5}]};
+let latestOverview = {breakdown: servicePayload, breakdown_endpoints: {hours: 168, items: []}, breakdown_tokens: {hours: 168, items: []}};
+(async () => {
+renderUsageMixCard();
+assert.ok(root.innerHTML.includes('近 7 天调用构成'));
+assert.ok(root.innerHTML.includes('aria-pressed="true" onclick="setUsageMixHours(168)"'));
+assert.ok(root.innerHTML.includes('onclick="setUsageMixHours(24)"') && root.innerHTML.includes('onclick="setUsageMixHours(720)"'));
+assert.ok(root.innerHTML.includes('>24 小时</button>') && root.innerHTML.includes('>7 天</button>') && root.innerHTML.includes('>30 天</button>'));
+assert.ok(root.innerHTML.includes('与下方最近调用使用同一时间窗口。'));
+assert.ok(root.innerHTML.includes('class="usage-mix-controls"'));
+
+apiPayloads.push({hours: 720, breakdown: {hours: 720, total: 40, previous_total: 0, items: [{service: 'firecrawl', success: 40, failed: 0, total: 40}]},
+  breakdown_endpoints: {hours: 720, previous_total: 0, endpoint_count: 1, items: [{endpoint: 'search', success: 40, failed: 0, total: 40, p50_ms: 100, p95_ms: 200, other: false}]},
+  breakdown_tokens: {hours: 720, items: []}});
+setUsageMixHours(720);
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.equal(usageMixHours, 720);
+assert.equal(localStorage.getItem('mysearch_proxy_mix_hours'), '720');
+assert.deepEqual(apiCalls, [['GET', '/api/usage/mix?hours=720']]);
+assert.ok(root.innerHTML.includes('近 30 天调用构成'));
+assert.ok(root.innerHTML.includes('近 30 天共 <b>40</b> 次'));
+assert.ok(root.innerHTML.includes('aria-pressed="true" onclick="setUsageMixHours(720)"'));
+assert.ok(root.innerHTML.includes('下方最近调用固定展示近 7 天。'));
+
+setUsageMixMode('endpoint');
+assert.ok(root.innerHTML.includes('近 30 天调用构成'), 'mode switch keeps the selected window');
+assert.ok(root.innerHTML.includes('usage-mix-list is-endpoint'));
+
+const callsBefore = apiCalls.length;
+setUsageMixHours(168);
+assert.equal(apiCalls.length, callsBefore, '7-day window reuses overview payload');
+assert.ok(root.innerHTML.includes('近 7 天调用构成'));
+assert.equal(latestUsageMix, null);
+
+setUsageMixHours(168);
+setUsageMixHours(48);
+assert.equal(usageMixHours, 168, 'duplicate or unsupported values are ignored');
+assert.equal(apiCalls.length, callsBefore);
+
+apiPayloads.push({hours: 24, breakdown: {hours: 24, total: 0, items: []}, breakdown_endpoints: {hours: 24, items: []}, breakdown_tokens: {hours: 24, items: []}});
+setUsageMixHours(24);
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.ok(root.innerHTML.includes('近 1 天暂无调用记录'));
+assert.ok(root.innerHTML.includes('onclick="setUsageMixHours(168)"'), 'empty state still offers the range switch');
+
+apiPayloads.push(new Error('boom'));
+setUsageMixHours(720);
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.deepEqual(toasts[toasts.length - 1], ['读取调用构成失败，请重试。', 'error']);
+assert.ok(root.innerHTML.includes('近 1 天暂无调用记录'), 'failed fetch keeps the previous card');
+})().catch(error => { console.error(error); process.exitCode = 1; });
+""")
+
     def test_markup_and_styles_present(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn('<div id="breakdown-overview" class="usage-mix-shell"></div>', source)
         self.assertIn('<div id="breakdown-mysearch" class="usage-mix-shell"></div>', source)
         self.assertIn("renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens);", source)
+        self.assertIn("refreshUsageMix();", source, "overview refresh routes the mix card through the hours-aware loader")
         self.assertIn("renderMysearchBreakdown(mysearch?.breakdown);", source)
         css = CSS.read_text(encoding="utf-8")
         for token in (
             ".usage-mix-card {",
             ".usage-mix-toolbar {",
+            ".usage-mix-controls {",
             ".usage-mix-track {",
             ".usage-mix-fill {",
             ".usage-mix-name-endpoint,\n.usage-mix-name-token {",

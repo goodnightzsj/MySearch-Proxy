@@ -40,6 +40,11 @@ const USAGE_MIX_META = {
 };
 const USAGE_MIX_ORDER = ['tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
 let usageMixMode = 'service';
+const USAGE_MIX_HOURS_KEY = 'mysearch_proxy_mix_hours';
+const USAGE_MIX_HOURS_OPTIONS = [24, 168, 720];
+let usageMixHours = 168;
+let latestUsageMix = null;
+let usageMixGeneration = 0;
 const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
 const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
 let usageTrendMode = 'daily';
@@ -161,7 +166,7 @@ latestOverview = {
 """
         self.run_console(
             SIGNAL_FUNCTIONS + (
-                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "renderUsageBreakdown", "formatTrendDate", "niceTrendMax",
+                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "renderUsageBreakdown", "renderUsageMixCard", "refreshUsageMix", "formatTrendDate", "niceTrendMax",
                 "renderUsageFailures", "renderRecentUsage", "formatUsageWindow", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""
@@ -269,7 +274,7 @@ latestOverview = {
 """
         self.run_console(
             SIGNAL_FUNCTIONS + (
-                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "renderUsageBreakdown", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
+                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "renderUsageBreakdown", "renderUsageMixCard", "refreshUsageMix", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
                 "renderUsageFailures", "renderRecentUsage", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""

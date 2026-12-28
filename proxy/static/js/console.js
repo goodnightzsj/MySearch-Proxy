@@ -213,6 +213,18 @@ let usageMixMode = (() => {
     return 'service';
   }
 })();
+const USAGE_MIX_HOURS_KEY = 'mysearch_proxy_mix_hours';
+const USAGE_MIX_HOURS_OPTIONS = [24, 168, 720];
+let usageMixHours = (() => {
+  try {
+    const stored = Number(localStorage.getItem(USAGE_MIX_HOURS_KEY));
+    return USAGE_MIX_HOURS_OPTIONS.includes(stored) ? stored : 168;
+  } catch (error) {
+    return 168;
+  }
+})();
+let latestUsageMix = null;
+let usageMixGeneration = 0;
 const overlayFocusMemory = {};
 const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'usage-logs', 'detail-drawer', 'settings-modal'];
 
@@ -4120,7 +4132,7 @@ function renderSystemOverview(services = latestServices, social = latestSocial, 
 
   renderUsageTrend('overview', latestOverview);
   renderUsageHeatmap('overview', latestOverview);
-  renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens);
+  refreshUsageMix();
   renderRecentUsage('overview', latestOverview?.recent_usage);
 
   const live = document.getElementById('overview-live-meta');
@@ -4911,11 +4923,18 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
     return `<button type="button" class="mini-switch-btn${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setUsageMixMode('${value}')">${label}</button>`;
   }).join('');
   const toolbarHtml = `<div class="mini-switch trend-range usage-mix-range" role="group" aria-label="调用构成维度">${modeButtons}</div>`;
+  const hoursButtons = USAGE_MIX_HOURS_OPTIONS.map((value) => {
+    const active = usageMixHours === value;
+    const label = value === 24 ? '24 小时' : formatUsageWindow(value);
+    return `<button type="button" class="mini-switch-btn${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setUsageMixHours(${value})">${label}</button>`;
+  }).join('');
+  const hoursToolbarHtml = `<div class="mini-switch trend-range usage-mix-hours" role="group" aria-label="调用构成时间范围">${hoursButtons}</div>`;
+  const windowNote = usageMixHours === 168 ? '与下方最近调用使用同一时间窗口。' : '下方最近调用固定展示近 7 天。';
   const descText = endpointMode
-    ? '按请求端点汇总本地 usage_logs，与下方最近调用使用同一时间窗口。'
+    ? `按请求端点汇总本地 usage_logs，${windowNote}`
     : (tokenMode
-      ? '按调用 Token 汇总本地 usage_logs，与下方最近调用使用同一时间窗口。'
-      : '按上游服务汇总本地 usage_logs，与下方最近调用使用同一时间窗口。');
+      ? `按调用 Token 汇总本地 usage_logs，${windowNote}`
+      : `按上游服务汇总本地 usage_logs，${windowNote}`);
   if (!total) {
     container.innerHTML = `
       <section class="subcard usage-mix-card">
@@ -4925,6 +4944,10 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
             <h3>近 ${windowLabel}调用构成</h3>
             <p class="desc">${endpointMode ? '按请求端点汇总本地 usage_logs；有代理调用后会在这里显示各端点占比。' : (tokenMode ? '按调用 Token 汇总本地 usage_logs；有代理调用后会在这里显示各 Token 占比。' : '按上游服务汇总本地 usage_logs；有代理调用后会在这里显示各工作台占比。')}</p>
           </div>
+        </div>
+        <div class="usage-mix-toolbar">
+          <div class="usage-mix-summary"><span>近 ${windowLabel}共 <b>0</b> 次</span></div>
+          ${hoursToolbarHtml}
         </div>
         <div class="trend-empty">近 ${windowLabel}暂无调用记录。</div>
       </section>`;
@@ -5005,10 +5028,52 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
           <span>${countLabel} <b>${fmtNum(countValue)}</b></span>
           <span>成功率 <b>${rate}%</b></span>
         </div>
-        ${toolbarHtml}
+        <div class="usage-mix-controls">${hoursToolbarHtml}${toolbarHtml}</div>
       </div>
       <div class="usage-mix-list${endpointMode ? ' is-endpoint' : (tokenMode ? ' is-token' : '')}">${rows}</div>
     </section>`;
+}
+
+function renderUsageMixCard() {
+  if (usageMixHours === 168) {
+    renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens);
+    return;
+  }
+  if (latestUsageMix && Number(latestUsageMix.hours) === usageMixHours) {
+    renderUsageBreakdown(latestUsageMix.breakdown, latestUsageMix.breakdown_endpoints, latestUsageMix.breakdown_tokens);
+  }
+}
+
+async function refreshUsageMix() {
+  if (usageMixHours === 168) {
+    latestUsageMix = null;
+    renderUsageMixCard();
+    return;
+  }
+  const generation = ++usageMixGeneration;
+  const hours = usageMixHours;
+  renderUsageMixCard();
+  try {
+    const payload = await api('GET', `/api/usage/mix?hours=${hours}`);
+    if (generation !== usageMixGeneration || hours !== usageMixHours) return;
+    latestUsageMix = payload;
+    renderUsageMixCard();
+  } catch (error) {
+    if (generation !== usageMixGeneration || error.message === 'Unauthorized') return;
+    showToast('读取调用构成失败，请重试。', 'error');
+  }
+}
+
+function setUsageMixHours(hours) {
+  const next = Number(hours);
+  if (!USAGE_MIX_HOURS_OPTIONS.includes(next) || next === usageMixHours) return;
+  usageMixHours = next;
+  try {
+    localStorage.setItem(USAGE_MIX_HOURS_KEY, String(usageMixHours));
+  } catch (error) {
+    // localStorage 不可用时只保留本次会话选择。
+  }
+  refreshUsageMix();
 }
 
 function setUsageMixMode(mode) {
@@ -5019,9 +5084,7 @@ function setUsageMixMode(mode) {
   } catch (error) {
     // localStorage 不可用时只保留本次会话选择。
   }
-  if (latestOverview && (latestOverview.breakdown || latestOverview.breakdown_endpoints || latestOverview.breakdown_tokens)) {
-    renderUsageBreakdown(latestOverview.breakdown, latestOverview.breakdown_endpoints, latestOverview.breakdown_tokens);
-  }
+  if (latestOverview || latestUsageMix) renderUsageMixCard();
 }
 
 function renderMysearchBreakdown(payload) {
@@ -6655,7 +6718,7 @@ async function syncUsage(service, force, button) {
 // 重置界面偏好：只清本机浏览器里的界面偏好，不动密码、Token 与 Key；随后重载页面让偏好回到默认。
 function resetUiPreferences(button) {
   const keys = [
-    THEME_KEY, TREND_DAYS_KEY, TREND_MODE_KEY, USAGE_MIX_MODE_KEY, AUTO_REFRESH_KEY, PALETTE_RECENT_KEY, ACTIVE_SERVICE_KEY,
+    THEME_KEY, TREND_DAYS_KEY, TREND_MODE_KEY, USAGE_MIX_MODE_KEY, USAGE_MIX_HOURS_KEY, AUTO_REFRESH_KEY, PALETTE_RECENT_KEY, ACTIVE_SERVICE_KEY,
   ];
   try {
     keys.forEach((key) => localStorage.removeItem(key));

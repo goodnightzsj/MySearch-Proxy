@@ -1547,3 +1547,19 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   诊断 outcome 筛选补全、日志偏慢徽标、320 宽构成卡溢出修复。
 - 最终状态：`main` = `a9c8631` + 本轮 docs，资源版本 `?v=console-redesign-58`，全量 **Ran 1604 tests OK**，
   `ui_sweep.py` 150/150，axe 0 违规；生产 `mysearch-stack` revision `a9c8631`、restart0，v58 生产 QA 136 状态 0 问题 0 pageerror。
+
+## 58. 第五十七轮（2026-12-28 深夜）：调用构成卡时间范围切换（24 小时 / 7 天 / 30 天）
+
+- 后端：`USAGE_BREAKDOWN_HOURS_MAX = 720`，`get_usage_breakdown` / `get_endpoint_breakdown` / `get_token_breakdown`
+  的 hours 上限由 168 提升到 720（原 clamp 断言同步更新）；新端点 `GET /api/usage/mix?hours=`（管理员鉴权，hours 夹到 1..720、默认 168）
+  返回 `{hours, breakdown, breakdown_endpoints, breakdown_tokens}`（三个字段结构同 `/api/overview` 对应字段）。
+- 前端：`USAGE_MIX_HOURS_KEY = 'mysearch_proxy_mix_hours'`、`USAGE_MIX_HOURS_OPTIONS = [24, 168, 720]`、`usageMixHours`（恢复持久化，默认 168）、
+  `latestUsageMix`、`usageMixGeneration`；`renderUsageBreakdown` 工具栏新增「24 小时 / 7 天 / 30 天」分段（`.usage-mix-controls` 包两组 switch，
+  空态同样保留时间范围切换）；非 7 天窗口时说明文案改「下方最近调用固定展示近 7 天」；`renderUsageMixCard` / `refreshUsageMix`
+  （7 天复用 `/api/overview` 不发请求；其他窗口拉 `/api/usage/mix`，generation 守卫防竞态，失败 toast 并保留旧卡）/ `setUsageMixHours`（持久化并刷新）；
+  `setUsageMixMode` 改走 `renderUsageMixCard` 保持当前窗口；`renderSystemOverview` 调 `refreshUsageMix()`；`resetUiPreferences` 增清 `USAGE_MIX_HOURS_KEY`。
+- 测试：新增 `tests/test_usage_mix_endpoint.py`（鉴权 / 24h·7d·30d 窗口 / 夹取）；`tests/test_usage_breakdown.py` 三个 clamp 断言 168→720 +
+  Node `test_mix_hours_switch_fetches_and_rerenders`；`tests/test_console_overview.py` harness 补全局与函数；`tests/test_console_ui_prefs_reset.py` 补 key；
+  全量 **Ran 1607 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
+  Playwright 走查预览（默认 7 天零请求、30 天请求并持久化、维度切换保持窗口、刷新后恢复、7 天复用 overview 不再请求、24 小时窗口正常、390 无溢出）。
+- 截图：`docs/design/images/console-after-mix-hours-1440.png`。资源版本 `?v=console-redesign-59`。
