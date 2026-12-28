@@ -5308,6 +5308,23 @@ function clearUsageLogsScope(kind) {
   loadUsageLogs();
 }
 
+function drillUsageLogsScope(kind, value) {
+  if (kind === 'token') {
+    const id = Number(value);
+    if (!Number.isFinite(id)) return;
+    usageLogsState.tokenId = id;
+  } else if (kind === 'endpoint') {
+    const endpoint = String(value || '').trim();
+    if (!endpoint) return;
+    usageLogsState.endpoint = endpoint;
+  } else {
+    return;
+  }
+  usageLogsState.page = 1;
+  renderUsageLogsScope();
+  loadUsageLogs();
+}
+
 function usageLogsQueryString() {
   const params = new URLSearchParams();
   params.set('hours', String(usageLogsState.hours));
@@ -5445,13 +5462,21 @@ function renderUsageLogs(payload) {
     const slowBadge = latencyValue !== null && p95 !== null && p95 > 0 && latencyValue > p95
       ? ` <span class="recent-usage-slow" title="高于窗口 p95（${fmtNum(p95)} ms）">偏慢</span>`
       : '';
-    const token = row.token_name
+    const tokenIdValue = row.token_id === null || row.token_id === undefined ? null : Number(row.token_id);
+    const hasToken = tokenIdValue !== null && Number.isFinite(tokenIdValue);
+    const tokenText = row.token_name
       ? escapeHtml(row.token_name)
-      : (row.token_id !== null && row.token_id !== undefined ? `#${escapeHtml(row.token_id)}` : '—');
+      : (hasToken ? `#${escapeHtml(tokenIdValue)}` : '—');
+    const token = hasToken
+      ? `<button type="button" class="usage-logs-cell-link" title="按此 Token 筛选" onclick="drillUsageLogsScope('token', ${tokenIdValue})">${tokenText}</button>`
+      : tokenText;
+    const endpoint = row.endpoint
+      ? `<button type="button" class="usage-logs-cell-link mono" title="按此端点筛选" onclick="drillUsageLogsScope('endpoint', ${escapeHtml(JSON.stringify(String(row.endpoint)))})">${escapeHtml(row.endpoint)}</button>`
+      : '—';
     return `<tr class="recent-usage-row usage-logs-row ${ok ? 'is-ok' : 'is-fail'}">
       <td data-label="时间">${escapeHtml(formatTime(row.created_at))}</td>
       <td data-label="服务">${escapeHtml(usageLogsServiceLabel(row.service || '', row.endpoint || ''))}</td>
-      <td data-label="端点" class="mono">${escapeHtml(row.endpoint || '—')}</td>
+      <td data-label="端点" class="mono">${endpoint}</td>
       <td data-label="结果"><span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span></td>
       <td data-label="耗时">${latency}${slowBadge}</td>
       <td data-label="失败原因">${reason}${status}</td>

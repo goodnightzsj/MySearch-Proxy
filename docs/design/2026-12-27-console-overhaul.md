@@ -1489,3 +1489,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   诊断 outcome 筛选补全、日志偏慢徽标、320 宽构成卡溢出修复。
 - 最终状态：`main` = `aacb7cd`，资源版本 `?v=console-redesign-55`，全量 **Ran 1598 tests OK**，`ui_sweep.py` 150/150，axe 0 违规；
   生产 `mysearch-stack` revision `aacb7cd`、restart0，v55 生产 QA 128 状态 0 问题 0 pageerror。
+
+## 53. 第五十二轮（2026-12-28 晚上）：调用日志行内端点 / Token 单元格下钻
+
+- 前端：`renderUsageLogs` 把有值的端点与 Token 单元格渲染为 `.usage-logs-cell-link` 按钮（空端点 / 无 token_id 保持纯文本 `—`）；
+  点击调用 `drillUsageLogsScope('endpoint' | 'token', value)`：原地更新 `usageLogsState`（保留另一类过滤 chip、重置到第 1 页）、
+  重渲染 scope chips 并重新加载，不重复打开弹层、不抢焦点；非法值直接忽略。端点值经 `JSON.stringify` + `escapeHtml` 双转义。
+- 样式：`.usage-logs-cell-link`（点状下划线暗示可点，hover 转强调色实线，`focus-visible` 品牌色 outline）。
+- 测试：`tests/test_console_usage_logs.py` 新增 `test_row_cells_drill_into_scope_filters`（渲染按钮计数 / 转义 / 下钻保留另一 chip / 页码重置 / 非法值忽略），
+  markup 断言补 `drillUsageLogsScope` 两处调用与 CSS 规则；全量 **Ran 1599 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、
+  `ui_sweep.py` 150/150；Playwright 走查预览（53 个可点单元格、端点点击后仅该端点行、再点 Token 双 chip 保留、390 无溢出）。
+- 截图：`docs/design/images/console-after-logs-drill-1440.png`。资源版本 `?v=console-redesign-56`。

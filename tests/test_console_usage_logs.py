@@ -328,6 +328,54 @@ assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), true, 'p
 assert.ok(!apiCalls[apiCalls.length - 1][1].includes('token_id=') && !apiCalls[apiCalls.length - 1][1].includes('endpoint='));
 """)
 
+    def test_row_cells_drill_into_scope_filters(self) -> None:
+        self.run_console(r"""
+apiPayloads.push({hours: 168, total: 3, page: 2, page_size: 50, pages: 2, service: 'tavily', result: 'all', q: '', sort: 'newest', p95_ms: 800,
+  rows: [
+    {id: 3, service: 'tavily', endpoint: '/api/search', success: true, latency_ms: 100,
+     created_at: '2026-12-28T01:00:00Z', failure_reason: '', upstream_status: null, token_id: 2, token_name: 'demo-bot'},
+    {id: 2, service: 'mysearch', endpoint: 'social/search', success: true, latency_ms: 50,
+     created_at: '2026-12-28T00:00:00Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''},
+  ]});
+usageLogsState.page = 2;
+usageLogsState.service = 'tavily';
+loadUsageLogs();
+await flush();
+const html = elements['usage-logs-body'].innerHTML;
+assert.ok(html.includes(`onclick="drillUsageLogsScope('endpoint', &quot;/api/search&quot;)"`), 'endpoint cell drills with escaped json string');
+assert.ok(html.includes(`onclick="drillUsageLogsScope('token', 2)"`), 'token cell drills by id');
+assert.equal((html.match(/class="usage-logs-cell-link/g) || []).length, 3, 'only non-empty endpoint/token cells become buttons');
+assert.ok(!html.includes(`drillUsageLogsScope('token', null)`), 'rows without a token id stay plain text');
+""", functions=FUNCTIONS + ("drillUsageLogsScope",))
+
+        self.run_console(r"""
+apiPayloads.push({hours: 168, total: 1, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest', token_id: 7, rows: []});
+usageLogsState = { hours: 168, service: 'tavily', result: 'all', q: '', sort: 'newest', page: 3, tokenId: 7, endpoint: '' };
+drillUsageLogsScope('endpoint', '/api/search');
+await flush();
+const first = apiCalls[apiCalls.length - 1][1];
+assert.ok(first.includes('token_id=7') && first.includes('endpoint=%2Fapi%2Fsearch') && first.includes('page=1'), first);
+assert.equal(usageLogsState.page, 1, 'drill resets pagination');
+let scope = elements['usage-logs-scope'].innerHTML;
+assert.ok(scope.includes('端点 /api/search'));
+
+apiPayloads.push({hours: 168, total: 1, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest', token_id: 9, endpoint: '/api/search', rows: []});
+drillUsageLogsScope('token', 9);
+await flush();
+const second = apiCalls[apiCalls.length - 1][1];
+assert.ok(second.includes('token_id=9') && second.includes('endpoint=%2Fapi%2Fsearch'), second);
+scope = elements['usage-logs-scope'].innerHTML;
+assert.ok(scope.includes('Token #9') && scope.includes('端点 /api/search'), 'token drill replaces token scope and keeps endpoint');
+
+const callsBefore = apiCalls.length;
+drillUsageLogsScope('token', 'abc');
+drillUsageLogsScope('endpoint', '   ');
+drillUsageLogsScope('other', 1);
+assert.equal(apiCalls.length, callsBefore, 'invalid drill values are ignored');
+assert.equal(usageLogsState.tokenId, 9);
+assert.equal(usageLogsState.endpoint, '/api/search');
+""", functions=FUNCTIONS + ("drillUsageLogsScope",))
+
     def test_markup_and_template_wiring(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn("const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'usage-logs', 'detail-drawer', 'settings-modal'];", source)
@@ -336,6 +384,8 @@ assert.ok(!apiCalls[apiCalls.length - 1][1].includes('token_id=') && !apiCalls[a
         self.assertIn("openUsageLogs({ service: '${escapeHtml(exportService)}' })", source)
         self.assertIn("openUsageLogs({ service: '${escapeHtml(logScope)}', result: 'failed' })", source)
         self.assertIn("openUsageLogs({ service: '${service}', tokenId: ${token.id} })", source, "token detail drawer links to token logs")
+        self.assertIn("drillUsageLogsScope('token', ${tokenIdValue})", source, "log row token cell drills into token scope")
+        self.assertIn("drillUsageLogsScope('endpoint', ${escapeHtml(JSON.stringify(String(row.endpoint)))})", source, "log row endpoint cell drills into endpoint scope")
         modal = (TEMPLATES / "components/_usage_logs_modal.html").read_text(encoding="utf-8")
         for needle in (
             'class="usage-logs-shell hidden" id="usage-logs"',
@@ -355,6 +405,7 @@ assert.ok(!apiCalls[apiCalls.length - 1][1].includes('token_id=') && !apiCalls[a
             self.assertIn('components/_usage_logs_modal.html', html, name)
         css = CSS.read_text(encoding="utf-8")
         self.assertIn(".usage-logs-shell {", css)
+        self.assertIn(".usage-logs-cell-link {", css)
         media_start = css.index("@media (max-width: 720px) {")
         depth, index = 0, media_start
         while index < len(css):
