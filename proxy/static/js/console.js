@@ -1561,9 +1561,17 @@ async function loadRequestDiagnostics(service) {
   }
 }
 
+function openDiagnosticsFailedLogs(service) {
+  const hours = Number(document.getElementById('diagnostics-hours')?.value);
+  const options = { service: service || 'all', result: 'failed' };
+  if (USAGE_LOGS_HOURS_OPTIONS.includes(hours)) options.hours = hours;
+  openUsageLogs(options);
+}
+
 async function openRequestDiagnostics() {
   const service = PAGE_KIND === 'mysearch' ? 'mysearch'
     : ['tavily', 'exa', 'firecrawl', 'social'].includes(activeService) ? activeService : 'mysearch';
+  const logService = PAGE_KIND === 'console' && activeService === 'overview' ? 'all' : service;
   const title = PAGE_KIND === 'console' && activeService === 'overview'
     ? '全站请求诊断'
     : `${getServiceDisplayLabel(service)} 请求诊断`;
@@ -1580,7 +1588,7 @@ async function openRequestDiagnostics() {
       </select></label>
       <label for="diagnostics-q">关键字（tool / request_id / 失败原因）<input id="diagnostics-q" type="search" placeholder="回车筛选，如 search / rate_limited" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadRequestDiagnostics('${service}'); }"></label>
     </div><div id="diagnostics-status" class="settings-status" role="status" aria-live="polite" aria-atomic="true"></div><div id="diagnostics-content" class="drawer-section-body"></div>`,
-    actionsHtml: `<button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics('${service}')">刷新诊断</button>`,
+    actionsHtml: `<button id="diagnostics-failed-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsFailedLogs('${logService}')">失败日志</button><button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics('${service}')">刷新诊断</button>`,
   });
   await loadRequestDiagnostics(service);
 }

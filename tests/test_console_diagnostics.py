@@ -15,7 +15,7 @@ FUNCTIONS = (
     "escapeHtml", "fmtNum", "formatTime", "drawerMetric", "drawerSection", "setStatus",
     "diagnosticDuration", "renderDiagnosticDistribution", "renderDiagnosticSummary",
     "renderDiagnosticUsage", "renderDiagnosticAttempt", "renderDiagnosticRequest",
-    "renderRequestDiagnostics", "loadRequestDiagnostics", "openRequestDiagnostics",
+    "renderRequestDiagnostics", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openRequestDiagnostics",
     "openDetailDrawer", "closeDetailDrawer",
 )
 
@@ -46,6 +46,9 @@ const restoreOverlayFocus = id => focusMemory[id]?.focus();
 const syncOverlayState = () => {};
 const focusOverlay = () => {};
 let diagnosticsLoadGeneration = 0;
+const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
+const usageLogCalls = [];
+const openUsageLogs = options => usageLogCalls.push(options);
 let PAGE_KIND = 'console';
 let activeService = 'tavily';
 const getServiceDisplayLabel = service => service;
@@ -181,6 +184,37 @@ assert.equal(document.activeElement, node('diagnostics-trigger'));
 PAGE_KIND = 'mysearch';
 await openRequestDiagnostics();
 assert.equal(calls.at(-1)[1], '/api/diagnostics?service=mysearch&hours=24&limit=20');
+""")
+
+    def test_failed_logs_action_uses_drawer_service_and_hours(self) -> None:
+        self.run_console(r"""
+api = async () => payload();
+node('diagnostics-hours').value = '168';
+await openRequestDiagnostics();
+let actions = node('detail-drawer-actions').innerHTML;
+assert.ok(actions.includes('id="diagnostics-failed-logs"'));
+assert.ok(actions.includes("openDiagnosticsFailedLogs('tavily')"), 'provider drawer passes its own service');
+openDiagnosticsFailedLogs('tavily');
+assert.deepEqual(usageLogCalls.at(-1), {service: 'tavily', result: 'failed', hours: 168});
+
+activeService = 'overview';
+await openRequestDiagnostics();
+actions = node('detail-drawer-actions').innerHTML;
+assert.ok(actions.includes("openDiagnosticsFailedLogs('all')"), 'overview drawer opens all-service failed logs');
+openDiagnosticsFailedLogs('all');
+assert.deepEqual(usageLogCalls.at(-1), {service: 'all', result: 'failed', hours: 168});
+
+node('diagnostics-hours').value = '999';
+openDiagnosticsFailedLogs('exa');
+assert.deepEqual(usageLogCalls.at(-1), {service: 'exa', result: 'failed'}, 'unsupported hours are omitted');
+openDiagnosticsFailedLogs('');
+assert.deepEqual(usageLogCalls.at(-1), {service: 'all', result: 'failed'});
+
+PAGE_KIND = 'mysearch';
+activeService = 'overview';
+await openRequestDiagnostics();
+actions = node('detail-drawer-actions').innerHTML;
+assert.ok(actions.includes("openDiagnosticsFailedLogs('mysearch')"), 'mysearch drawer keeps mysearch scope');
 """)
 
     def test_load_error_retry_and_old_generation_do_not_replace_new_content(self) -> None:

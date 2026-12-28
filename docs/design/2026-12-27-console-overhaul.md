@@ -1949,3 +1949,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `service=firecrawl` / `tokenId=3` / `endpoint=/firecrawl/v2/search` / `result=all`，hash 含 `token_id=3&endpoint=…`，
   可见行端点一致，Esc 关闭日志后抽屉保持打开）。
 - 资源版本 `?v=console-redesign-78`。
+
+## 88. 第八十七轮（2026-12-29 清晨）：请求诊断抽屉「失败日志」直达
+
+- 前端：`openRequestDiagnostics` 动作区新增 `#diagnostics-failed-logs`「失败日志」按钮，调用
+  `openDiagnosticsFailedLogs(<logService>)`——`logService` 为当前 provider 服务，总览（`PAGE_KIND==='console'` 且
+  `activeService==='overview'`）为 `all`，`/mysearch` 页为 `mysearch`；函数读取抽屉当前 `#diagnostics-hours`，若属于
+  `USAGE_LOGS_HOURS_OPTIONS` 则带入 `hours`，固定 `result: 'failed'` 打开调用日志弹层。
+- 测试：`tests/test_console_diagnostics.py` HARNESS 增 `USAGE_LOGS_HOURS_OPTIONS` / `openUsageLogs` 桩，新增
+  `test_failed_logs_action_uses_drawer_service_and_hours`（provider / 总览 / mysearch 服务范围、小时映射、非法小时省略、
+  空服务回退 `all`）；全量 **Ran 1627 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py`
+  150/150；Playwright 走查预览（总览诊断切 168 小时后点「失败日志」→ 弹层 `{service:'all', result:'failed', hours:168}`
+  且 hash `#/logs?hours=168&service=all&result=failed`；tavily 工作台诊断点「失败日志」→ `{service:'tavily', result:'failed',
+  hours:24}`）。
+- 资源版本 `?v=console-redesign-79`。
