@@ -1810,3 +1810,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `result: 'failed'`（生产近 7 天无失败卡片时为空集合通过）；其余沿用 v67（自动刷新间隔、复制链接、原因下拉与深链、
   Token 抽屉失败日志、备份列表、最近调用失败原因按钮）。
 - 无代码改动；资源版本保持 `?v=console-redesign-71`。
+
+## 78. 第七十七轮（2026-12-29 凌晨）：「最近调用」端点单元格下钻调用日志
+
+- 前端：`renderRecentUsage` 端点单元格改为 `.usage-logs-cell-link` 按钮（`title="在调用日志中按此端点筛选"`，端点值
+  `JSON.stringify` + `escapeHtml` 双转义；空端点保持 `—`），点击 `openUsageLogs({ service: <卡片 exportService>,
+  endpoint: <端点> })`（总览 `all`、provider / social / `/mysearch` 沿用各自范围，不带 result 过滤）；与失败原因单元格下钻
+  及日志弹层端点过滤 chip / 深链打通。
+- 测试：`tests/test_console_recent_usage.py` 更新按钮计数断言（端点 2 个、失败原因 1 个）、端点下钻参数、空端点占位与 XSS
+  双转义断言；全量 **Ran 1622 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；
+  Playwright 走查预览（总览卡 `/api/search` 端点点击 → 弹层 `service=all` / `endpoint=/api/search` / `result=all`、hash 含
+  `endpoint=%2Fapi%2Fsearch`、可见行端点全部一致、Esc 恢复 `#/overview`）。
+- 资源版本 `?v=console-redesign-72`。

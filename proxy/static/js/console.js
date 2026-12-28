@@ -5426,9 +5426,12 @@ function renderRecentUsage(service, recent) {
     const token = row.token_name
       ? escapeHtml(row.token_name)
       : (row.token_id !== null && row.token_id !== undefined ? `#${escapeHtml(row.token_id)}` : '—');
+    const endpoint = row.endpoint
+      ? `<button type="button" class="usage-logs-cell-link" title="在调用日志中按此端点筛选" onclick="openUsageLogs({ service: '${escapeHtml(exportService)}', endpoint: ${escapeHtml(JSON.stringify(String(row.endpoint)))} })">${escapeHtml(row.endpoint)}</button>`
+      : '—';
     return `<tr class="recent-usage-row ${ok ? 'is-ok' : 'is-fail'}">
       <td data-label="时间">${escapeHtml(formatTime(row.created_at))}</td>
-      <td data-label="端点" class="mono">${escapeHtml(row.endpoint || '—')}</td>
+      <td data-label="端点" class="mono">${endpoint}</td>
       <td data-label="结果"><span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span></td>
       <td data-label="耗时">${latency}${slowBadge}</td>
       <td data-label="失败原因">${reason}${status}</td>

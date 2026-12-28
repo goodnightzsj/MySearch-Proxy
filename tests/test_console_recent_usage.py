@@ -63,7 +63,9 @@ assert.ok(html.includes('880 ms') && html.includes('376 ms'));
 assert.ok(html.includes('upstream_error') && html.includes('HTTP 502'));
 assert.ok(html.includes('class="usage-logs-cell-link"'), 'failure reason drills into usage logs');
 assert.ok(html.includes("openUsageLogs({ service: 'tavily', result: 'failed', reason: &quot;upstream_error&quot; })"), 'reason drill keeps card service scope');
-assert.equal((html.match(/class="usage-logs-cell-link"/g) || []).length, 1, 'only failed rows get a reason drill button');
+assert.equal((html.match(/title="在调用日志中按此失败原因筛选"/g) || []).length, 1, 'only failed rows get a reason drill button');
+assert.equal((html.match(/title="在调用日志中按此端点筛选"/g) || []).length, 2, 'every row endpoint drills into usage logs');
+assert.ok(html.includes("openUsageLogs({ service: 'tavily', endpoint: &quot;/api/search&quot; })"), 'endpoint drill keeps card service scope');
 assert.ok(html.includes('demo-bot'));
 assert.ok(html.includes('onclick="openRequestDiagnostics()"'), 'header links to request diagnostics');
 assert.ok(html.includes("openUsageLogs({ service: 'tavily' })"), 'header opens usage logs in current scope');
@@ -102,9 +104,13 @@ assert.ok(xss.includes('—'), 'missing latency uses placeholder');
 renderRecentUsage('tavily', {hours: 168, rows: [
   {id: 4, endpoint: '/x', success: true, latency_ms: 5, created_at: '2026-12-22T00:00:00Z',
    failure_reason: '', upstream_status: null, token_id: 9, token_name: '<b>x</b>'},
+  {id: 5, endpoint: '', success: true, latency_ms: 5, created_at: '2026-12-22T00:00:00Z',
+   failure_reason: '', upstream_status: null, token_id: null, token_name: ''},
 ]});
 const escaped = containers['recent-usage-tavily'].innerHTML;
 assert.ok(!escaped.includes('<b>x</b>') && escaped.includes('&lt;b&gt;x&lt;/b&gt;'));
+assert.equal((escaped.match(/title="在调用日志中按此端点筛选"/g) || []).length, 1, 'missing endpoint stays a placeholder');
+assert.ok(escaped.includes("openUsageLogs({ service: 'tavily', endpoint: &quot;/x&quot; })"));
 """)
 
     def test_summary_strip_and_endpoint_chips(self) -> None:
