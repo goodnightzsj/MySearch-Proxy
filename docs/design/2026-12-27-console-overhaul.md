@@ -1531,3 +1531,19 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   markup 断言补重置按钮与 720 块 Token 规则；全量 **Ran 1604 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
   Playwright 走查预览（重置后状态与 DOM 全部归位、390 宽 Token 行与「服务」同行可点、无溢出、点 Token 出 chip）。
 - 截图：`docs/design/images/console-after-logs-mobile-token-390.png`。资源版本 `?v=console-redesign-58`。
+
+## 57. 第五十六轮（2026-12-28 晚上）：生产 QA v58 与窗口收尾
+
+- 生产 QA（`raw/prod_qa_r56.py`，v58）：136 状态（r54 的 132 态 + 调用日志重置 4 态 = 2 宽度 × 2 主题）
+  → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings 弹窗 light/dark）。
+- 新增断言：搜索行「重置」按钮存在、点击后 `usageLogsState` 归位（hours 168 / service all / result all / q '' /
+  sort newest / endpoint '' / tokenId null）、390 宽 Token 单元格 `display` 非 `none`。
+- 本窗口（2026-12-28 20:05–23:15）共十五轮：第四十二至五十六轮全部提交 `main`、推送并部署生产，生产 revision 依次
+  `1eb33ae → cf2f5f8 → df63521 → 91adb30 → 2c9403c → a15b77f → aac036a → 2c8b941 → aacb7cd → fffd077 → fe2265a → 0c080f0 → 57a0cbb → a9c8631`
+  （末轮 docs 部署提交见 `raw/deploy-*.md`）。
+- 交付：调用日志分页 API + 调用日志弹层（时间 / 服务 / 结果 / 排序 / 关键字 / Token / 端点过滤 + scope chip + 导出跟随过滤）、
+  Token 详情与构成卡端点 / Token 行下钻、日志行内端点 / Token 单元格下钻、日志筛选重置、移动端日志 Token 行、
+  构成卡与上游分布 p95、设置弹窗「系统与数据」（DB 大小 / 行数 / 最近备份 / 运行时长 + 立即备份）、
+  诊断 outcome 筛选补全、日志偏慢徽标、320 宽构成卡溢出修复。
+- 最终状态：`main` = `a9c8631` + 本轮 docs，资源版本 `?v=console-redesign-58`，全量 **Ran 1604 tests OK**，
+  `ui_sweep.py` 150/150，axe 0 违规；生产 `mysearch-stack` revision `a9c8631`、restart0，v58 生产 QA 136 状态 0 问题 0 pageerror。
