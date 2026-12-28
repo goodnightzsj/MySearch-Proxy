@@ -75,6 +75,7 @@ const setQuickstartTab = tab => { calls.push(['setQuickstartTab', tab]); };
 const openTokenDetail = (service, id) => { calls.push(['openTokenDetail', service, id]); };
 const openKeyDetail = (service, id) => { calls.push(['openKeyDetail', service, id]); };
 const openRequestDiagnostics = () => { calls.push(['openRequestDiagnostics']); };
+const openUsageLogs = options => { calls.push(['openUsageLogs', options]); };
 const openSettingsModal = tab => { calls.push(['openSettingsModal', tab]); };
 const openShortcutHelp = () => { calls.push(['openShortcutHelp']); };
 const toggleTheme = () => { calls.push(['toggleTheme']); };
@@ -145,7 +146,7 @@ const ids = items.map(item => item.id);
 for (const expected of [
   'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
-  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-scroll-top', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
+  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-scroll-top', 'action-diagnostics', 'action-usage-logs', 'action-settings', 'action-copy-link', 'action-mysearch',
   'action-settings-tavily', 'action-settings-social', 'action-shortcuts',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
   'key-tavily-11', 'key-tavily-12',
@@ -233,6 +234,9 @@ usageMixMode = 'service';
 calls.length = 0;
 byId['action-scroll-top'].run();
 assert.deepEqual(calls, [['scrollToTop']]);
+calls.length = 0;
+byId['action-usage-logs'].run();
+assert.deepEqual(calls, [['openUsageLogs', undefined]]);
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 
@@ -258,6 +262,7 @@ const mysearchIds = mysearchItems.map(item => item.id);
 assert.deepEqual(mysearchIds.slice(0, 3), ['quickstart-config', 'quickstart-install', 'quickstart-tokens']);
 assert.ok(mysearchIds.includes('action-console') && mysearchIds.includes('action-copy-env'));
 assert.ok(mysearchIds.includes('action-scroll-top'), 'back-to-top action is available on mysearch too');
+assert.ok(mysearchIds.includes('action-usage-logs'), 'usage logs action is available on mysearch too');
 assert.ok(!mysearchIds.includes('action-mix-mode'), 'mix dimension toggle is console-only');
 assert.ok(!mysearchIds.some(id => id.startsWith('workspace-') || id.startsWith('token-')));
 calls.length = 0;
@@ -448,7 +453,7 @@ assert.equal(toasts.length, 2);
     def test_overlay_priority_and_shortcut_wiring(self) -> None:
         js = CONSOLE.read_text(encoding="utf-8")
         self.assertIn(
-            "const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'settings-modal'];",
+            "const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'usage-logs', 'settings-modal'];",
             js,
         )
         self.assertIn("(event.metaKey || event.ctrlKey) && !event.altKey && (event.key === 'k' || event.key === 'K')", js)

@@ -123,7 +123,7 @@ assert.equal(elements['settings-modal'].classList.contains('hidden'), false);
     def test_overlay_priority_and_keyboard_wiring(self) -> None:
         js = CONSOLE.read_text(encoding="utf-8")
         self.assertIn(
-            "const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'settings-modal'];",
+            "const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'usage-logs', 'settings-modal'];",
             js,
         )
         self.assertIn(

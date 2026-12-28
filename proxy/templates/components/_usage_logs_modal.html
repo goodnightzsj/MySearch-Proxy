@@ -1,0 +1,65 @@
+<div class="usage-logs-shell hidden" id="usage-logs" aria-hidden="true">
+  <div class="settings-backdrop" aria-hidden="true" onclick="closeUsageLogs()"></div>
+  <div class="usage-logs-dialog card" role="dialog" aria-modal="true" aria-labelledby="usage-logs-title">
+    <div class="usage-logs-head">
+      <div>
+        <div class="settings-kicker">Usage Logs</div>
+        <h2 id="usage-logs-title">调用日志</h2>
+        <p class="usage-logs-desc">分页浏览本地 usage_logs 明细，可按时间、服务、结果与耗时筛选；不含凭证与请求内容，时间按本地时区显示。</p>
+      </div>
+      <button class="btn btn-soft" type="button" data-overlay-autofocus="true" onclick="closeUsageLogs()">关闭</button>
+    </div>
+    <div class="usage-logs-filters">
+      <label for="usage-logs-hours">时间范围
+        <select id="usage-logs-hours" onchange="applyUsageLogsFilters()">
+          <option value="24">近 24 小时</option>
+          <option value="168" selected>近 7 天</option>
+          <option value="720">近 30 天</option>
+        </select>
+      </label>
+      <label for="usage-logs-service" id="usage-logs-service-field">服务
+        <select id="usage-logs-service" onchange="applyUsageLogsFilters()">
+          <option value="all">全部服务</option>
+          <option value="tavily">Tavily</option>
+          <option value="firecrawl">Firecrawl</option>
+          <option value="exa">Exa</option>
+          <option value="social">Social / X</option>
+          <option value="mysearch">MySearch Token</option>
+        </select>
+      </label>
+      <label for="usage-logs-result">结果
+        <select id="usage-logs-result" onchange="applyUsageLogsFilters()">
+          <option value="all">全部结果</option>
+          <option value="success">成功</option>
+          <option value="failed">失败</option>
+        </select>
+      </label>
+      <label for="usage-logs-sort">排序
+        <select id="usage-logs-sort" onchange="applyUsageLogsFilters()">
+          <option value="newest">最新优先</option>
+          <option value="slowest">最慢优先</option>
+        </select>
+      </label>
+      <form class="usage-logs-search" onsubmit="applyUsageLogsFilters(); return false;">
+        <label for="usage-logs-q">搜索端点或失败原因</label>
+        <div class="usage-logs-search-row">
+          <input type="search" id="usage-logs-q" placeholder="如 rate_limited / /api/search" autocomplete="off" spellcheck="false">
+          <button type="submit" class="btn btn-soft btn-sm">筛选</button>
+        </div>
+      </form>
+    </div>
+    <div id="usage-logs-status" class="settings-status" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="usage-logs-body" class="usage-logs-body" tabindex="0" role="region" aria-label="调用日志列表"></div>
+    <div class="usage-logs-foot">
+      <span id="usage-logs-summary" class="usage-logs-summary"></span>
+      <div class="usage-logs-foot-actions">
+        <a class="btn btn-soft btn-sm" id="usage-logs-export" href="/api/usage/export.csv?days=7&service=all" download title="按当前时间范围与服务导出 CSV（搜索、结果与排序不参与导出）">导出 CSV</a>
+        <div class="usage-logs-pager">
+          <button type="button" class="btn btn-soft btn-sm" id="usage-logs-prev" onclick="setUsageLogsPage(-1)">上一页</button>
+          <span id="usage-logs-page-label">第 1 / 1 页</span>
+          <button type="button" class="btn btn-soft btn-sm" id="usage-logs-next" onclick="setUsageLogsPage(1)">下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

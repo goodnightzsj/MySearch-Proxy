@@ -1,0 +1,313 @@
+"""调用日志弹层（openUsageLogs / renderUsageLogs / 筛选 / 分页）的回归测试。"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CONSOLE = REPO_ROOT / "proxy/static/js/console.js"
+TEMPLATES = REPO_ROOT / "proxy/templates"
+CSS = REPO_ROOT / "proxy/static/css/console.css"
+
+HARNESS = r"""
+const assert = require('node:assert/strict');
+let PAGE_KIND = 'console';
+const setPageKind = kind => { PAGE_KIND = kind; };
+let activeService = 'overview';
+const USAGE_MIX_META = {
+  tavily: {label: 'Tavily', target: 'tavily'}, firecrawl: {label: 'Firecrawl', target: 'firecrawl'},
+  exa: {label: 'Exa', target: 'exa'}, social: {label: 'Social / X', target: 'social'},
+  mysearch: {label: 'MySearch', target: ''},
+};
+const USAGE_LOGS_PAGE_SIZE = 50;
+const USAGE_LOGS_HOURS_OPTIONS = [24, 168, 720];
+let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1 };
+let usageLogsGeneration = 0;
+const fmtNum = value => Number(value ?? 0).toLocaleString('en-US');
+const escapeHtml = value => String(value ?? '')
+  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+const formatTime = iso => (iso ? `T(${iso})` : '未同步');
+const overlayCalls = [];
+const rememberOverlayFocus = id => { overlayCalls.push(['remember', id]); };
+const restoreOverlayFocus = id => { overlayCalls.push(['restore', id]); };
+const syncOverlayState = () => { overlayCalls.push(['sync']); };
+const focusOverlay = id => { overlayCalls.push(['focus', id]); };
+const statusCalls = [];
+const setStatus = (id, message, isError = false) => { statusCalls.push([id, message, isError]); };
+const apiCalls = [];
+const apiPayloads = [];
+async function api(method, path) {
+  apiCalls.push([method, path]);
+  if (!apiPayloads.length) throw new Error('no payload queued');
+  const next = apiPayloads.shift();
+  if (next instanceof Error) throw next;
+  return next;
+}
+const elements = {};
+function makeEl(id, extra = {}) {
+  const classes = new Set(extra.classes || []);
+  return {
+    id,
+    innerHTML: '',
+    textContent: '',
+    value: extra.value ?? '',
+    disabled: false,
+    href: '',
+    attrs: {},
+    classList: {
+      add: c => classes.add(c),
+      remove: c => classes.delete(c),
+      toggle: (c, force) => {
+        if (force === undefined) { if (classes.has(c)) classes.delete(c); else classes.add(c); }
+        else if (force) classes.add(c);
+        else classes.delete(c);
+      },
+      contains: c => classes.has(c),
+    },
+    setAttribute(name, value) { this.attrs[name] = value; },
+  };
+}
+elements['usage-logs'] = makeEl('usage-logs', {classes: ['hidden']});
+elements['usage-logs-service-field'] = makeEl('usage-logs-service-field');
+elements['usage-logs-hours'] = makeEl('usage-logs-hours', {value: '168'});
+elements['usage-logs-service'] = makeEl('usage-logs-service', {value: 'all'});
+elements['usage-logs-result'] = makeEl('usage-logs-result', {value: 'all'});
+elements['usage-logs-sort'] = makeEl('usage-logs-sort', {value: 'newest'});
+elements['usage-logs-q'] = makeEl('usage-logs-q', {value: ''});
+elements['usage-logs-status'] = makeEl('usage-logs-status');
+elements['usage-logs-body'] = makeEl('usage-logs-body');
+elements['usage-logs-summary'] = makeEl('usage-logs-summary');
+elements['usage-logs-page-label'] = makeEl('usage-logs-page-label');
+elements['usage-logs-prev'] = makeEl('usage-logs-prev');
+elements['usage-logs-next'] = makeEl('usage-logs-next');
+elements['usage-logs-export'] = makeEl('usage-logs-export');
+const document = {getElementById: id => elements[id] || null};
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+"""
+
+FUNCTIONS = (
+    "usageLogsDefaultService",
+    "usageLogsServiceLabel",
+    "usageLogsQueryString",
+    "openUsageLogs",
+    "closeUsageLogs",
+    "applyUsageLogsFilters",
+    "setUsageLogsPage",
+    "loadUsageLogs",
+    "renderUsageLogs",
+)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
+class ConsoleUsageLogsTests(unittest.TestCase):
+    def run_console(self, scenario: str, functions: tuple[str, ...] = FUNCTIONS) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        parts = [HARNESS]
+        for name in functions:
+            match = re.search(rf"^(?:async )?function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            parts.append(source[start:end])
+        parts.append("(async () => {\n" + scenario + "\n})().catch(error => { console.error(error); process.exitCode = 1; });")
+        result = subprocess.run(["node"], input="\n".join(parts), text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_open_renders_rows_and_controls(self) -> None:
+        self.run_console(r"""
+apiPayloads.push({hours: 168, total: 3, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest',
+  rows: [
+    {id: 3, service: 'tavily', endpoint: '/api/search', success: false, latency_ms: 880,
+     created_at: '2026-12-28T01:00:00Z', failure_reason: 'rate_limited', upstream_status: 429, token_id: 2, token_name: 'demo-bot'},
+    {id: 2, service: 'mysearch', endpoint: 'social/search', success: true, latency_ms: 50,
+     created_at: '2026-12-28T00:00:00Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''},
+    {id: 1, service: 'exa', endpoint: '/exa/search', success: true, latency_ms: null,
+     created_at: '2026-12-27T23:00:00Z', failure_reason: '', upstream_status: null, token_id: 9, token_name: ''},
+  ]});
+activeService = 'tavily';
+openUsageLogs();
+assert.equal(elements['usage-logs'].classList.contains('hidden'), false, 'shell becomes visible');
+assert.deepEqual(overlayCalls, [['remember', 'usage-logs'], ['sync'], ['focus', 'usage-logs']]);
+assert.equal(elements['usage-logs-service'].value, 'tavily', 'default service follows active workspace');
+await flush();
+assert.deepEqual(apiCalls, [['GET', '/api/usage/logs?hours=168&service=tavily&result=all&sort=newest&page=1&page_size=50']]);
+const html = elements['usage-logs-body'].innerHTML;
+assert.ok(html.includes('class="recent-usage-table usage-logs-table"'));
+assert.equal((html.match(/class="recent-usage-row usage-logs-row /g) || []).length, 3, 'one row per log');
+assert.ok(html.includes('recent-usage-row usage-logs-row is-fail'));
+assert.ok(html.includes('>Tavily</td>') && html.includes('>Social / X</td>') && html.includes('>Exa</td>'), 'service labels');
+assert.ok(html.includes('rate_limited') && html.includes('HTTP 429'));
+assert.ok(html.includes('880 ms') && html.includes('50 ms') && html.includes('—'));
+assert.ok(html.includes('demo-bot') && html.includes('#9'), 'token name or id fallback');
+assert.ok(html.includes('T(2026-12-28T01:00:00Z)'));
+for (const label of ['时间', '服务', '端点', '结果', '耗时', '失败原因', 'Token']) {
+  assert.ok(html.includes(`data-label="${label}"`), `label ${label}`);
+}
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+assert.equal(elements['usage-logs-summary'].textContent, '共 3 条 · 每页 50 条');
+assert.equal(elements['usage-logs-page-label'].textContent, '第 1 / 1 页');
+assert.equal(elements['usage-logs-prev'].disabled, true);
+assert.equal(elements['usage-logs-next'].disabled, true);
+assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=7&service=tavily');
+assert.equal(statusCalls[statusCalls.length - 1][1], '共 3 条记录。');
+assert.equal(elements['usage-logs-body'].attrs['aria-busy'], 'false');
+""")
+
+    def test_filters_pagination_and_export_mapping(self) -> None:
+        self.run_console(r"""
+apiPayloads.push({hours: 720, total: 120, page: 1, page_size: 50, pages: 3, service: 'all', result: 'failed', q: 'rate_limited', sort: 'slowest', rows: [
+  {id: 5, service: 'firecrawl', endpoint: 'v2/search', success: false, latency_ms: 900,
+   created_at: '2026-12-28T01:00:00Z', failure_reason: 'rate_limited', upstream_status: 429, token_id: null, token_name: ''},
+]});
+elements['usage-logs-hours'].value = '720';
+elements['usage-logs-service'].value = 'all';
+elements['usage-logs-result'].value = 'failed';
+elements['usage-logs-sort'].value = 'slowest';
+elements['usage-logs-q'].value = '  rate_limited  ';
+usageLogsState.page = 4;
+applyUsageLogsFilters();
+await flush();
+assert.deepEqual(apiCalls[apiCalls.length - 1], ['GET', '/api/usage/logs?hours=720&service=all&result=failed&q=rate_limited&sort=slowest&page=1&page_size=50'], 'filters reset page to 1');
+assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=30&service=all', '720h maps to 30-day export');
+assert.equal(elements['usage-logs-page-label'].textContent, '第 1 / 3 页');
+assert.equal(elements['usage-logs-prev'].disabled, true);
+assert.equal(elements['usage-logs-next'].disabled, false);
+assert.equal(elements['usage-logs-summary'].textContent, '共 120 条 · 每页 50 条');
+
+apiPayloads.push({hours: 720, total: 120, page: 2, page_size: 50, pages: 3, service: 'all', result: 'failed', q: 'rate_limited', sort: 'slowest', rows: []});
+setUsageLogsPage(1);
+await flush();
+assert.ok(apiCalls[apiCalls.length - 1][1].includes('page=2'));
+assert.equal(elements['usage-logs-page-label'].textContent, '第 2 / 3 页');
+assert.equal(elements['usage-logs-prev'].disabled, false);
+assert.equal(elements['usage-logs-body'].innerHTML.includes('usage-logs-empty'), true, 'empty page shows empty hint');
+assert.ok(elements['usage-logs-body'].innerHTML.includes('当前筛选条件下没有调用记录'));
+
+apiPayloads.push({hours: 720, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'failed', q: '', sort: 'newest', rows: []});
+apiPayloads.push({hours: 720, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'failed', q: '', sort: 'newest', rows: []});
+setUsageLogsPage(-1);
+setUsageLogsPage(-1);
+await flush();
+assert.ok(apiCalls[apiCalls.length - 1][1].includes('page=1'), 'page never drops below 1');
+assert.equal(elements['usage-logs-summary'].textContent, '共 0 条 · 每页 50 条');
+assert.equal(elements['usage-logs-next'].disabled, true);
+assert.equal(statusCalls[statusCalls.length - 1][1], '当前筛选没有记录。');
+
+apiPayloads.push({hours: 24, total: 1, page: 1, page_size: 50, pages: 1, service: 'social', result: 'all', q: '', sort: 'newest', rows: []});
+usageLogsState.hours = 24;
+usageLogsState.service = 'social';
+loadUsageLogs();
+await flush();
+assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=1&service=social', '24h maps to 1-day export');
+""")
+
+    def test_mysearch_page_hides_service_filter_and_fixes_scope(self) -> None:
+        self.run_console(r"""
+setPageKind('mysearch');
+elements['usage-logs-service'].value = 'tavily';
+apiPayloads.push({hours: 168, total: 1, page: 1, page_size: 50, pages: 1, service: 'mysearch', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs();
+assert.equal(usageLogsState.service, 'mysearch', 'mysearch page forces token scope');
+assert.equal(elements['usage-logs-service-field'].classList.contains('hidden'), true, 'service select hidden on mysearch page');
+await flush();
+assert.ok(apiCalls[apiCalls.length - 1][1].includes('service=mysearch'));
+
+elements['usage-logs-service'].value = 'tavily';
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'mysearch', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsFilters();
+assert.equal(usageLogsState.service, 'mysearch', 'filters keep mysearch scope regardless of select');
+await flush();
+assert.ok(apiCalls[apiCalls.length - 1][1].includes('service=mysearch'));
+""")
+
+    def test_close_and_error_handling(self) -> None:
+        self.run_console(r"""
+apiPayloads.push(new Error('boom'));
+openUsageLogs({service: 'exa', result: 'failed', hours: 24, q: 'x', sort: 'slowest'});
+await flush();
+assert.equal(usageLogsState.hours, 24);
+assert.equal(usageLogsState.result, 'failed');
+assert.equal(usageLogsState.sort, 'slowest');
+assert.equal(usageLogsState.q, 'x');
+assert.equal(elements['usage-logs-hours'].value, '24');
+assert.equal(elements['usage-logs-result'].value, 'failed');
+assert.equal(elements['usage-logs-sort'].value, 'slowest');
+assert.equal(elements['usage-logs-q'].value, 'x');
+assert.deepEqual(statusCalls[statusCalls.length - 1].slice(0, 1), ['usage-logs-status']);
+assert.equal(statusCalls[statusCalls.length - 1][2], true, 'load failure is flagged as error');
+assert.equal(elements['usage-logs-body'].attrs['aria-busy'], 'false');
+
+overlayCalls.length = 0;
+closeUsageLogs();
+assert.equal(elements['usage-logs'].classList.contains('hidden'), true);
+assert.deepEqual(overlayCalls, [['sync'], ['restore', 'usage-logs']]);
+
+apiPayloads.push(new Error('Unauthorized'));
+openUsageLogs();
+await flush();
+assert.equal(statusCalls[statusCalls.length - 1][1] !== '读取调用日志失败，请重试。已有内容可能不是最新状态。', true, '401 is handled by logout path, not shown as generic error');
+""")
+
+    def test_service_labels_and_defaults(self) -> None:
+        self.run_console(r"""
+assert.equal(usageLogsServiceLabel('mysearch', 'social/search'), 'Social / X');
+assert.equal(usageLogsServiceLabel('mysearch', '/api/search'), 'MySearch');
+assert.equal(usageLogsServiceLabel('tavily', 'search'), 'Tavily');
+assert.equal(usageLogsServiceLabel('firecrawl', 'v2/search'), 'Firecrawl');
+assert.equal(usageLogsServiceLabel('exa', '/exa/search'), 'Exa');
+assert.equal(usageLogsServiceLabel('custom', 'x'), 'custom');
+assert.equal(usageLogsServiceLabel('', ''), '未知');
+activeService = 'overview';
+assert.equal(usageLogsDefaultService(), 'all');
+activeService = 'social';
+assert.equal(usageLogsDefaultService(), 'social');
+activeService = 'exa';
+assert.equal(usageLogsDefaultService(), 'exa');
+""")
+
+    def test_markup_and_template_wiring(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        self.assertIn("const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'usage-logs', 'settings-modal'];", source)
+        self.assertIn("if (isShellVisible('usage-logs')) {\n    closeUsageLogs();", source)
+        self.assertIn("id: 'action-usage-logs'", source)
+        self.assertIn("openUsageLogs({ service: '${escapeHtml(exportService)}' })", source)
+        self.assertIn("openUsageLogs({ service: '${escapeHtml(logScope)}', result: 'failed' })", source)
+        modal = (TEMPLATES / "components/_usage_logs_modal.html").read_text(encoding="utf-8")
+        for needle in (
+            'class="usage-logs-shell hidden" id="usage-logs"',
+            'role="dialog" aria-modal="true" aria-labelledby="usage-logs-title"',
+            'data-overlay-autofocus="true"',
+            'onclick="closeUsageLogs()"',
+            'id="usage-logs-hours"', 'id="usage-logs-service"', 'id="usage-logs-result"',
+            'id="usage-logs-sort"', 'id="usage-logs-q"', 'id="usage-logs-body"',
+            'id="usage-logs-prev"', 'id="usage-logs-next"', 'id="usage-logs-export"',
+            'id="usage-logs-body" class="usage-logs-body" tabindex="0" role="region" aria-label="调用日志列表"',
+            'onchange="applyUsageLogsFilters()"', 'onclick="setUsageLogsPage(-1)"', 'onclick="setUsageLogsPage(1)"',
+        ):
+            self.assertIn(needle, modal, needle)
+        for name in ("console.html", "mysearch.html"):
+            html = (TEMPLATES / name).read_text(encoding="utf-8")
+            self.assertIn('components/_usage_logs_modal.html', html, name)
+        css = CSS.read_text(encoding="utf-8")
+        self.assertIn(".usage-logs-shell {", css)
+        media_start = css.index("@media (max-width: 720px) {")
+        depth, index = 0, media_start
+        while index < len(css):
+            if css[index] == "{":
+                depth += 1
+            elif css[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            index += 1
+        self.assertIn(".usage-logs-table", css[media_start:index + 1], "mobile logs rules stay inside the 720px block")
+
+
+if __name__ == "__main__":
+    unittest.main()

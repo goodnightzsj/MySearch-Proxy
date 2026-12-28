@@ -305,7 +305,8 @@ const data = {hours: 168, total: 5, reasons: [
 renderUsageFailures('box', data, {current: 'exa'});
 let html = elements.box.innerHTML;
 assert.ok(html.includes('近 7 天失败原因') && html.includes('共 5 次失败'));
-assert.equal((html.match(/<button /g) || []).length, 1, 'only the other-service chip stays a button');
+assert.equal((html.match(/<button [^>]*overview-failure-chip/g) || []).length, 1, 'only the other-service chip stays a button');
+assert.ok(html.includes('class="overview-failures-logs" onclick="openUsageLogs({ service: \'exa\', result: \'failed\' })"'), 'header links to failed logs for current workspace');
 assert.ok(html.includes("setActiveService('social')"));
 assert.ok(!html.includes("setActiveService('exa')"), 'current workspace chip is a plain span');
 assert.ok(html.includes('>Exa</span>') && html.includes('key_pool_empty') && html.includes('×4'));
@@ -327,7 +328,8 @@ assert.ok(!elements.box.innerHTML.includes('overview-failures-latest'), 'no late
 
 renderUsageFailures('box', data, {consoleLinks: true});
 html = elements.box.innerHTML;
-assert.equal((html.match(/<button /g) || []).length, 0, 'mysearch page chips are links, not buttons');
+assert.equal((html.match(/<button [^>]*overview-failure-chip/g) || []).length, 0, 'mysearch page chips are links, not buttons');
+assert.ok(html.includes('openUsageLogs({ service: \'mysearch\', result: \'failed\' })'), 'mysearch page header links to failed logs in mysearch scope');
 assert.ok(html.includes('<a class="overview-failure-chip" href="/#/exa">'));
 assert.ok(html.includes('<a class="overview-failure-chip" href="/#/social" title="最近一次：04:00">'), 'mysearch failure maps to social');
 assert.ok(html.includes('>Social / X</span>') && html.includes('unknown'));
@@ -342,6 +344,7 @@ html = elements.box.innerHTML;
 assert.ok(html.includes('>Exa</span>'), 'label still comes from USAGE_MIX_META when exa workspace is hidden');
 assert.ok(!html.includes("setActiveService('exa')"), 'hidden workspace chip is a plain span');
 assert.ok(html.includes("setActiveService('social')"));
+assert.ok(html.includes('openUsageLogs({ service: \'all\', result: \'failed\' })'), 'overview header links to failed logs across all services');
 """,
             harness=harness,
         )

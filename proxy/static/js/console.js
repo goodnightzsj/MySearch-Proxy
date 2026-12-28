@@ -214,7 +214,7 @@ let usageMixMode = (() => {
   }
 })();
 const overlayFocusMemory = {};
-const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'settings-modal'];
+const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'usage-logs', 'settings-modal'];
 
 function isShellVisible(id) {
   const element = document.getElementById(id);
@@ -469,6 +469,14 @@ function getCommandPaletteItems() {
     hint: '最近请求与上游状态',
     keywords: 'diagnostics request 诊断 请求',
     run: () => openRequestDiagnostics(),
+  });
+  items.push({
+    id: 'action-usage-logs',
+    group: '动作',
+    label: '打开调用日志',
+    hint: '分页筛选全部 usage_logs 明细',
+    keywords: 'logs usage 日志 调用日志 明细 记录',
+    run: () => openUsageLogs(),
   });
   items.push({
     id: 'action-settings',
@@ -5096,6 +5104,7 @@ function renderUsageFailures(containerId, failureData, options = {}) {
   }
   const windowLabel = formatUsageWindow(failureData.hours || 168);
   const current = options.current || '';
+  const logScope = options.current || (options.consoleLinks ? 'mysearch' : 'all');
   const latestAt = reasons.reduce((acc, item) => (item.last_at && item.last_at > acc ? item.last_at : acc), '');
   container.innerHTML = `
     <section class="subcard overview-failures-card">
@@ -5107,6 +5116,7 @@ function renderUsageFailures(containerId, failureData, options = {}) {
         <div class="overview-failures-meta">
           <span class="overview-failures-total">共 ${fmtNum(failureData.total || 0)} 次失败</span>
           ${latestAt ? `<span class="overview-failures-latest">最近一次 ${escapeHtml(formatTime(latestAt))}</span>` : ''}
+          <button type="button" class="overview-failures-logs" onclick="openUsageLogs({ service: '${escapeHtml(logScope)}', result: 'failed' })">失败日志</button>
         </div>
       </div>
       <div class="overview-failures-list">
@@ -5134,6 +5144,7 @@ function renderRecentUsage(service, recent) {
   const exportService = service === 'overview' ? 'all' : service;
   const exportHref = `/api/usage/export.csv?days=7&service=${encodeURIComponent(exportService)}`;
   const headerActions = `<div class="recent-usage-actions">
+            <button class="btn btn-soft btn-sm" type="button" onclick="openUsageLogs({ service: '${escapeHtml(exportService)}' })" title="在调用日志中查看当前范围的全部记录">全部日志</button>
             <a class="btn btn-soft btn-sm" href="${exportHref}" download title="导出近 7 天 usage_logs 明细（CSV，不含凭证）">导出 CSV</a>
             <button class="btn btn-soft btn-sm" type="button" onclick="openRequestDiagnostics()">请求诊断</button>
           </div>`;
@@ -5224,6 +5235,168 @@ function renderRecentUsage(service, recent) {
         </table>
       </div>
     </section>`;
+}
+
+const USAGE_LOGS_PAGE_SIZE = 50;
+const USAGE_LOGS_HOURS_OPTIONS = [24, 168, 720];
+let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1 };
+let usageLogsGeneration = 0;
+
+function usageLogsDefaultService() {
+  if (PAGE_KIND === 'mysearch') return 'mysearch';
+  return ['tavily', 'firecrawl', 'exa', 'social'].includes(activeService) ? activeService : 'all';
+}
+
+function usageLogsServiceLabel(service, endpoint) {
+  if (service === 'mysearch' && endpoint === 'social/search') return 'Social / X';
+  return USAGE_MIX_META[service]?.label || service || '未知';
+}
+
+function usageLogsQueryString() {
+  const params = new URLSearchParams();
+  params.set('hours', String(usageLogsState.hours));
+  params.set('service', usageLogsState.service || 'all');
+  params.set('result', usageLogsState.result || 'all');
+  if (usageLogsState.q) params.set('q', usageLogsState.q);
+  params.set('sort', usageLogsState.sort || 'newest');
+  params.set('page', String(usageLogsState.page || 1));
+  params.set('page_size', String(USAGE_LOGS_PAGE_SIZE));
+  return params.toString();
+}
+
+function openUsageLogs(options = {}) {
+  const shell = document.getElementById('usage-logs');
+  if (!shell) return;
+  rememberOverlayFocus('usage-logs');
+  const requestedHours = Number(options.hours);
+  usageLogsState = {
+    hours: USAGE_LOGS_HOURS_OPTIONS.includes(requestedHours) ? requestedHours : 168,
+    service: options.service || usageLogsDefaultService(),
+    result: options.result === 'failed' || options.result === 'success' ? options.result : 'all',
+    q: options.q || '',
+    sort: options.sort === 'slowest' ? 'slowest' : 'newest',
+    page: 1,
+  };
+  const serviceField = document.getElementById('usage-logs-service-field');
+  if (serviceField) serviceField.classList.toggle('hidden', PAGE_KIND === 'mysearch');
+  const setValue = (id, value) => {
+    const element = document.getElementById(id);
+    if (element) element.value = value;
+  };
+  setValue('usage-logs-hours', String(usageLogsState.hours));
+  setValue('usage-logs-service', usageLogsState.service);
+  setValue('usage-logs-result', usageLogsState.result);
+  setValue('usage-logs-sort', usageLogsState.sort);
+  setValue('usage-logs-q', usageLogsState.q);
+  shell.classList.remove('hidden');
+  syncOverlayState();
+  focusOverlay('usage-logs');
+  loadUsageLogs();
+}
+
+function closeUsageLogs() {
+  usageLogsGeneration += 1;
+  const shell = document.getElementById('usage-logs');
+  if (shell) shell.classList.add('hidden');
+  syncOverlayState();
+  restoreOverlayFocus('usage-logs');
+}
+
+function applyUsageLogsFilters() {
+  const read = (id, fallback) => document.getElementById(id)?.value ?? fallback;
+  const hours = Number(read('usage-logs-hours', '168'));
+  usageLogsState.hours = USAGE_LOGS_HOURS_OPTIONS.includes(hours) ? hours : 168;
+  usageLogsState.service = PAGE_KIND === 'mysearch' ? 'mysearch' : read('usage-logs-service', 'all');
+  usageLogsState.result = read('usage-logs-result', 'all');
+  usageLogsState.sort = read('usage-logs-sort', 'newest') === 'slowest' ? 'slowest' : 'newest';
+  usageLogsState.q = String(read('usage-logs-q', '')).trim();
+  usageLogsState.page = 1;
+  loadUsageLogs();
+}
+
+function setUsageLogsPage(delta) {
+  usageLogsState.page = Math.max(1, (usageLogsState.page || 1) + delta);
+  loadUsageLogs();
+}
+
+async function loadUsageLogs() {
+  const generation = ++usageLogsGeneration;
+  const body = document.getElementById('usage-logs-body');
+  if (body) body.setAttribute('aria-busy', 'true');
+  setStatus('usage-logs-status', '正在读取调用日志…');
+  try {
+    const payload = await api('GET', `/api/usage/logs?${usageLogsQueryString()}`);
+    if (generation !== usageLogsGeneration) return;
+    usageLogsState.page = Number(payload.page) || 1;
+    renderUsageLogs(payload);
+    setStatus('usage-logs-status', Number(payload.total) > 0 ? `共 ${fmtNum(payload.total)} 条记录。` : '当前筛选没有记录。');
+  } catch (error) {
+    if (generation !== usageLogsGeneration || error.message === 'Unauthorized') return;
+    setStatus('usage-logs-status', '读取调用日志失败，请重试。已有内容可能不是最新状态。', true);
+  } finally {
+    if (generation === usageLogsGeneration && body) body.setAttribute('aria-busy', 'false');
+  }
+}
+
+function renderUsageLogs(payload) {
+  const body = document.getElementById('usage-logs-body');
+  if (!body) return;
+  const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+  const total = Number(payload?.total) || 0;
+  const page = Math.max(1, Number(payload?.page) || 1);
+  const pages = Math.max(1, Number(payload?.pages) || 1);
+  const summary = document.getElementById('usage-logs-summary');
+  if (summary) summary.textContent = `共 ${fmtNum(total)} 条 · 每页 ${fmtNum(payload?.page_size || USAGE_LOGS_PAGE_SIZE)} 条`;
+  const pageLabel = document.getElementById('usage-logs-page-label');
+  if (pageLabel) pageLabel.textContent = `第 ${fmtNum(page)} / ${fmtNum(pages)} 页`;
+  const prev = document.getElementById('usage-logs-prev');
+  const next = document.getElementById('usage-logs-next');
+  if (prev) prev.disabled = page <= 1;
+  if (next) next.disabled = page >= pages;
+  const exportLink = document.getElementById('usage-logs-export');
+  if (exportLink) {
+    const hours = Number(payload?.hours) || 168;
+    const days = hours >= 720 ? 30 : hours >= 168 ? 7 : 1;
+    exportLink.href = `/api/usage/export.csv?days=${days}&service=${encodeURIComponent(payload?.service || 'all')}`;
+  }
+  if (!rows.length) {
+    body.innerHTML = '<p class="usage-logs-empty">当前筛选条件下没有调用记录；可以放宽时间范围、结果或搜索词。</p>';
+    return;
+  }
+  const tableRows = rows.map((row) => {
+    const ok = row.success === true || row.success === 1;
+    const reason = row.failure_reason ? escapeHtml(row.failure_reason) : '—';
+    const status = !ok && row.upstream_status !== null && row.upstream_status !== undefined
+      ? `<span class="recent-usage-http">HTTP ${escapeHtml(row.upstream_status)}</span>`
+      : '';
+    const latencyValue = typeof row.latency_ms === 'number' && Number.isFinite(row.latency_ms) ? row.latency_ms : null;
+    const latency = latencyValue !== null ? `${fmtNum(latencyValue)} ms` : '—';
+    const token = row.token_name
+      ? escapeHtml(row.token_name)
+      : (row.token_id !== null && row.token_id !== undefined ? `#${escapeHtml(row.token_id)}` : '—');
+    return `<tr class="recent-usage-row usage-logs-row ${ok ? 'is-ok' : 'is-fail'}">
+      <td data-label="时间">${escapeHtml(formatTime(row.created_at))}</td>
+      <td data-label="服务">${escapeHtml(usageLogsServiceLabel(row.service || '', row.endpoint || ''))}</td>
+      <td data-label="端点" class="mono">${escapeHtml(row.endpoint || '—')}</td>
+      <td data-label="结果"><span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span></td>
+      <td data-label="耗时">${latency}</td>
+      <td data-label="失败原因">${reason}${status}</td>
+      <td data-label="Token">${token}</td>
+    </tr>`;
+  }).join('');
+  body.innerHTML = `<div class="recent-usage-table-wrap">
+    <table class="recent-usage-table usage-logs-table">
+      <colgroup>
+        <col class="usage-logs-col-time"><col class="usage-logs-col-service"><col class="usage-logs-col-endpoint">
+        <col class="usage-logs-col-status"><col class="usage-logs-col-latency"><col class="usage-logs-col-reason">
+        <col class="usage-logs-col-token">
+      </colgroup>
+      <thead>
+        <tr><th scope="col">时间</th><th scope="col">服务</th><th scope="col">端点</th><th scope="col">结果</th><th scope="col">耗时</th><th scope="col">失败原因</th><th scope="col">Token</th></tr>
+      </thead>
+      <tbody>${tableRows}</tbody>
+    </table>
+  </div>`;
 }
 
 function renderOverview(service, payload) {
@@ -6693,6 +6866,10 @@ document.addEventListener('keydown', (event) => {
   }
   if (isShellVisible('detail-drawer')) {
     closeDetailDrawer();
+    return;
+  }
+  if (isShellVisible('usage-logs')) {
+    closeUsageLogs();
     return;
   }
   if (isShellVisible('settings-modal')) {

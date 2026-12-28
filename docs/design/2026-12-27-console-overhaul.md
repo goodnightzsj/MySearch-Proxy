@@ -1315,3 +1315,36 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   axe 0 违规；生产 `mysearch-stack` revision `29e2ec4`、restart0，v48 生产 QA 112 状态 0 问题 0 pageerror。
 - 部署事故记录：第三十七轮（~8 分钟）与第三十九轮（~12 分钟）`docker stop` 在 122 宿主 Docker daemon 停滞，脚本未中断并自行完成；
   见 `raw/deploy-d567dde.md`、`raw/deploy-8fa4542.md` 与记忆 `deploy_docker_stop_stall_20261228.md`。
+
+## 44. 第四十三轮（2026-12-28 晚上）：调用日志弹层
+
+### 44.1 前端
+
+- 新模板组件 `proxy/templates/components/_usage_logs_modal.html`（`console.html` / `mysearch.html` 各 include 一次）：
+  `#usage-logs` 弹层（复用 `.settings-backdrop`，`role="dialog"`），含时间范围（24 小时 / 7 天 / 30 天）、服务、结果、排序（最新优先 / 最慢优先）、
+  端点或失败原因搜索框；`#usage-logs-body`（`tabindex="0" role="region" aria-label="调用日志列表"`，滚动区可聚焦）承载表格；
+  底栏 `#usage-logs-summary`、`#usage-logs-export`（按当前时间范围与服务联动 days 的 CSV 链接）、上一页 / 下一页与页码。
+- `console.js`：`USAGE_LOGS_PAGE_SIZE=50`、`usageLogsState`、`usageLogsGeneration`；`openUsageLogs(options)`（沿用最近调用范围：
+  总览 `all`、工作台/`/mysearch` 各自范围；`/mysearch` 隐藏服务选择并固定 `service=mysearch`）、`closeUsageLogs()`、`applyUsageLogsFilters()`、
+  `setUsageLogsPage(delta)`、`loadUsageLogs()`（`api('GET', '/api/usage/logs?...')`，竞态用 generation 丢弃旧响应，失败 setStatus 报错，401 走 logout）、
+  `renderUsageLogs(payload)`（复用 `.recent-usage-table` 行样式，新增「服务」列：`mysearch` + `social/search` 显示 Social / X，其余按 `USAGE_MIX_META`）、
+  `usageLogsQueryString()`、`usageLogsDefaultService()`、`usageLogsServiceLabel()`。
+- 入口：最近调用卡头「全部日志」（空态同样显示）、失败原因卡头「失败日志」（预置 `result=failed` 并沿用当前服务范围）、
+  命令面板 `action-usage-logs`（两页通用）。
+- 弹层接入：`OVERLAY_PRIORITY` 在 `detail-drawer` 与 `settings-modal` 之间插入 `usage-logs`；Esc 链在 detail-drawer 之后处理。
+- CSS：`.usage-logs-shell` / `.usage-logs-dialog`（宽 min(1120px, 100vw-32px)、高 min(760px, 100vh-48px)、flex 列）、筛选栏、表格列宽、
+  空态 `.usage-logs-empty`、底栏 / 分页；≤720px 规则并入主 `@media (max-width: 720px)` 块（弹层铺满视口、筛选项 44px 触控、行沿用最近调用两列卡片布局，
+  「服务」在第 3 行、「失败原因」在第 4 行）。
+
+### 44.2 测试与验证
+
+- 新增 `tests/test_console_usage_logs.py`（6 项）：打开与渲染（列、服务标签、状态、HTTP、Token 回退、汇总 / 页码 / 导出 / 状态）、
+  筛选与分页与导出天数映射、`/mysearch` 隐藏服务选择并固定 scope、关闭与错误处理（含 401 不报通用错）、服务标签与默认 scope、
+  模板 / 脚本 / CSS 接线（含 720px 块归属）。`test_console_recent_usage.py` 补「全部日志」入口断言；`test_console_overview.py`
+  补失败卡「失败日志」按钮断言并把 chip 按钮计数限定在 `.overview-failure-chip`；palette / shortcut 测试同步 `OVERLAY_PRIORITY` 与 `action-usage-logs`。
+- 全量 **Ran 1584 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  axe 0 违规（弹层 light/dark，`scrollable-region-focusable` 由 `#usage-logs-body` 可聚焦修复）；Playwright 走查预览：
+  总览默认 95 条 / 第 1 / 2 页 / 50 行、service 过滤、failed+slowest 排序、720h → 6 页与导出 days=30、下一页 / 上一页、q=rate 搜索、
+  失败卡「失败日志」→ `result=failed&service=all`、Tavily 工作台 → `service=tavily`、`/mysearch` → `service=mysearch` 且隐藏服务选择、390 宽无溢出、Esc 关闭。
+- 截图：`images/console-after-usage-logs-1440.png`、`images/console-after-usage-logs-mobile-390.png`。
+- 资源版本 `?v=console-redesign-49`。

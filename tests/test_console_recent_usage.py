@@ -63,6 +63,8 @@ assert.ok(html.includes('880 ms') && html.includes('376 ms'));
 assert.ok(html.includes('upstream_error') && html.includes('HTTP 502'));
 assert.ok(html.includes('demo-bot'));
 assert.ok(html.includes('onclick="openRequestDiagnostics()"'), 'header links to request diagnostics');
+assert.ok(html.includes("openUsageLogs({ service: 'tavily' })"), 'header opens usage logs in current scope');
+assert.ok(html.includes('全部日志'));
 assert.ok(html.includes('href="/api/usage/export.csv?days=7&service=tavily"'), 'header links to CSV export');
 assert.ok(html.includes('下载') || html.includes('download'), 'export link downloads the file');
 assert.ok(html.includes('导出 CSV'));
@@ -159,6 +161,7 @@ renderRecentUsage('tavily', {hours: 24, rows: []});
 assert.ok(containers['recent-usage-tavily'].innerHTML.includes('近 1 天内没有本地 usage_logs 记录'));
 assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-table'));
 assert.ok(containers['recent-usage-tavily'].innerHTML.includes('onclick="openRequestDiagnostics()"'), 'empty state still links to diagnostics');
+assert.ok(containers['recent-usage-tavily'].innerHTML.includes("openUsageLogs({ service: 'tavily' })"), 'empty state still opens usage logs');
 assert.ok(containers['recent-usage-tavily'].innerHTML.includes('/api/usage/export.csv?days=7&service=tavily'), 'empty state still offers export');
 
 renderRecentUsage('social', {hours: 168, rows: []});
