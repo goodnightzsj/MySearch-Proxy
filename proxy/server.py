@@ -1288,6 +1288,7 @@ async def build_service_dashboard(service, auto_sync=False):
         "overview": overview,
         "trend": db.get_usage_trend(days=USAGE_TREND_DAYS, service=service),
         "hourly": db.get_usage_hourly(hours=USAGE_HOURLY_HOURS, service=service),
+        "heatmap": db.get_usage_heatmap(days=USAGE_HEATMAP_DAYS, service=service),
         "recent_usage": db.get_recent_usage_logs(service=service, limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS),
         "tokens": tokens,
         "keys": keys,
@@ -1325,6 +1326,7 @@ async def build_mysearch_dashboard():
         "overview": overview,
         "trend": db.get_usage_trend(days=USAGE_TREND_DAYS, token_ids=[token["id"] for token in tokens]),
         "hourly": db.get_usage_hourly(hours=USAGE_HOURLY_HOURS, token_ids=[token["id"] for token in tokens]),
+        "heatmap": db.get_usage_heatmap(days=USAGE_HEATMAP_DAYS, token_ids=[token["id"] for token in tokens]),
     }
 
 
@@ -1374,6 +1376,9 @@ async def build_social_dashboard():
         ),
         "hourly": db.get_usage_hourly(
             hours=USAGE_HOURLY_HOURS, service="mysearch", exact_service=True, endpoint="social/search",
+        ),
+        "heatmap": db.get_usage_heatmap(
+            days=USAGE_HEATMAP_DAYS, service="mysearch", exact_service=True, endpoint="social/search",
         ),
         "recent_usage": db.get_recent_usage_logs(
             service="mysearch", limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS,

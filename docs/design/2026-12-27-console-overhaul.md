@@ -159,10 +159,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 趋势数据表「上期」列（第十八轮）：`images/console-after-trend-table-prev-1440.png`
 - 近 28 天活跃度热力图（第十九轮）：`images/console-after-heatmap-1440.png`、`images/console-after-heatmap-dark.png`、
   `images/console-after-heatmap-mobile-390.png`
+- 工作台级热力图（第二十轮）：`images/console-after-heatmap-workspace-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,533 项全部通过（第十九轮后；见
+- `python -m unittest discover -s tests`：1,533 项全部通过（第二十轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -801,3 +802,28 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   （168 格、level 分布、tooltip、键盘 ←→↑↓/Home/End、移动端计算样式生效、无横向溢出）。
 - 截图：`images/console-after-heatmap-1440.png`、`images/console-after-heatmap-dark.png`、`images/console-after-heatmap-mobile-390.png`。
 - 资源版本 `?v=console-redesign-25`。
+
+
+## 22. 第二十轮（2026-12-28 下午）：工作台级热力图、命令面板趋势切换与快捷键说明
+
+### 22.1 行为
+
+- 热力图推广到每个工作台：`/api/stats` 的 provider / mysearch / social payload 新增 `heatmap`
+  （过滤语义同各自的 `trend`/`hourly`，Social 严格 `service="mysearch"` + `endpoint="social/search"`）；
+  `renderUsageHeatmap(service, payload)` 改为按 `#heatmap-${service}` 容器渲染（标题 id `heatmap-title-${service}`，
+  overview 文案带「全站」前缀）；provider 概览、Social 状态、`/mysearch` 接入台各加一个热力图容器，调用点分别在
+  `renderProviderWorkspace` / `renderSocialWorkspace` / `renderMySearchQuickstart`；无数据工作台显示空态卡片。
+- 命令面板新增动作 `action-trend-mode`：在「按日（7/14/30 天）」与「24 小时」之间切换用量趋势视图，
+  文案与 hint 随当前模式变化（`切换用量趋势为 24 小时` / `切换用量趋势为按日`）。
+- 快捷键说明 overlay 的方向键条目更新为「在趋势图柱 / 热力图格间移动，或切换工作台 / 接入台分区」。
+
+### 22.2 测试与验证
+
+- `tests/test_console_heatmap.py` 适配 `renderUsageHeatmap(service, payload)` 并断言四处容器与调用点；
+  `tests/test_console_command_palette.py` 补 `action-trend-mode`（动态文案与 run 切换）；
+  `tests/test_recent_usage_logs.py` 的 provider / Social dashboard payload 测试补 `heatmap` 168 格与合计断言。
+- 全量 **Ran 1533 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150
+  （`.usage-heatmap-card` 溢出检查覆盖 provider / Social / overview）；axe-core 0 违规（provider / social / mysearch / overview 1440+390）；
+  Playwright 走查预览：Tavily 219 次 / Firecrawl 32 次 / mysearch 18 次热力图、Social 空态、命令面板「趋势」动作切换模式。
+- 截图：`images/console-after-heatmap-workspace-1440.png`。
+- 资源版本 `?v=console-redesign-26`。

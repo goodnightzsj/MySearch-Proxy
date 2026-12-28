@@ -215,6 +215,9 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(hourly), server.USAGE_HOURLY_HOURS)
         self.assertEqual(hourly[-1]["total"], 1)
         self.assertEqual(hourly[-1]["success"], 1)
+        heatmap = payload["heatmap"]
+        self.assertEqual(len(heatmap), 168)
+        self.assertEqual(sum(item["total"] for item in heatmap), 1)
 
     async def test_social_dashboard_payload_carries_mysearch_recent_usage(self):
         server.db.log_usage(None, None, "social/search", 1, 90, service="mysearch")
@@ -246,6 +249,9 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
         # Social 小时视图同样严格过滤：/api/search 与 tavily 都不计入。
         self.assertEqual(sum(item["total"] for item in hourly), 1)
         self.assertEqual(hourly[-1]["success"], 1)
+        heatmap = payload["heatmap"]
+        self.assertEqual(len(heatmap), 168)
+        self.assertEqual(sum(item["total"] for item in heatmap), 1)
 
 
 if __name__ == "__main__":

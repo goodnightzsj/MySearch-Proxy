@@ -90,7 +90,7 @@ cells[2 * 24 + 5] = {weekday: 2, hour: 5, success: 3, failed: 1, total: 4};   //
 cells[0 * 24 + 0] = {weekday: 0, hour: 0, success: 1, failed: 0, total: 1};   // 25% -> l1
 cells[4 * 24 + 12] = {weekday: 4, hour: 12, success: 2, failed: 0, total: 2}; // 50% -> l2
 cells[5 * 24 + 18] = {weekday: 5, hour: 18, success: 3, failed: 0, total: 3}; // 75% -> l3
-renderUsageHeatmap({heatmap: cells});
+renderUsageHeatmap('overview', {heatmap: cells});
 const html = root.innerHTML;
 assert.equal((html.match(/class="heat-cell is-l/g) || []).length, 168, '7 x 24 cells');
 assert.equal((html.match(/class="heat-cell is-l0"/g) || []).length, 164);
@@ -111,10 +111,10 @@ assert.ok(html.includes('role="tooltip"'));
 assert.ok(html.includes('tabindex="0"') && html.includes('tabindex="-1"'));
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
 
-renderUsageHeatmap({heatmap: cells.map(cell => ({...cell, success: 0, failed: 0, total: 0}))});
+renderUsageHeatmap('overview', {heatmap: cells.map(cell => ({...cell, success: 0, failed: 0, total: 0}))});
 assert.ok(root.innerHTML.includes('近 28 天暂无调用记录'));
 assert.ok(!root.innerHTML.includes('heat-cell'));
-renderUsageHeatmap({});
+renderUsageHeatmap('overview', {});
 assert.equal(root.innerHTML, '');
 """)
 
@@ -155,7 +155,13 @@ assert.equal(handleHeatmapKey({key: 'a', target: cells[0], preventDefault() {}})
     def test_heatmap_markup_and_styles_present(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn('<div id="heatmap-overview" class="usage-heatmap-shell"></div>', source)
-        self.assertIn("renderUsageHeatmap(latestOverview);", source)
+        self.assertIn('<div id="heatmap-${service}" class="usage-heatmap-shell"></div>', source)
+        self.assertIn('<div id="heatmap-social" class="usage-heatmap-shell"></div>', source)
+        self.assertIn('<div id="heatmap-mysearch" class="usage-heatmap-shell"></div>', source)
+        self.assertIn("renderUsageHeatmap('overview', latestOverview);", source)
+        self.assertIn("renderUsageHeatmap(service, payload);", source)
+        self.assertIn("renderUsageHeatmap('social', social);", source)
+        self.assertIn("renderUsageHeatmap('mysearch', mysearch || {});", source)
         self.assertIn(".usage-trend-card, .usage-heatmap-card", source)
         css = CSS.read_text(encoding="utf-8")
         for token in (

@@ -60,6 +60,8 @@ const PALETTE_RECENT_LIMIT = 5;
 let PAGE_KIND = 'console';
 let activeTheme = 'light';
 let autoRefreshEnabled = false;
+let usageTrendMode = 'daily';
+const setUsageTrendMode = mode => { calls.push(['setUsageTrendMode', mode]); usageTrendMode = mode; };
 const getThemePreferenceLabel = () => '浅色模式';
 let latestServices = {};
 let latestSocial = {};
@@ -140,7 +142,7 @@ const ids = items.map(item => item.id);
 for (const expected of [
   'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
-  'action-refresh', 'action-auto-refresh', 'action-theme', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
+  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-theme', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
   'action-settings-tavily', 'action-settings-social', 'action-shortcuts',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
   'key-tavily-11', 'key-tavily-12',
@@ -195,6 +197,18 @@ const autoItem = getCommandPaletteItems().find(item => item.id === 'action-auto-
 assert.equal(autoItem.label, '关闭自动刷新');
 assert.ok(autoItem.hint.includes('每 30 秒'));
 autoRefreshEnabled = false;
+assert.equal(byId['action-trend-mode'].label, '切换用量趋势为 24 小时');
+calls.length = 0;
+byId['action-trend-mode'].run();
+assert.deepEqual(calls, [['setUsageTrendMode', 'hourly']]);
+assert.equal(usageTrendMode, 'hourly');
+const trendItem = getCommandPaletteItems().find(item => item.id === 'action-trend-mode');
+assert.equal(trendItem.label, '切换用量趋势为按日');
+assert.ok(trendItem.hint.includes('7 / 14 / 30 天'));
+calls.length = 0;
+trendItem.run();
+assert.deepEqual(calls, [['setUsageTrendMode', 'daily']]);
+usageTrendMode = 'daily';
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 

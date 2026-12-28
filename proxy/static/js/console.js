@@ -407,6 +407,14 @@ function getCommandPaletteItems() {
     run: () => toggleAutoRefresh(),
   });
   items.push({
+    id: 'action-trend-mode',
+    group: '动作',
+    label: usageTrendMode === 'hourly' ? '切换用量趋势为按日' : '切换用量趋势为 24 小时',
+    hint: usageTrendMode === 'hourly' ? '按日视图（7 / 14 / 30 天）' : '按本地时区小时查看',
+    keywords: 'trend hourly daily 趋势 24小时 按日 切换',
+    run: () => setUsageTrendMode(usageTrendMode === 'hourly' ? 'daily' : 'hourly'),
+  });
+  items.push({
     id: 'action-theme',
     group: '动作',
     label: '切换主题',
@@ -2841,6 +2849,7 @@ function renderMySearchQuickstart(mysearch, social) {
             </div>
           </div>
           <div id="trend-mysearch" class="usage-trend-shell"></div>
+          <div id="heatmap-mysearch" class="usage-heatmap-shell"></div>
         </section>
         <section class="subcard api-shell quickstart-card hidden" id="quickstart-panel-install" role="tabpanel" aria-labelledby="quickstart-tab-install" aria-hidden="true" data-quickstart-panel="install">
           <div class="quickstart-card-head">
@@ -2939,6 +2948,7 @@ function renderMySearchQuickstart(mysearch, social) {
   renderTokens('mysearch', tokens);
   renderPoolGlance('mysearch', mysearch || {});
   renderUsageTrend('mysearch', mysearch || {});
+  renderUsageHeatmap('mysearch', mysearch || {});
   setQuickstartTab(activeQuickstartTab, false);
 }
 
@@ -3603,6 +3613,7 @@ function renderServiceShells() {
           <section class="workspace-tab-panel is-active" id="workspace-${service}-overview" role="tabpanel" aria-labelledby="workspace-${service}-tab-overview" aria-hidden="false" data-workspace-panel="overview">
             <div class="stats-grid" id="overview-${service}"></div>
             <div id="trend-${service}" class="usage-trend-shell"></div>
+            <div id="heatmap-${service}" class="usage-heatmap-shell"></div>
             <div id="recent-usage-${service}" class="recent-usage-shell"></div>
 
             <div class="section-grid service-intake-grid">
@@ -3803,6 +3814,7 @@ function renderServiceShells() {
           <div class="stats-grid" id="overview-social"></div>
           <div class="subcard social-board" id="social-board"></div>
           <div id="trend-social" class="usage-trend-shell"></div>
+          <div id="heatmap-social" class="usage-heatmap-shell"></div>
           <div id="recent-usage-social" class="recent-usage-shell"></div>
         </section>
         <section class="workspace-tab-panel hidden" id="workspace-social-integration" role="tabpanel" aria-labelledby="workspace-social-tab-integration" aria-hidden="true" data-workspace-panel="integration">
@@ -4080,7 +4092,7 @@ function renderSystemOverview(services = latestServices, social = latestSocial, 
   }
 
   renderUsageTrend('overview', latestOverview);
-  renderUsageHeatmap(latestOverview);
+  renderUsageHeatmap('overview', latestOverview);
   renderRecentUsage('overview', latestOverview?.recent_usage);
 
   const live = document.getElementById('overview-live-meta');
@@ -4489,8 +4501,8 @@ function getLocalHeatmapCells(cells) {
   return grid;
 }
 
-function renderUsageHeatmap(payload) {
-  const container = document.getElementById('heatmap-overview');
+function renderUsageHeatmap(service, payload) {
+  const container = document.getElementById(`heatmap-${service}`);
   if (!container) return;
   const raw = Array.isArray(payload?.heatmap) ? payload.heatmap : [];
   if (!raw.length) {
@@ -4500,14 +4512,16 @@ function renderUsageHeatmap(payload) {
   const grid = getLocalHeatmapCells(raw);
   const total = grid.reduce((sum, cell) => sum + cell.total, 0);
   const dayLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  const scopeDesc = service === 'overview' ? '全站' : '';
+  const titleId = `heatmap-title-${service}`;
   if (!total) {
     container.innerHTML = `
-      <section class="subcard usage-heatmap-card" aria-labelledby="heatmap-title-overview">
+      <section class="subcard usage-heatmap-card" aria-labelledby="${titleId}">
         <div class="usage-heatmap-head">
           <div class="usage-heatmap-copy">
             <div class="service-brief-note">Activity Heatmap</div>
-            <h3 id="heatmap-title-overview">近 28 天活跃度</h3>
-            <p class="desc">按本地时区的星期与小时汇总全站调用；产生调用后会以 7 × 24 热力图展示活跃时段。</p>
+            <h3 id="${titleId}">近 28 天活跃度</h3>
+            <p class="desc">按本地时区的星期与小时汇总${scopeDesc}调用；产生调用后会以 7 × 24 热力图展示活跃时段。</p>
           </div>
         </div>
         <div class="trend-empty">近 28 天暂无调用记录。</div>
@@ -4530,12 +4544,12 @@ function renderUsageHeatmap(payload) {
   }).join('');
   const xaxis = [0, 6, 12, 18].map((hour) => `<span class="heat-axis-label" style="grid-column: ${hour + 2}" aria-hidden="true">${String(hour).padStart(2, '0')}:00</span>`).join('');
   container.innerHTML = `
-    <section class="subcard usage-heatmap-card" aria-labelledby="heatmap-title-overview">
+    <section class="subcard usage-heatmap-card" aria-labelledby="${titleId}">
       <div class="usage-heatmap-head">
         <div class="usage-heatmap-copy">
           <div class="service-brief-note">Activity Heatmap</div>
-          <h3 id="heatmap-title-overview">近 28 天活跃度</h3>
-          <p class="desc">按本地时区的星期与小时汇总全站调用；颜色越深调用越多，悬停或用方向键查看每格明细。</p>
+          <h3 id="${titleId}">近 28 天活跃度</h3>
+          <p class="desc">按本地时区的星期与小时汇总${scopeDesc}调用；颜色越深调用越多，悬停或用方向键查看每格明细。</p>
         </div>
         <div class="heat-legend" aria-hidden="true"><span>少</span>${[0, 1, 2, 3, 4].map((level) => `<i class="heat-swatch is-l${level}"></i>`).join('')}<span>多</span></div>
       </div>
@@ -5046,6 +5060,7 @@ function renderOverview(service, payload) {
 
 function renderSocialWorkspace(social) {
   renderUsageTrend('social', social);
+  renderUsageHeatmap('social', social);
   renderRecentUsage('social', social?.recent_usage);
   const stats = social?.stats || {};
   const isV3Admin = social?.admin_api_version === 'v3' || stats.schema === 'grok2api_v3_accounts';
@@ -5640,6 +5655,7 @@ function renderProviderWorkspace(service, servicePayload) {
   const meta = SERVICE_META[service];
   renderSyncMeta(service, payload);
   renderOverview(service, payload);
+  renderUsageHeatmap(service, payload);
   renderRecentUsage(service, payload.recent_usage);
   renderApiExample(service);
   renderTokens(service, payload.tokens || []);
