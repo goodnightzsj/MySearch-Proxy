@@ -1477,3 +1477,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `tests/test_console_diagnostics.py` 断言 7 个 outcome option。
 - 全量 **Ran 1598 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；Playwright 走查预览（诊断筛选 7 项、日志偏慢徽标）。
 - 资源版本 `?v=console-redesign-55`。
+
+## 52. 第五十一轮（2026-12-28 晚上）：生产 QA v55 与窗口收尾
+
+- 生产 QA（`raw/prod_qa_r51.py`，v55）：128 状态（r49 的 124 态 + 调用日志 720h 最慢排序 4 态，并断言「偏慢」徽标存在）× 1440/390 × light/dark
+  → 0 溢出、0 异常文本、0 pageerror、axe 0 违规。
+- 本窗口（2026-12-28 20:05–22:00）第十轮：第四十二至五十轮全部提交 `main`、推送并部署生产，生产 revision 依次
+  `1eb33ae → cf2f5f8 → df63521 → 91adb30 → 2c9403c → a15b77f → aac036a → 2c8b941 → aacb7cd`。
+- 交付：调用日志分页 API + 调用日志弹层（时间 / 服务 / 结果 / 排序 / 关键字 / Token / 端点过滤 + scope chip + 导出跟随过滤）、
+  Token 详情与构成卡端点 / Token 行下钻、构成卡与上游分布 p95、设置弹窗「系统与数据」（DB 大小 / 行数 / 最近备份 / 运行时长）、
+  诊断 outcome 筛选补全、日志偏慢徽标、320 宽构成卡溢出修复。
+- 最终状态：`main` = `aacb7cd`，资源版本 `?v=console-redesign-55`，全量 **Ran 1598 tests OK**，`ui_sweep.py` 150/150，axe 0 违规；
+  生产 `mysearch-stack` revision `aacb7cd`、restart0，v55 生产 QA 128 状态 0 问题 0 pageerror。
