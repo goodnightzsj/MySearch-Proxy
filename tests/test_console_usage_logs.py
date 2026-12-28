@@ -108,6 +108,7 @@ FUNCTIONS = (
     "setUsageLogsPage",
     "loadUsageLogs",
     "renderUsageLogs",
+    "resetUsageLogsFilters",
 )
 
 
@@ -376,6 +377,38 @@ assert.equal(usageLogsState.tokenId, 9);
 assert.equal(usageLogsState.endpoint, '/api/search');
 """, functions=FUNCTIONS + ("drillUsageLogsScope",))
 
+    def test_reset_filters_clears_selects_keyword_and_scope(self) -> None:
+        self.run_console(r"""
+activeService = 'tavily';
+usageLogsState = { hours: 720, service: 'social', result: 'failed', q: 'rate', sort: 'slowest', page: 4, tokenId: 7, endpoint: '/api/search' };
+elements['usage-logs-hours'].value = '720';
+elements['usage-logs-service'].value = 'social';
+elements['usage-logs-result'].value = 'failed';
+elements['usage-logs-sort'].value = 'slowest';
+elements['usage-logs-q'].value = 'rate';
+elements['usage-logs-scope'].classList.remove('hidden');
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest', rows: []});
+resetUsageLogsFilters();
+await flush();
+const query = apiCalls[apiCalls.length - 1][1];
+assert.equal(query, '/api/usage/logs?hours=168&service=tavily&result=all&sort=newest&page=1&page_size=50', 'reset restores defaults and clears q/token/endpoint');
+assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' });
+assert.equal(elements['usage-logs-hours'].value, '168');
+assert.equal(elements['usage-logs-service'].value, 'tavily');
+assert.equal(elements['usage-logs-result'].value, 'all');
+assert.equal(elements['usage-logs-sort'].value, 'newest');
+assert.equal(elements['usage-logs-q'].value, '');
+assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), true, 'scope chips cleared');
+
+setPageKind('mysearch');
+activeService = 'overview';
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'mysearch', result: 'all', q: '', sort: 'newest', rows: []});
+resetUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.service, 'mysearch', 'mysearch page resets to mysearch scope');
+assert.ok(apiCalls[apiCalls.length - 1][1].includes('service=mysearch'));
+""")
+
     def test_markup_and_template_wiring(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn("const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'usage-logs', 'detail-drawer', 'settings-modal'];", source)
@@ -398,6 +431,7 @@ assert.equal(usageLogsState.endpoint, '/api/search');
             'id="usage-logs-scope" class="usage-logs-scope hidden"',
             'id="usage-logs-body" class="usage-logs-body" tabindex="0" role="region" aria-label="调用日志列表"',
             'onchange="applyUsageLogsFilters()"', 'onclick="setUsageLogsPage(-1)"', 'onclick="setUsageLogsPage(1)"',
+            'onclick="resetUsageLogsFilters()"',
         ):
             self.assertIn(needle, modal, needle)
         for name in ("console.html", "mysearch.html"):
@@ -417,6 +451,7 @@ assert.equal(usageLogsState.endpoint, '/api/search');
                     break
             index += 1
         self.assertIn(".usage-logs-table", css[media_start:index + 1], "mobile logs rules stay inside the 720px block")
+        self.assertIn('.usage-logs-table td[data-label="Token"]', css[media_start:index + 1], "mobile logs show token row inside the 720px block")
 
 
 if __name__ == "__main__":

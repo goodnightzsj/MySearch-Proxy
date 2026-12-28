@@ -5325,6 +5325,30 @@ function drillUsageLogsScope(kind, value) {
   loadUsageLogs();
 }
 
+function resetUsageLogsFilters() {
+  usageLogsState = {
+    hours: 168,
+    service: usageLogsDefaultService(),
+    result: 'all',
+    q: '',
+    sort: 'newest',
+    page: 1,
+    tokenId: null,
+    endpoint: '',
+  };
+  const setValue = (id, value) => {
+    const element = document.getElementById(id);
+    if (element) element.value = value;
+  };
+  setValue('usage-logs-hours', String(usageLogsState.hours));
+  setValue('usage-logs-service', usageLogsState.service);
+  setValue('usage-logs-result', usageLogsState.result);
+  setValue('usage-logs-sort', usageLogsState.sort);
+  setValue('usage-logs-q', '');
+  renderUsageLogsScope();
+  loadUsageLogs();
+}
+
 function usageLogsQueryString() {
   const params = new URLSearchParams();
   params.set('hours', String(usageLogsState.hours));

@@ -1520,3 +1520,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 新增断言：调用日志存在 `.usage-logs-cell-link`、点击端点单元格后 `#usage-logs-scope` 出现端点 chip、
   设置弹窗「立即备份」按钮存在。
 - 无代码改动；资源版本保持 `?v=console-redesign-57`。
+
+## 56. 第五十五轮（2026-12-28 晚上）：调用日志筛选重置与移动端 Token 行
+
+- 前端：搜索行加「重置」按钮（`resetUsageLogsFilters()`）：恢复默认筛选（近 7 天、`usageLogsDefaultService()` 默认服务、
+  全部结果、最新优先、第 1 页）并清除关键字、`tokenId`、`endpoint` 与 scope chips，同步各 select/输入框后重新加载。
+- 移动端：720 块内 `.usage-logs-table td[data-label="Token"]` 覆盖为 `display: block; grid-column: 2; grid-row: 3`（服务居左、Token 居右），
+  此前被 `.recent-usage-table td[data-label="Token"] { display: none; }` 隐藏，移动端也能看到并按 Token 下钻。
+- 测试：`tests/test_console_usage_logs.py` 新增 `test_reset_filters_clears_selects_keyword_and_scope`（默认值 / DOM 同步 / scope 清空 / mysearch 固定范围），
+  markup 断言补重置按钮与 720 块 Token 规则；全量 **Ran 1604 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
+  Playwright 走查预览（重置后状态与 DOM 全部归位、390 宽 Token 行与「服务」同行可点、无溢出、点 Token 出 chip）。
+- 截图：`docs/design/images/console-after-logs-mobile-token-390.png`。资源版本 `?v=console-redesign-58`。
