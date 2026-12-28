@@ -187,6 +187,34 @@ class UsageBreakdownDbTests(unittest.TestCase):
         })
         self.assertEqual(self.db.get_usage_breakdown(hours=0, token_ids=[])["hours"], 1)
 
+    def test_endpoint_and_token_breakdown_token_ids_filter(self) -> None:
+        mine = self.db.create_token("mcp", service="mysearch")
+        other = self.db.create_token("tav", service="tavily")
+        self._log("tavily", 1, self.now, endpoint="search", latency=100, token_id=mine["id"])
+        self._log("tavily", 1, self.now, endpoint="search", latency=300, token_id=mine["id"])
+        self._log("mysearch", 0, self.now, endpoint="social/search", latency=50, token_id=mine["id"])
+        self._log("tavily", 1, self.now, endpoint="other", latency=20, token_id=other["id"])
+        self._log("tavily", 1, self.now - timedelta(days=8), endpoint="search", token_id=mine["id"])
+        self._log("tavily", 1, self.now - timedelta(days=8), endpoint="search", token_id=other["id"])
+        endpoints = self.db.get_endpoint_breakdown(hours=168, token_ids=[mine["id"]])
+        self.assertEqual(endpoints["total"], 3)
+        self.assertEqual(endpoints["previous_total"], 1, "previous window uses the same token filter")
+        self.assertEqual(endpoints["endpoint_count"], 2)
+        self.assertEqual([item["endpoint"] for item in endpoints["items"]], ["search", "social/search"])
+        self.assertEqual(endpoints["items"][0]["p50_ms"], 100)
+        self.assertEqual(self.db.get_endpoint_breakdown(hours=168, token_ids=[]), {
+            "hours": 168, "total": 0, "previous_total": 0, "endpoint_count": 0, "items": [],
+        })
+        tokens = self.db.get_token_breakdown(hours=168, token_ids=[mine["id"]])
+        self.assertEqual(tokens["total"], 3)
+        self.assertEqual(tokens["previous_total"], 1)
+        self.assertEqual(tokens["token_count"], 1)
+        self.assertEqual([item["token_id"] for item in tokens["items"]], [mine["id"]])
+        self.assertEqual(tokens["items"][0]["p50_ms"], 100)
+        self.assertEqual(self.db.get_token_breakdown(hours=168, token_ids=[]), {
+            "hours": 168, "total": 0, "previous_total": 0, "token_count": 0, "items": [],
+        })
+
     def test_unknown_services_follow_known_ones_by_volume(self) -> None:
         self._log("tavily", 1, self.now)
         self._log("legacy-b", 1, self.now)
@@ -216,7 +244,12 @@ class UsageBreakdownDbTests(unittest.TestCase):
 HARNESS = r"""
 const assert = require('node:assert/strict');
 const root = { innerHTML: '' };
-const document = { getElementById: id => ((id === 'breakdown-overview' || id === 'breakdown-mysearch') ? root : null) };
+const rootMy = { innerHTML: '' };
+let pageContainers = { overview: true, mysearch: false };
+const document = {
+  getElementById: id => (id === 'breakdown-overview' ? (pageContainers.overview ? root : null)
+    : (id === 'breakdown-mysearch' ? (pageContainers.mysearch ? rootMy : null) : null)),
+};
 const fmtNum = value => Number(value).toLocaleString('en-US');
 const escapeHtml = value => String(value ?? '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -237,6 +270,9 @@ const USAGE_MIX_HOURS_OPTIONS = [24, 168, 720];
 let usageMixHours = 168;
 let latestUsageMix = null;
 let usageMixGeneration = 0;
+let latestMySearch = {};
+let latestMysearchMix = null;
+let mysearchMixGeneration = 0;
 const localStorage = {
   data: {},
   getItem(key) { return Object.prototype.hasOwnProperty.call(this.data, key) ? this.data[key] : null; },
@@ -257,7 +293,8 @@ const showToast = (message, type = 'info') => { toasts.push([message, type]); };
 
 FUNCTIONS = (
     "formatUsageWindow", "renderUsageBreakdown", "renderUsageMixCard", "refreshUsageMix",
-    "setUsageMixHours", "setUsageMixMode", "renderMysearchBreakdown",
+    "renderMysearchMixCard", "refreshMysearchMix", "setUsageMixHours", "setUsageMixMode",
+    "renderMysearchBreakdown",
 )
 
 
@@ -491,12 +528,13 @@ assert.ok(!root.innerHTML.includes('NaN') && !root.innerHTML.includes('undefined
 
     def test_mysearch_breakdown_card(self) -> None:
         self.run_console(r"""
+pageContainers = { overview: false, mysearch: true };
 renderMysearchBreakdown({hours: 168, total: 3, previous_total: 4, items: [
   {service: 'tavily', success: 1, failed: 0, total: 1, p50_ms: 120, p95_ms: 380},
   {service: 'mysearch', success: 0, failed: 1, total: 1, p50_ms: 0, p95_ms: 0},
   {service: 'firecrawl', success: 1, failed: 0, total: 1, p50_ms: null, p95_ms: null},
 ]});
-const html = root.innerHTML;
+const html = rootMy.innerHTML;
 assert.ok(html.includes('近 7 天上游分布'));
 assert.ok(html.includes('近 7 天共 <b>3</b> 次'));
 assert.ok(html.includes('较前 7 天 <b>↓ 25%</b>'));
@@ -510,12 +548,12 @@ assert.ok(!html.includes('setActiveService('), 'mysearch rows are not workspace 
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
 
 renderMysearchBreakdown({hours: 168, items: []});
-assert.ok(root.innerHTML.includes('近 7 天上游分布'));
-assert.ok(root.innerHTML.includes('近 7 天暂无调用记录。'));
-assert.ok(!root.innerHTML.includes('有调用上游'));
+assert.ok(rootMy.innerHTML.includes('近 7 天上游分布'));
+assert.ok(rootMy.innerHTML.includes('近 7 天暂无调用记录。'));
+assert.ok(!rootMy.innerHTML.includes('有调用上游'));
 
 renderMysearchBreakdown(undefined);
-assert.ok(root.innerHTML.includes('近 7 天暂无调用记录。'));
+assert.ok(rootMy.innerHTML.includes('近 7 天暂无调用记录。'));
 """)
 
     def test_mix_hours_switch_fetches_and_rerenders(self) -> None:
@@ -573,13 +611,49 @@ assert.ok(root.innerHTML.includes('近 1 天暂无调用记录'), 'failed fetch 
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """)
 
+    def test_mysearch_mix_hours_switch_uses_scoped_endpoint(self) -> None:
+        self.run_console(r"""
+pageContainers = { overview: false, mysearch: true };
+const servicePayload = {hours: 168, total: 3, previous_total: 0, items: [{service: 'tavily', success: 3, failed: 0, total: 3}]};
+latestMySearch = {breakdown: servicePayload};
+(async () => {
+renderMysearchMixCard();
+assert.ok(rootMy.innerHTML.includes('近 7 天上游分布'));
+assert.ok(rootMy.innerHTML.includes('aria-pressed="true" onclick="setUsageMixHours(168)"'));
+assert.ok(rootMy.innerHTML.includes('onclick="setUsageMixHours(720)"'));
+assert.ok(rootMy.innerHTML.includes('与下方最近调用使用同一时间窗口。'));
+
+apiPayloads.push({hours: 720, breakdown: {hours: 720, total: 12, previous_total: 0, items: [{service: 'tavily', success: 12, failed: 0, total: 12}]},
+  breakdown_endpoints: {hours: 720, items: []}, breakdown_tokens: {hours: 720, items: []}});
+setUsageMixHours(720);
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.equal(usageMixHours, 720);
+assert.deepEqual(apiCalls, [['GET', '/api/usage/mix?hours=720&scope=mysearch']], 'mysearch page only fetches the scoped mix');
+assert.ok(rootMy.innerHTML.includes('近 30 天上游分布'));
+assert.ok(rootMy.innerHTML.includes('近 30 天共 <b>12</b> 次'));
+assert.ok(rootMy.innerHTML.includes('下方最近调用固定展示近 7 天。'));
+
+const callsBefore = apiCalls.length;
+setUsageMixHours(168);
+assert.equal(apiCalls.length, callsBefore, '7-day window reuses the mysearch payload');
+assert.ok(rootMy.innerHTML.includes('近 7 天上游分布'));
+assert.equal(latestMysearchMix, null);
+
+apiPayloads.push(new Error('boom'));
+setUsageMixHours(24);
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.deepEqual(toasts[toasts.length - 1], ['读取上游分布失败，请重试。', 'error']);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+""")
+
     def test_markup_and_styles_present(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn('<div id="breakdown-overview" class="usage-mix-shell"></div>', source)
         self.assertIn('<div id="breakdown-mysearch" class="usage-mix-shell"></div>', source)
         self.assertIn("renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens);", source)
         self.assertIn("refreshUsageMix();", source, "overview refresh routes the mix card through the hours-aware loader")
-        self.assertIn("renderMysearchBreakdown(mysearch?.breakdown);", source)
+        self.assertIn("refreshMysearchMix();", source, "mysearch refresh routes the upstream mix card through the hours-aware loader")
+        self.assertIn("renderMysearchBreakdown(latestMySearch?.breakdown);", source)
         css = CSS.read_text(encoding="utf-8")
         for token in (
             ".usage-mix-card {",

@@ -2736,14 +2736,23 @@ async def overview(_=Depends(verify_admin)):
 
 
 @app.get("/api/usage/mix")
-async def usage_mix(hours: int = RECENT_USAGE_HOURS, _=Depends(verify_admin)):
-    """调用构成（服务 / 端点 / Token）按指定窗口聚合（总览构成卡时间范围切换；hours 夹到 1..720）。"""
+async def usage_mix(hours: int = RECENT_USAGE_HOURS, scope: str = "", _=Depends(verify_admin)):
+    """调用构成（服务 / 端点 / Token）按指定窗口聚合（总览与接入台构成卡时间范围切换；hours 夹到 1..720）。
+
+    scope="" 统计全部 usage_logs；scope="mysearch" 只统计 mysearch 通用 Token 的记录（与接入台上游分布同口径）。
+    """
+    normalized_scope = (scope or "").strip().lower()
+    if normalized_scope not in ("", "mysearch"):
+        raise HTTPException(status_code=400, detail="unsupported scope")
     window = max(1, min(int(hours), db.USAGE_BREAKDOWN_HOURS_MAX))
+    token_ids = None
+    if normalized_scope == "mysearch":
+        token_ids = [token["id"] for token in db.get_all_tokens("mysearch")]
     return {
         "hours": window,
-        "breakdown": db.get_usage_breakdown(hours=window),
-        "breakdown_endpoints": db.get_endpoint_breakdown(hours=window),
-        "breakdown_tokens": db.get_token_breakdown(hours=window),
+        "breakdown": db.get_usage_breakdown(hours=window, token_ids=token_ids),
+        "breakdown_endpoints": db.get_endpoint_breakdown(hours=window, token_ids=token_ids),
+        "breakdown_tokens": db.get_token_breakdown(hours=window, token_ids=token_ids),
     }
 
 

@@ -1563,3 +1563,19 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   全量 **Ran 1607 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
   Playwright 走查预览（默认 7 天零请求、30 天请求并持久化、维度切换保持窗口、刷新后恢复、7 天复用 overview 不再请求、24 小时窗口正常、390 无溢出）。
 - 截图：`docs/design/images/console-after-mix-hours-1440.png`。资源版本 `?v=console-redesign-59`。
+
+## 59. 第五十八轮（2026-12-28 深夜）：`/mysearch` 上游分布卡时间范围切换
+
+- 后端：`get_endpoint_breakdown` / `get_token_breakdown` 增 `token_ids=None`（与 `get_usage_breakdown` 同口径，空列表返回空结果，
+  `previous_total` 同过滤）；`GET /api/usage/mix` 增 `scope` 参数（`""` 或 `mysearch`，其他 400；`scope=mysearch`
+  按 mysearch 通用 Token 的 token_ids 过滤三个 breakdown）。
+- 前端：`latestMysearchMix` / `mysearchMixGeneration`、`renderMysearchMixCard` / `refreshMysearchMix`（仅 `#breakdown-mysearch`
+  存在时工作；非 7 天拉 `/api/usage/mix?hours=&scope=mysearch`，失败 toast「读取上游分布失败，请重试。」）；
+  `renderMysearchBreakdown` 增「24 小时 / 7 天 / 30 天」分段（与总览构成卡共用 `usageMixHours` / `mysearch_proxy_mix_hours`）与空态切换、
+  非 7 天说明文案；`setUsageMixHours` 同时刷新两张构成卡；`renderMySearchQuickstart` 改调 `refreshMysearchMix()`。
+- 测试：`tests/test_usage_breakdown.py` HARNESS 拆 overview / mysearch 容器（`pageContainers`）、新增 DB
+  `test_endpoint_and_token_breakdown_token_ids_filter` 与 Node `test_mysearch_mix_hours_switch_uses_scoped_endpoint`；
+  `tests/test_usage_mix_endpoint.py` 增 `scope=mysearch` 与非法 scope 400 用例；全量 **Ran 1610 tests OK**；
+  `ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；Playwright 走查预览（/mysearch 默认 7 天零请求、
+  30 天 scoped 请求并持久化、刷新恢复、7 天复用、24 小时、390 无溢出）。
+- 截图：`docs/design/images/console-after-mysearch-mix-hours-1440.png`。资源版本 `?v=console-redesign-60`。

@@ -354,7 +354,7 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - 总览告警条：Tavily / Social 未接通时提供「去配置」直达设置弹窗对应 tab
 - URL 深链：控制台地址栏 hash 与当前工作台 / 分区同步（如 `#/firecrawl/keys`、`#/social/integration`、`#/overview`），刷新、收藏或浏览器前进后退可还原；`/mysearch` 同步分区（`#/config`、`#/install`、`#/tokens`）
 - 趋势图支持键盘逐日浏览：Tab 进入图表后用方向键 / Home / End 在柱间移动并显示当日 tooltip
-- MySearch 接入台（`/mysearch`）：统一接入配置、安装命令与通用 Token；另有按通用 Token 聚合的用量趋势、近 28 天活跃度热力图、「近 7 天上游分布」卡（按上游服务分组，含占比、成功/失败、p50 / p95 与较前 7 天环比）、近 7 天失败原因（按通用 Token 过滤，chip 链接到对应控制台工作台）与「最近调用」卡（导出链接为 `service=mysearch`，只导出属于 mysearch 通用 Token 的记录，与卡片同口径）
+- MySearch 接入台（`/mysearch`）：统一接入配置、安装命令与通用 Token；另有按通用 Token 聚合的用量趋势、近 28 天活跃度热力图、「近 7 天上游分布」卡（按上游服务分组，含占比、成功/失败、p50 / p95 与较前 7 天环比；可切换「24 小时 / 7 天 / 30 天」，与总览构成卡共用 `mysearch_proxy_mix_hours`，非 7 天窗口从 `/api/usage/mix?hours=&scope=mysearch` 读取）、近 7 天失败原因（按通用 Token 过滤，chip 链接到对应控制台工作台）与「最近调用」卡（导出链接为 `service=mysearch`，只导出属于 mysearch 通用 Token 的记录，与卡片同口径）
 
 这样做的目的是：
 
@@ -410,7 +410,7 @@ ADMIN_SESSION_MAX_AGE=2592000
 - `GET /api/usage/logs?hours=168&service=all&result=all&q=&sort=newest&page=1&page_size=50&token_id=&endpoint=`
   - 调用日志分页查询（控制台「调用日志」弹层）：`hours` 1–720、`page_size` 1–100；`service` 与导出同口径（`all` / `tavily` / `firecrawl` / `exa` / `social` / `mysearch`）；`result` 取 `all` / `success` / `failed`；`q` 不区分大小写按字面子串匹配 endpoint 或 failure_reason；`sort` 取 `newest`（id 倒序）或 `slowest`（latency_ms 倒序、无耗时最后）；`token_id` 精确过滤某个 Token、`endpoint` 精确过滤某个端点（可与其余过滤组合）。返回 `{hours, total, page, page_size, pages, rows, service, result, q, sort, token_id, endpoint}`，`page` 越界夹到 `[1, pages]`；rows 字段与最近调用相同，不含凭证与请求内容。
 - `GET /api/usage/mix?hours=168`
-  - 调用构成按时间窗口聚合（管理员鉴权；总览构成卡「24 小时 / 7 天 / 30 天」切换）：`hours` 夹到 1–720（默认 168）；返回 `{hours, breakdown, breakdown_endpoints, breakdown_tokens}`，三个字段结构同 `/api/overview` 对应字段（`get_usage_breakdown` / `get_endpoint_breakdown` / `get_token_breakdown` 的 hours 上限为 720）。
+  - 调用构成按时间窗口聚合（管理员鉴权；总览与 `/mysearch` 构成卡「24 小时 / 7 天 / 30 天」切换）：`hours` 夹到 1–720（默认 168）；可选 `scope=mysearch` 只统计 mysearch 通用 Token 的记录（与接入台上游分布同口径，非法 scope 返回 400）；返回 `{hours, breakdown, breakdown_endpoints, breakdown_tokens}`，三个字段结构同 `/api/overview` 对应字段（`get_usage_breakdown` / `get_endpoint_breakdown` / `get_token_breakdown` 的 hours 上限为 720，且都支持 `token_ids` 过滤，空列表返回空结果）。
 - `GET /api/settings`
 - `GET /api/system`
   - 系统与数据概况（管理员鉴权）：`db`（`size_bytes` 与 `counts`: usage_logs / tool_requests / request_attempts / tokens / api_keys）、`backups`（`available`、`count`、`latest: {name, size_bytes, created_at}`，取数据目录 `backups/` 下按 mtime 最新的 `.db`）、`runtime`（`python`、`platform`、`started_at`、`uptime_seconds`）；不返回文件路径、凭证与请求内容。

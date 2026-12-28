@@ -225,6 +225,8 @@ let usageMixHours = (() => {
 })();
 let latestUsageMix = null;
 let usageMixGeneration = 0;
+let latestMysearchMix = null;
+let mysearchMixGeneration = 0;
 const overlayFocusMemory = {};
 const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'usage-logs', 'detail-drawer', 'settings-modal'];
 
@@ -3012,7 +3014,7 @@ function renderMySearchQuickstart(mysearch, social) {
   renderPoolGlance('mysearch', mysearch || {});
   renderUsageTrend('mysearch', mysearch || {});
   renderUsageHeatmap('mysearch', mysearch || {});
-  renderMysearchBreakdown(mysearch?.breakdown);
+  refreshMysearchMix();
   renderUsageFailures('failures-mysearch', mysearch?.failures, { consoleLinks: true });
   renderRecentUsage('mysearch', mysearch?.recent_usage);
   setQuickstartTab(activeQuickstartTab, false);
@@ -5045,6 +5047,7 @@ function renderUsageMixCard() {
 }
 
 async function refreshUsageMix() {
+  if (!document.getElementById('breakdown-overview')) return;
   if (usageMixHours === 168) {
     latestUsageMix = null;
     renderUsageMixCard();
@@ -5064,6 +5067,37 @@ async function refreshUsageMix() {
   }
 }
 
+function renderMysearchMixCard() {
+  if (usageMixHours === 168) {
+    renderMysearchBreakdown(latestMySearch?.breakdown);
+    return;
+  }
+  if (latestMysearchMix && Number(latestMysearchMix.hours) === usageMixHours) {
+    renderMysearchBreakdown(latestMysearchMix.breakdown);
+  }
+}
+
+async function refreshMysearchMix() {
+  if (!document.getElementById('breakdown-mysearch')) return;
+  if (usageMixHours === 168) {
+    latestMysearchMix = null;
+    renderMysearchMixCard();
+    return;
+  }
+  const generation = ++mysearchMixGeneration;
+  const hours = usageMixHours;
+  renderMysearchMixCard();
+  try {
+    const payload = await api('GET', `/api/usage/mix?hours=${hours}&scope=mysearch`);
+    if (generation !== mysearchMixGeneration || hours !== usageMixHours) return;
+    latestMysearchMix = payload;
+    renderMysearchMixCard();
+  } catch (error) {
+    if (generation !== mysearchMixGeneration || error.message === 'Unauthorized') return;
+    showToast('读取上游分布失败，请重试。', 'error');
+  }
+}
+
 function setUsageMixHours(hours) {
   const next = Number(hours);
   if (!USAGE_MIX_HOURS_OPTIONS.includes(next) || next === usageMixHours) return;
@@ -5074,6 +5108,7 @@ function setUsageMixHours(hours) {
     // localStorage 不可用时只保留本次会话选择。
   }
   refreshUsageMix();
+  refreshMysearchMix();
 }
 
 function setUsageMixMode(mode) {
@@ -5108,6 +5143,13 @@ function renderMysearchBreakdown(payload) {
     })
     .filter((item) => item.total > 0);
   const total = items.reduce((sum, item) => sum + item.total, 0);
+  const hoursButtons = USAGE_MIX_HOURS_OPTIONS.map((value) => {
+    const active = usageMixHours === value;
+    const label = value === 24 ? '24 小时' : formatUsageWindow(value);
+    return `<button type="button" class="mini-switch-btn${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setUsageMixHours(${value})">${label}</button>`;
+  }).join('');
+  const hoursToolbarHtml = `<div class="mini-switch trend-range usage-mix-hours" role="group" aria-label="上游分布时间范围">${hoursButtons}</div>`;
+  const windowNote = usageMixHours === 168 ? '与下方最近调用使用同一时间窗口。' : '下方最近调用固定展示近 7 天。';
   if (!total) {
     container.innerHTML = `
       <section class="subcard usage-mix-card">
@@ -5117,6 +5159,10 @@ function renderMysearchBreakdown(payload) {
             <h3>近 ${windowLabel}上游分布</h3>
             <p class="desc">按上游服务汇总接入台通用 Token 的调用；有 MCP 调用后会在这里显示各工作台占比。</p>
           </div>
+        </div>
+        <div class="usage-mix-toolbar">
+          <div class="usage-mix-summary"><span>近 ${windowLabel}共 <b>0</b> 次</span></div>
+          ${hoursToolbarHtml}
         </div>
         <div class="trend-empty">近 ${windowLabel}暂无调用记录。</div>
       </section>`;
@@ -5156,7 +5202,7 @@ function renderMysearchBreakdown(payload) {
         <div class="usage-mix-copy">
           <div class="service-brief-note">Upstream Mix</div>
           <h3>近 ${windowLabel}上游分布</h3>
-          <p class="desc">按上游服务汇总接入台通用 Token 的调用，与下方最近调用使用同一时间窗口。</p>
+          <p class="desc">按上游服务汇总接入台通用 Token 的调用，${windowNote}</p>
         </div>
       </div>
       <div class="usage-mix-toolbar">
@@ -5166,6 +5212,7 @@ function renderMysearchBreakdown(payload) {
           <span>有调用上游 <b>${fmtNum(items.length)}</b></span>
           <span>成功率 <b>${rate}%</b></span>
         </div>
+        <div class="usage-mix-controls">${hoursToolbarHtml}</div>
       </div>
       <div class="usage-mix-list">${rows}</div>
     </section>`;

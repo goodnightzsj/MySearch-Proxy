@@ -1607,7 +1607,7 @@ def get_usage_breakdown(hours=168, token_ids=None):
     }
 
 
-def get_endpoint_breakdown(hours=168, limit=5):
+def get_endpoint_breakdown(hours=168, limit=5, token_ids=None):
     """最近 hours 小时内按端点分组的调用量，窗口语义与 get_usage_breakdown 一致。
 
     返回 {"hours", "total", "previous_total", "endpoint_count",
@@ -1615,26 +1615,31 @@ def get_endpoint_breakdown(hours=168, limit=5):
     按调用量倒序取前 limit 个端点（同量按端点名升序），其余合并为 other=True 的一行
     （endpoint 为空字符串、p50_ms / p95_ms 为 None）；endpoint 为空的记录单独成组（前端显示为未记录端点）；
     endpoint_count 是窗口内不同端点数（含被合并进 other 的）；只包含窗口内有记录的分组。
+    传入 token_ids 时只统计这些 token 的记录（空列表返回空结果，不查库）。
     """
     hours = max(1, min(int(hours), USAGE_BREAKDOWN_HOURS_MAX))
     limit = max(1, min(int(limit), 20))
+    ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
+    if ids == []:
+        return {"hours": hours, "total": 0, "previous_total": 0, "endpoint_count": 0, "items": []}
     since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
     since = since_dt.strftime("%Y-%m-%d %H:%M:%S")
     previous_since = (since_dt - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    where_sql, where_params = _usage_filter_sql(since, token_ids=ids)
     conn = get_conn()
     rows = conn.execute(
         "SELECT COALESCE(endpoint, '') AS endpoint,"
         " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
         " COUNT(*) AS total"
-        " FROM usage_logs WHERE created_at >= ? GROUP BY COALESCE(endpoint, '')"
+        " FROM usage_logs WHERE " + where_sql + " GROUP BY COALESCE(endpoint, '')"
         " ORDER BY total DESC, endpoint",
-        (since,),
+        where_params,
     ).fetchall()
-    previous_total = _previous_usage_total(conn, previous_since, since)
+    previous_total = _previous_usage_total(conn, previous_since, since, token_ids=ids)
     latency_rows = conn.execute(
         "SELECT COALESCE(endpoint, '') AS endpoint, latency_ms FROM usage_logs"
-        " WHERE created_at >= ? AND latency_ms IS NOT NULL",
-        (since,),
+        " WHERE " + where_sql + " AND latency_ms IS NOT NULL",
+        where_params,
     ).fetchall()
     latencies = {}
     for row in latency_rows:
@@ -1678,7 +1683,7 @@ def get_endpoint_breakdown(hours=168, limit=5):
     }
 
 
-def get_token_breakdown(hours=168, limit=5):
+def get_token_breakdown(hours=168, limit=5, token_ids=None):
     """最近 hours 小时内按调用 Token 分组的调用量，窗口语义与 get_usage_breakdown 一致。
 
     token_id 关联 tokens 表：有名称用名称、无名称用 "#<id>"，未关联 token 的记录归入
@@ -1687,12 +1692,17 @@ def get_token_breakdown(hours=168, limit=5):
     "total", "p50_ms", "p95_ms", "other"}]}：按调用量倒序取前 limit 个 Token（同量按 token_id 升序，
     未归属排最后），其余合并为 other=True 一行（token=""、p50_ms / p95_ms=None）；token_count 是
     窗口内不同 Token 分组数（含未归属与并入 other 的）。
+    传入 token_ids 时只统计这些 token 的记录（空列表返回空结果，不查库）。
     """
     hours = max(1, min(int(hours), USAGE_BREAKDOWN_HOURS_MAX))
     limit = max(1, min(int(limit), 20))
+    ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
+    if ids == []:
+        return {"hours": hours, "total": 0, "previous_total": 0, "token_count": 0, "items": []}
     since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
     since = since_dt.strftime("%Y-%m-%d %H:%M:%S")
     previous_since = (since_dt - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    where_sql, where_params = _usage_filter_sql(since, token_ids=ids, alias="u")
     conn = get_conn()
     rows = conn.execute(
         "SELECT u.token_id AS token_id, COALESCE(t.name, '') AS token_name,"
@@ -1700,14 +1710,14 @@ def get_token_breakdown(hours=168, limit=5):
         " SUM(CASE WHEN u.success = 1 THEN 1 ELSE 0 END) AS success,"
         " COUNT(*) AS total"
         " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id"
-        " WHERE u.created_at >= ? GROUP BY u.token_id",
-        (since,),
+        " WHERE " + where_sql + " GROUP BY u.token_id",
+        where_params,
     ).fetchall()
-    previous_total = _previous_usage_total(conn, previous_since, since)
+    previous_total = _previous_usage_total(conn, previous_since, since, token_ids=ids)
     latency_rows = conn.execute(
-        "SELECT token_id, latency_ms FROM usage_logs"
-        " WHERE created_at >= ? AND latency_ms IS NOT NULL",
-        (since,),
+        "SELECT u.token_id, u.latency_ms FROM usage_logs u"
+        " WHERE " + where_sql + " AND u.latency_ms IS NOT NULL",
+        where_params,
     ).fetchall()
     latencies = {}
     for row in latency_rows:

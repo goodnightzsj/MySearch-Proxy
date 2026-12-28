@@ -97,6 +97,31 @@ class UsageMixEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(clamped_low["hours"], 1)
         self.assertEqual(clamped_low["breakdown"]["total"], 0, "2-hour-old row falls outside the 1-hour window")
 
+    async def test_scope_mysearch_filters_by_mysearch_tokens_and_rejects_unknown_scope(self) -> None:
+        conn = server.db.get_conn()
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('mysearch','tok-m','mcp')")
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('tavily','tok-t','bot')")
+        conn.commit()
+        my_id = conn.execute("SELECT id FROM tokens WHERE name = 'mcp'").fetchone()["id"]
+        other_id = conn.execute("SELECT id FROM tokens WHERE name = 'bot'").fetchone()["id"]
+        self._log("tavily", "search", 1, self.now - timedelta(hours=2), latency=120, token_id=my_id)
+        self._log("mysearch", "social/search", 1, self.now - timedelta(hours=2), latency=50, token_id=my_id)
+        self._log("tavily", "search", 1, self.now - timedelta(hours=2), latency=80, token_id=other_id)
+        self._log("tavily", "search", 1, self.now - timedelta(days=10), latency=90, token_id=my_id)
+        headers = {"X-Admin-Password": "admin-test"}
+        scoped = (await self._get("/api/usage/mix?hours=720&scope=mysearch", headers)).json()
+        self.assertEqual(scoped["hours"], 720)
+        self.assertEqual(scoped["breakdown"]["total"], 3)
+        self.assertEqual({item["service"] for item in scoped["breakdown"]["items"]}, {"tavily", "social"})
+        self.assertEqual(scoped["breakdown_endpoints"]["endpoint_count"], 2)
+        self.assertEqual(scoped["breakdown_tokens"]["token_count"], 1)
+        self.assertEqual(scoped["breakdown_tokens"]["items"][0]["token_id"], my_id)
+        unscoped = (await self._get("/api/usage/mix?hours=720", headers)).json()
+        self.assertEqual(unscoped["breakdown"]["total"], 4)
+        self.assertEqual(unscoped["breakdown_tokens"]["token_count"], 2)
+        bad = await self._get("/api/usage/mix?scope=nope", headers)
+        self.assertEqual(bad.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()
