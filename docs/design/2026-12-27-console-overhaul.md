@@ -1680,3 +1680,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   登录后弹层打开且筛选一致、请求带同样参数；切结果后 hash 变 `result=all`；Esc 关闭恢复 `#/overview`；命令面板打开日志后
   `go_back` 关闭弹层并恢复 `#/overview`；`/mysearch#/logs?…service=tavily` 冷加载强制 `service=mysearch` 且关闭恢复 `#/config`）。
 - 资源版本 `?v=console-redesign-65`。
+
+## 68. 第六十七轮（2026-12-29 凌晨）：生产 QA v65（调用日志深链）
+
+- 生产 QA（`raw/prod_qa_r67.py`，v65）：176 状态（r65 的 156 态 + 调用日志深链 20 态 = 控制台 2 宽度 × 2 主题 ×
+  {冷深链、关闭、后退} 12 态 + `/mysearch` 2 宽度 × 2 主题 × {冷深链、关闭} 8 态）→ 0 溢出、0 异常文本、
+  0 pageerror、axe 0 违规（含 settings light/dark）。
+- 新增断言：控制台冷加载 `#/logs?hours=720&service=tavily&result=failed` 后弹层可见且 `usageLogsState` 与 hash 一致
+  （`#/logs?hours=720&service=tavily&result=failed`）；`closeUsageLogs()` 后 hash 恢复 `#/overview`；从工作台
+  `openUsageLogs({ result: 'failed' })` 后 hash 为 `#/logs?…`，`history.back()` 后弹层关闭且 hash 回到 `#/overview`；
+  `/mysearch` 冷加载 `#/logs?hours=168&result=failed&service=tavily` 后 `service` 强制为 `mysearch`、hash 为
+  `#/logs?hours=168&service=mysearch&result=failed`，关闭后恢复 `#/config`。
+- 无代码改动；资源版本保持 `?v=console-redesign-65`。
