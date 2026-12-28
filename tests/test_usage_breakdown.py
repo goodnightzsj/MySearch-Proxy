@@ -380,6 +380,10 @@ assert.ok(html.includes('class="usage-mix-name usage-mix-name-endpoint" title="s
 assert.ok(html.includes('title="key_pool_empty">key_pool_empty</span>'));
 assert.ok(html.includes('title="其他">其他</span>'));
 assert.ok(html.includes('usage-mix-list is-endpoint'));
+assert.ok(html.includes('onclick="openUsageLogs({ service: \'all\', endpoint: &quot;search&quot; })"'), 'endpoint row opens usage logs');
+assert.equal((html.match(/usage-mix-row is-link/g) || []).length, 2, 'only named endpoint rows are clickable');
+assert.ok(html.includes('<div class="usage-mix-row">'), 'other row stays a plain div');
+assert.ok(!html.includes('endpoint: &quot;&quot;'), 'empty endpoint row is not clickable');
 assert.ok(html.includes('成功 4 · 失败 0 · p50 110 ms · p95 260 ms'));
 assert.ok(html.includes('成功 0 · 失败 1</span>'), 'null p50 omitted');
 assert.ok(html.includes('成功 1 · 失败 0 · p50 50 ms'));
@@ -412,6 +416,10 @@ assert.ok(html.includes('按调用 Token 汇总本地 usage_logs'));
 assert.ok(html.includes('有调用 Token <b>3</b>'));
 assert.ok(html.includes('aria-pressed="true" onclick="setUsageMixMode(\'token\')"'));
 assert.ok(html.includes('usage-mix-list is-token'));
+assert.ok(html.includes('onclick="openUsageLogs({ service: \'all\', tokenId: 1 })"'), 'token row opens usage logs');
+assert.equal((html.match(/usage-mix-row is-link/g) || []).length, 1, 'only bound token rows are clickable');
+assert.ok(html.includes('<div class="usage-mix-row">'), 'unbound token rows stay plain divs');
+assert.ok(!html.includes('tokenId: null'), 'unbound token row is not clickable');
 const names = [...html.matchAll(/class="usage-mix-name usage-mix-name-token" title="(.*?)">(.*?)<\/span>/g)].map(m => [m[1], m[2]]);
 assert.deepEqual(names, [
   ['docker-mysearch · mysearch', 'docker-mysearch'],

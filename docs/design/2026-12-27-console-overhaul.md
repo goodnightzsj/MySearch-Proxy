@@ -1412,3 +1412,19 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 全量 **Ran 1595 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
   Playwright 走查预览（Token 详情 → 查看调用日志 → chip `Token …` → 移除后恢复全部；无 page error）。
 - 资源版本 `?v=console-redesign-52`。
+
+## 48. 第四十七轮（2026-12-28 晚上）：调用构成端点 / Token 行下钻到调用日志
+
+### 48.1 前端
+
+- `renderUsageBreakdown` 端点模式：具名端点行（`endpoint` 非空且非 `other`）改为 `<button class="usage-mix-row is-link" onclick="openUsageLogs({ service: 'all', endpoint: … })">`
+  （`JSON.stringify` + `escapeHtml` 双转义端点文本），`title="在调用日志中查看该端点"`；「其他」与未记录端点（`endpoint` 为空）保持只读 div。
+- Token 模式：已绑定 Token 行（`token_id` 非空且非 `other`）改为 `openUsageLogs({ service: 'all', tokenId: … })`，`title="在调用日志中查看该 Token"`；
+  「未归属 Token」与「其他」保持只读 div。服务模式行为不变（仍 `setActiveService`）。
+
+### 48.2 测试与验证
+
+- `tests/test_usage_breakdown.py`：端点 / Token 模式测试补断言（点击调用 `openUsageLogs`、`is-link` 计数、其他 / 未归属 / 空端点行不可点）。
+- 全量 **Ran 1595 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（构成卡按端点 / 按 Token 点击行 → 调用日志带 chip、移除后恢复；无 page error）。
+- 资源版本 `?v=console-redesign-53`。

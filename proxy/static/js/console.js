@@ -4897,10 +4897,12 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
         return {
           key, other, serviceName: String(item.service || ''),
           total, success, failed: total - success, p50: p50Value, p95: p95Value,
+          endpoint: endpointMode ? String(item.endpoint ?? '').trim() : '',
+          tokenId: tokenMode && item.token_id !== null && item.token_id !== undefined ? Number(item.token_id) : null,
         };
       }
       const service = String(item.service);
-      return { key: service, service, other: false, total, success, failed: total - success, p50: p50Value, p95: p95Value };
+      return { key: service, service, other: false, total, success, failed: total - success, p50: p50Value, p95: p95Value, endpoint: '', tokenId: null };
     })
     .filter((item) => item.total > 0);
   const total = items.reduce((sum, item) => sum + item.total, 0);
@@ -4956,13 +4958,18 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
       const label = escapeHtml(item.key);
       const nameClass = endpointMode ? 'usage-mix-name usage-mix-name-endpoint' : 'usage-mix-name usage-mix-name-token';
       const titleText = endpointMode ? item.key : (item.serviceName ? `${item.key} · ${item.serviceName}` : item.key);
-      return `<div class="usage-mix-row">
+      const inner = `
           <span class="${nameClass}" title="${escapeHtml(titleText)}">${label}</span>
           <span class="usage-mix-track" aria-hidden="true"><i class="usage-mix-fill" style="width: ${Math.max(share, 1)}%"></i></span>
           <span class="usage-mix-value"><b>${fmtNum(item.total)}</b> 次 · ${share}%</span>
-          <span class="usage-mix-detail">${detailHtml}</span>
-          <span class="usage-mix-go" aria-hidden="true"></span>
-        </div>`;
+          <span class="usage-mix-detail">${detailHtml}</span>`;
+      if (!item.other && endpointMode && item.endpoint) {
+        return `<button type="button" class="usage-mix-row is-link" onclick="openUsageLogs({ service: 'all', endpoint: ${escapeHtml(JSON.stringify(item.endpoint))} })" title="在调用日志中查看该端点">${inner}<span class="usage-mix-go" aria-hidden="true">→</span></button>`;
+      }
+      if (!item.other && tokenMode && item.tokenId !== null) {
+        return `<button type="button" class="usage-mix-row is-link" onclick="openUsageLogs({ service: 'all', tokenId: ${item.tokenId} })" title="在调用日志中查看该 Token">${inner}<span class="usage-mix-go" aria-hidden="true">→</span></button>`;
+      }
+      return `<div class="usage-mix-row">${inner}<span class="usage-mix-go" aria-hidden="true"></span></div>`;
     }
     const meta = USAGE_MIX_META[item.service] || { label: item.service, target: '' };
     const target = meta.target && WORKSPACE_META[meta.target] ? meta.target : '';
