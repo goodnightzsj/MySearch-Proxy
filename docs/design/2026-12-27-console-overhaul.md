@@ -171,10 +171,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 调用构成按 Token（第二十九轮）：`images/console-after-mix-token-1440.png`、`images/console-after-mix-token-mobile-390.png`
 - 接入台上游分布（第三十轮）：`images/console-after-mysearch-upstream-1440.png`、`images/console-after-mysearch-upstream-mobile-390.png`
 - 工作台失败原因（第三十二轮）：`images/console-after-workspace-failures-1440.png`、`images/console-after-mysearch-failures-1440.png`
+- 回到顶部（第三十五轮）：`images/console-after-back-to-top-1440.png`、`images/console-after-back-to-top-mobile-390.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,564 项全部通过（第三十二轮后；见
+- `python -m unittest discover -s tests`：1,568 项全部通过（第三十五轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -1194,4 +1195,24 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 ### 36.2 验证
 
 - 全量 **Ran 1564 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；无前端改动，资源版本保持 `console-redesign-43`。
+
+## 37. 第三十五轮（2026-12-28 傍晚）：悬浮「回到顶部」按钮
+
+### 37.1 前端
+
+- 两个页面模板在 `#dashboard` 结束标签前加入 `<button type="button" class="back-to-top" id="back-to-top" aria-label="回到顶部" title="回到顶部" onclick="scrollToTop()"><span aria-hidden="true">↑</span></button>`
+  （位于 `#dashboard` 内：未登录随 dashboard 隐藏，弹层打开随 dashboard 一起 inert）。
+- `console.js` 新增 `BACK_TO_TOP_THRESHOLD = 600`、`syncBackToTop()`（`scrollY > 600` 时切 `is-visible`）、`scrollToTop()`（reduced-motion 时 `behavior: 'auto'`，否则 `smooth`）、
+  `initBackToTop()`（注册 passive scroll 监听并做一次初始同步），启动时在 `setAutoRefresh(...)` 后调用。
+- CSS：`.back-to-top` 固定右下（含 `env(safe-area-inset-*)` 兜底）、40px 圆钮、`z-index: 60`（低于 100+ 弹层与 999 toast）、
+  默认 `opacity: 0; visibility: hidden; translateY(8px)`，`.is-visible` 显示，`:hover` 强调色、`:focus-visible` 描边；reduced-motion 走全局 `transition-duration: 0.01ms`。
+
+### 37.2 测试与验证
+
+- 新增 `tests/test_console_back_to_top.py`（4 项）：阈值切换（0 / 600 / 601 / 回 0）、`scrollToTop` 的 smooth/auto、`initBackToTop` 注册 passive scroll 监听并初始同步、
+  模板/CSS/启动钩子断言（含按钮位于 `#dashboard` 内）。
+- 全量 **Ran 1568 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；axe 0 违规（滚动后按钮可见态，console 与 `/mysearch` × light/dark）；
+  Playwright 走查预览（顶部隐藏、滚动 900 显示于右下、弹层打开 dashboard/按钮 inert、点击回到 0 并隐藏、390 宽无溢出）。
+- 截图：`images/console-after-back-to-top-1440.png`、`images/console-after-back-to-top-mobile-390.png`。
+- 资源版本 `?v=console-redesign-44`。
 

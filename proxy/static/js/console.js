@@ -6074,6 +6074,26 @@ function maybeRefreshOnReturn() {
   refresh().catch(() => {});
 }
 
+// 悬浮「回到顶部」：长页面滚动超过阈值后出现；按钮位于 #dashboard 内，弹层打开时随 inert 一起失效。
+const BACK_TO_TOP_THRESHOLD = 600;
+function syncBackToTop() {
+  const button = document.getElementById('back-to-top');
+  if (!button) return;
+  const scrolled = (window.scrollY || window.pageYOffset || 0) > BACK_TO_TOP_THRESHOLD;
+  button.classList.toggle('is-visible', scrolled);
+}
+
+function scrollToTop() {
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+
+function initBackToTop() {
+  if (!document.getElementById('back-to-top')) return;
+  window.addEventListener('scroll', syncBackToTop, { passive: true });
+  syncBackToTop();
+}
+
 function autoRefreshButtonHtml() {
   const active = autoRefreshEnabled;
   return `<button class="btn btn-soft auto-refresh-toggle${active ? ' is-active' : ''}" type="button" data-auto-refresh-toggle onclick="toggleAutoRefresh()" aria-pressed="${active}" title="每 30 秒自动刷新一次；页面不可见时暂停"><span data-auto-refresh-label>${active ? '自动刷新中' : '自动刷新'}</span></button>`;
@@ -6666,6 +6686,7 @@ document.addEventListener('visibilitychange', () => {
 applyTheme(activeTheme);
 renderServiceShells();
 setAutoRefresh(autoRefreshEnabled);
+initBackToTop();
 document.querySelectorAll('.palette-kbd').forEach((node) => {
   node.textContent = isMacPlatform() ? '⌘K' : 'Ctrl K';
 });

@@ -343,6 +343,7 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - Social / X：状态（含 Social 用量趋势、活跃度热力图、近 7 天失败原因与最近调用）与接线两个分区
 - 命令面板：`⌘K` / `Ctrl+K` 或导航栏「搜索」按钮打开，可切换工作台与分区、执行刷新 / 主题 / 趋势视图切换（按日 ↔ 24 小时）/ 调用构成维度切换（按服务 → 按端点 → 按 Token，仅控制台）/ 设置（含 Tavily / Social 独立设置入口）/ 请求诊断 / 复制当前视图链接，并按名称直达 Token 与 API Key 详情；空查询时最近执行过的命令（最多 5 个，localStorage `mysearch_proxy_palette_recent`）以「最近使用」分组置顶
 - 快捷键说明：按 `?` 或命令面板「查看键盘快捷键」打开快捷键对照表（`Esc` 关闭）
+- 回到顶部：页面滚动超过 600px 后右下角出现悬浮「↑」按钮，点击平滑回到顶部（`prefers-reduced-motion` 时瞬时）；按钮位于 `#dashboard` 内，弹层打开时随 inert 失效
 - 最近调用卡：汇总条 + 端点 chip + 最近 10 条记录（耗时高于窗口 p95 的行带「偏慢」标记）；卡片头可「导出 CSV」（`/api/usage/export.csv?days=7&service=…`）或打开「请求诊断」
 - 调用构成卡（总览）：近 7 天调用量、占比、成功/失败与 p50 耗时，可切换「按服务 / 按端点 / 按 Token」（维度存 localStorage `mysearch_proxy_mix_mode`）；按服务时 `social/search` 归入 Social / X、其余 `mysearch` 端点归 MySearch，点击行进入对应工作台；按端点 / 按 Token 时按调用量倒序取前 5 个，其余合并为「其他」（Token 用名称，无名称显示 `#id`，未关联 token 显示「未归属 Token」）；摘要带「较前 7 天 ↑/↓ N%」环比（无上期基线不显示）；与最近调用同一时间窗口
 - 自动刷新：各工作台与 `/mysearch` 的 Live Status 工具盒（或命令面板「开启自动刷新」）可切换每 30 秒自动刷新；页面不可见、未登录或上次刷新未完成时跳过，偏好存 localStorage（`mysearch_proxy_auto_refresh`）；不支持额度同步的 provider（Exa、Tavily 上游模式）不显示同步按钮，原因由 Live Status 文案说明
