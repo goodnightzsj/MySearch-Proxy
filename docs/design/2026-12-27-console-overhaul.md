@@ -1799,3 +1799,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（tavily 工作台点击 `rate_limited` chip → 弹层打开、`usageLogsState` 为 `service=tavily` / `result=failed` /
   `reason=rate_limited`、hash 同步、请求带 reason；Esc 关闭）。
 - 资源版本 `?v=console-redesign-71`。
+
+## 77. 第七十六轮（2026-12-29 凌晨）：生产 QA v68（当前工作台失败原因 chip 下钻）
+
+- 生产 QA（`raw/prod_qa_r76.py`，v68）：188 状态（沿用 v67 的 188 态）→ 0 溢出、0 异常文本、0 pageerror、
+  axe 0 违规（含 settings light/dark）。
+- 新增断言：合成失败数据调用生产加载的 `renderUsageFailures(..., {current: 'tavily'})` 时当前工作台 chip 输出
+  `onclick="openUsageLogs({ service: 'tavily', result: 'failed', reason: &quot;rate_limited&quot; })"`；控制台每个
+  宽度 / 主题下，tavily / firecrawl / social 的 `#failures-*` 内所有 `openUsageLogs` chip 的 `service` 均为自身且
+  `result: 'failed'`（生产近 7 天无失败卡片时为空集合通过）；其余沿用 v67（自动刷新间隔、复制链接、原因下拉与深链、
+  Token 抽屉失败日志、备份列表、最近调用失败原因按钮）。
+- 无代码改动；资源版本保持 `?v=console-redesign-71`。
