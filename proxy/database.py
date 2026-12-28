@@ -1138,6 +1138,38 @@ def get_usage_stats(token_id=None, service=None):
         pass  # connection reused via thread-local
 
 
+def _usage_filter_sql(since, service=None, exact_service=False, endpoint=None, token_ids=None, *, alias=""):
+    """usage_logs 查询的 WHERE 子句（不含 WHERE 关键字）与参数，过滤语义与 get_usage_stats 一致。
+
+    service="mysearch" 默认不按 service 过滤；exact_service=True 时严格按 service 过滤；
+    endpoint 再按端点精确过滤；token_ids 非 None 时只统计这些 token（优先于 service，
+    空列表由调用方提前返回，不调用本函数）。
+    """
+    prefix = f"{alias}." if alias else ""
+    filters = [f"{prefix}created_at >= ?"]
+    params = [since]
+    if token_ids is not None:
+        ids = [int(token_id) for token_id in token_ids]
+        filters.append(f"{prefix}token_id IN (" + ",".join("?" * len(ids)) + ")")
+        params.extend(ids)
+    elif service and (exact_service or service != "mysearch"):
+        filters.append(f"{prefix}service = ?")
+        params.append(normalize_token_service(service) if exact_service else normalize_service(service))
+    if endpoint:
+        filters.append(f"{prefix}endpoint = ?")
+        params.append(endpoint)
+    return " AND ".join(filters), params
+
+
+def _previous_usage_total(conn, previous_since, since, token_ids=None):
+    """紧邻前一个窗口 [previous_since, since) 的 usage_logs 计数（可选 token_ids 过滤）。"""
+    where, params = _usage_filter_sql(previous_since, token_ids=token_ids)
+    return int(conn.execute(
+        "SELECT COUNT(*) FROM usage_logs WHERE " + where + " AND created_at < ?",
+        params + [since],
+    ).fetchone()[0] or 0)
+
+
 def get_usage_trend(days=14, service=None, token_ids=None, exact_service=False, endpoint=None):
     """最近 days 天（UTC，含今天）的每日用量，缺失日期补零。
 
@@ -1153,23 +1185,13 @@ def get_usage_trend(days=14, service=None, token_ids=None, exact_service=False, 
     by_day = {}
     ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
     if ids != []:
-        filters = ["created_at >= ?"]
-        params = [dates[0]]
-        if ids is not None:
-            filters.append("token_id IN (" + ",".join("?" * len(ids)) + ")")
-            params.extend(ids)
-        elif service and (exact_service or service != "mysearch"):
-            filters.append("service = ?")
-            params.append(normalize_token_service(service) if exact_service else normalize_service(service))
-        if endpoint:
-            filters.append("endpoint = ?")
-            params.append(endpoint)
+        where_sql, params = _usage_filter_sql(dates[0], service, exact_service, endpoint, ids)
         conn = get_conn()
         rows = conn.execute(
             "SELECT substr(created_at, 1, 10) AS day,"
             " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
             " COUNT(*) AS total"
-            " FROM usage_logs WHERE " + " AND ".join(filters) +
+            " FROM usage_logs WHERE " + where_sql +
             " GROUP BY day",
             params,
         ).fetchall()
@@ -1199,23 +1221,13 @@ def get_usage_hourly(hours=24, service=None, token_ids=None, exact_service=False
     by_hour = {}
     ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
     if ids != []:
-        filters = ["created_at >= ?"]
-        params = [buckets[0].strftime("%Y-%m-%d %H:%M:%S")]
-        if ids is not None:
-            filters.append("token_id IN (" + ",".join("?" * len(ids)) + ")")
-            params.extend(ids)
-        elif service and (exact_service or service != "mysearch"):
-            filters.append("service = ?")
-            params.append(normalize_token_service(service) if exact_service else normalize_service(service))
-        if endpoint:
-            filters.append("endpoint = ?")
-            params.append(endpoint)
+        where_sql, params = _usage_filter_sql(buckets[0].strftime("%Y-%m-%d %H:%M:%S"), service, exact_service, endpoint, ids)
         conn = get_conn()
         rows = conn.execute(
             "SELECT substr(created_at, 1, 13) AS hour,"
             " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
             " COUNT(*) AS total"
-            " FROM usage_logs WHERE " + " AND ".join(filters) +
+            " FROM usage_logs WHERE " + where_sql +
             " GROUP BY hour",
             params,
         ).fetchall()
@@ -1249,24 +1261,14 @@ def get_usage_heatmap(days=28, service=None, token_ids=None, exact_service=False
     by_slot = {}
     ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
     if ids != []:
-        filters = ["created_at >= ?"]
-        params = [start]
-        if ids is not None:
-            filters.append("token_id IN (" + ",".join("?" * len(ids)) + ")")
-            params.extend(ids)
-        elif service and (exact_service or service != "mysearch"):
-            filters.append("service = ?")
-            params.append(normalize_token_service(service) if exact_service else normalize_service(service))
-        if endpoint:
-            filters.append("endpoint = ?")
-            params.append(endpoint)
+        where_sql, params = _usage_filter_sql(start, service, exact_service, endpoint, ids)
         conn = get_conn()
         rows = conn.execute(
             "SELECT strftime('%w', created_at) AS dow,"
             " CAST(strftime('%H', created_at) AS INTEGER) AS hour,"
             " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
             " COUNT(*) AS total"
-            " FROM usage_logs WHERE " + " AND ".join(filters) +
+            " FROM usage_logs WHERE " + where_sql +
             " GROUP BY dow, hour",
             params,
         ).fetchall()
@@ -1322,18 +1324,8 @@ def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False
             "rows": [],
         }
     since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
-    filters = ["u.created_at >= ?"]
-    params = [since]
-    if ids is not None:
-        filters.append("u.token_id IN (" + ",".join("?" * len(ids)) + ")")
-        params.extend(ids)
-    elif service and (exact_service or service != "mysearch"):
-        filters.append("u.service = ?")
-        params.append(normalize_token_service(service) if exact_service else normalize_service(service))
-    if endpoint:
-        filters.append("u.endpoint = ?")
-        params.append(endpoint)
-    where = " WHERE " + " AND ".join(filters)
+    where_sql, params = _usage_filter_sql(since, service, exact_service, endpoint, ids, alias="u")
+    where = " WHERE " + where_sql
     conn = get_conn()
     rows = conn.execute(
         "SELECT u.id, u.service, u.endpoint, u.success, u.latency_ms,"
@@ -1413,29 +1405,22 @@ def get_usage_breakdown(hours=168, token_ids=None):
     since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
     since = since_dt.strftime("%Y-%m-%d %H:%M:%S")
     previous_since = (since_dt - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
-    token_filter = ""
-    token_params = []
-    if ids is not None:
-        token_filter = " AND token_id IN (" + ",".join("?" * len(ids)) + ")"
-        token_params = ids
+    where_sql, params = _usage_filter_sql(since, token_ids=ids)
     conn = get_conn()
     rows = conn.execute(
         "SELECT CASE WHEN service = 'mysearch' AND endpoint = 'social/search' THEN 'social'"
         " ELSE service END AS bucket,"
         " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
         " COUNT(*) AS total"
-        " FROM usage_logs WHERE created_at >= ?" + token_filter + " GROUP BY bucket",
-        [since] + token_params,
+        " FROM usage_logs WHERE " + where_sql + " GROUP BY bucket",
+        params,
     ).fetchall()
-    previous_total = int(conn.execute(
-        "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND created_at < ?" + token_filter,
-        [previous_since, since] + token_params,
-    ).fetchone()[0] or 0)
+    previous_total = _previous_usage_total(conn, previous_since, since, token_ids=ids)
     latency_rows = conn.execute(
         "SELECT CASE WHEN service = 'mysearch' AND endpoint = 'social/search' THEN 'social'"
         " ELSE service END AS bucket, latency_ms"
-        " FROM usage_logs WHERE created_at >= ? AND latency_ms IS NOT NULL" + token_filter,
-        [since] + token_params,
+        " FROM usage_logs WHERE " + where_sql + " AND latency_ms IS NOT NULL",
+        params,
     ).fetchall()
     latencies_by_bucket = {}
     for row in latency_rows:
@@ -1491,10 +1476,7 @@ def get_endpoint_breakdown(hours=168, limit=5):
         " ORDER BY total DESC, endpoint",
         (since,),
     ).fetchall()
-    previous_total = int(conn.execute(
-        "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND created_at < ?",
-        (previous_since, since),
-    ).fetchone()[0] or 0)
+    previous_total = _previous_usage_total(conn, previous_since, since)
     latency_rows = conn.execute(
         "SELECT COALESCE(endpoint, '') AS endpoint, latency_ms FROM usage_logs"
         " WHERE created_at >= ? AND latency_ms IS NOT NULL",
@@ -1564,10 +1546,7 @@ def get_token_breakdown(hours=168, limit=5):
         " WHERE u.created_at >= ? GROUP BY u.token_id",
         (since,),
     ).fetchall()
-    previous_total = int(conn.execute(
-        "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND created_at < ?",
-        (previous_since, since),
-    ).fetchone()[0] or 0)
+    previous_total = _previous_usage_total(conn, previous_since, since)
     latency_rows = conn.execute(
         "SELECT token_id, latency_ms FROM usage_logs"
         " WHERE created_at >= ? AND latency_ms IS NOT NULL",
@@ -1692,18 +1671,8 @@ def get_usage_failures(hours=168, limit=5, service=None, exact_service=False, en
     if ids == []:
         return {"hours": hours, "total": 0, "reasons": []}
     since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
-    filters = ["created_at >= ?", "success = 0"]
-    params = [since]
-    if ids is not None:
-        filters.append("token_id IN (" + ",".join("?" * len(ids)) + ")")
-        params.extend(ids)
-    elif service and (exact_service or service != "mysearch"):
-        filters.append("service = ?")
-        params.append(normalize_token_service(service) if exact_service else normalize_service(service))
-    if endpoint:
-        filters.append("endpoint = ?")
-        params.append(endpoint)
-    where = " WHERE " + " AND ".join(filters)
+    where_sql, params = _usage_filter_sql(since, service, exact_service, endpoint, ids)
+    where = " WHERE " + where_sql + " AND success = 0"
     conn = get_conn()
     total = conn.execute("SELECT COUNT(*) FROM usage_logs" + where, params).fetchone()[0]
     rows = conn.execute(

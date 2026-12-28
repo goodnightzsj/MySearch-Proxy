@@ -1179,3 +1179,19 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 
 - `?v=console-redesign-43`；全量 **Ran 1564 tests OK**。
 
+## 36. 第三十四轮（2026-12-28 傍晚）：usage_logs 过滤语义收口为单一实现
+
+### 36.1 后端
+
+- 新增 `database._usage_filter_sql(since, service=None, exact_service=False, endpoint=None, token_ids=None, *, alias="")`：
+  统一生成 `usage_logs` 的 WHERE 子句与参数（`token_ids` 优先于 `service`；`service="mysearch"` 默认不过滤、`exact_service=True` 严格过滤；
+  `endpoint` 精确过滤；支持表别名 `u.`）。
+- 新增 `database._previous_usage_total(conn, previous_since, since, token_ids=None)`：紧邻前窗口计数。
+- 8 个查询（`get_usage_trend` / `get_usage_hourly` / `get_usage_heatmap` / `get_recent_usage_logs` / `get_usage_breakdown` /
+  `get_endpoint_breakdown` / `get_token_breakdown` / `get_usage_failures`）改为复用上述 helper，删除各自重复的过滤拼接与 previous_total 查询；
+  行为与对外签名不变。
+
+### 36.2 验证
+
+- 全量 **Ran 1564 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；无前端改动，资源版本保持 `console-redesign-43`。
+
