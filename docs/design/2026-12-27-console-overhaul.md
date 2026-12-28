@@ -1512,3 +1512,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   （成功 / 失败 / 401 流程）与 markup 断言；全量 **Ran 1603 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
   Playwright 走查预览（点击后状态行与 toast 显示文件名、卡片刷新为最新备份、按钮恢复、`/tmp/backups/` 生成对应文件）。
 - 截图：`docs/design/images/console-after-manual-backup-1440.png`。资源版本 `?v=console-redesign-57`。
+
+## 55. 第五十四轮（2026-12-28 晚上）：生产 QA v57（日志下钻与立即备份）
+
+- 生产 QA（`raw/prod_qa_r54.py`，v57）：132 状态（r51 的 128 态 + 调用日志行内下钻 4 态 = 2 宽度 × 2 主题）
+  → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（axe 组新增 settings 弹窗 light/dark）。
+- 新增断言：调用日志存在 `.usage-logs-cell-link`、点击端点单元格后 `#usage-logs-scope` 出现端点 chip、
+  设置弹窗「立即备份」按钮存在。
+- 无代码改动；资源版本保持 `?v=console-redesign-57`。
