@@ -195,6 +195,15 @@ let autoRefreshEnabled = (() => {
 })();
 let autoRefreshTimerId = 0;
 let autoRefreshInFlight = false;
+// 总览「近 7 天调用构成」：bucket 由后端 get_usage_breakdown 归一（social 归 Social 搜索）。
+const USAGE_MIX_META = {
+  tavily: { label: 'Tavily', target: 'tavily' },
+  firecrawl: { label: 'Firecrawl', target: 'firecrawl' },
+  exa: { label: 'Exa', target: 'exa' },
+  social: { label: 'Social / X', target: 'social' },
+  mysearch: { label: 'MySearch', target: '' },
+};
+const USAGE_MIX_ORDER = ['tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
 const overlayFocusMemory = {};
 const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'settings-modal'];
 
@@ -3578,6 +3587,7 @@ function renderServiceShells() {
         <div class="overview-grid" id="overview-grid"></div>
         <div id="trend-overview" class="usage-trend-shell"></div>
         <div id="heatmap-overview" class="usage-heatmap-shell"></div>
+        <div id="breakdown-overview" class="usage-mix-shell"></div>
         <div id="recent-usage-overview" class="recent-usage-shell"></div>
         <div id="overview-access"></div>
       </div>
@@ -4095,6 +4105,7 @@ function renderSystemOverview(services = latestServices, social = latestSocial, 
 
   renderUsageTrend('overview', latestOverview);
   renderUsageHeatmap('overview', latestOverview);
+  renderUsageBreakdown(latestOverview?.breakdown);
   renderRecentUsage('overview', latestOverview?.recent_usage);
 
   const live = document.getElementById('overview-live-meta');
@@ -4826,6 +4837,76 @@ function formatUsageWindow(hours) {
   const value = Math.max(1, Number(hours) || 0);
   if (value >= 24 && value % 24 === 0) return `${value / 24} 天`;
   return `${value} 小时`;
+}
+
+function renderUsageBreakdown(payload) {
+  const container = document.getElementById('breakdown-overview');
+  if (!container) return;
+  const windowLabel = formatUsageWindow(payload?.hours || 168);
+  const rawItems = Array.isArray(payload?.items) ? payload.items : [];
+  const items = rawItems
+    .filter((item) => item && item.service)
+    .map((item) => {
+      const total = Math.max(0, Number(item.total) || 0);
+      const success = Math.min(total, Math.max(0, Number(item.success) || 0));
+      return { service: String(item.service), total, success, failed: total - success };
+    })
+    .filter((item) => item.total > 0);
+  const total = items.reduce((sum, item) => sum + item.total, 0);
+  if (!total) {
+    container.innerHTML = `
+      <section class="subcard usage-mix-card">
+        <div class="usage-mix-head">
+          <div class="usage-mix-copy">
+            <div class="service-brief-note">Usage Mix</div>
+            <h3>近 ${windowLabel}调用构成</h3>
+            <p class="desc">按上游服务汇总本地 usage_logs；有代理调用后会在这里显示各工作台占比。</p>
+          </div>
+        </div>
+        <div class="trend-empty">近 ${windowLabel}暂无调用记录。</div>
+      </section>`;
+    return;
+  }
+  const orderOf = (service) => {
+    const index = USAGE_MIX_ORDER.indexOf(service);
+    return index === -1 ? USAGE_MIX_ORDER.length : index;
+  };
+  // 按调用量倒序排行；同量按固定工作台顺序，未知 service 排在最后。
+  const sorted = [...items].sort((a, b) => (
+    (b.total - a.total) || (orderOf(a.service) - orderOf(b.service)) || a.service.localeCompare(b.service)
+  ));
+  const successTotal = items.reduce((sum, item) => sum + item.success, 0);
+  const rate = Math.round((successTotal / total) * 100);
+  const rows = sorted.map((item) => {
+    const meta = USAGE_MIX_META[item.service] || { label: item.service, target: '' };
+    const share = Math.round((item.total / total) * 100);
+    const target = meta.target && WORKSPACE_META[meta.target] ? meta.target : '';
+    const inner = `
+          <span class="usage-mix-name"><i class="usage-mix-dot" data-service="${escapeHtml(item.service)}" aria-hidden="true"></i>${escapeHtml(meta.label)}</span>
+          <span class="usage-mix-track" aria-hidden="true"><i class="usage-mix-fill" style="width: ${Math.max(share, 1)}%"></i></span>
+          <span class="usage-mix-value"><b>${fmtNum(item.total)}</b> 次 · ${share}%</span>
+          <span class="usage-mix-detail">成功 ${fmtNum(item.success)} · 失败 ${fmtNum(item.failed)}</span>`;
+    if (!target) {
+      return `<div class="usage-mix-row">${inner}<span class="usage-mix-go" aria-hidden="true"></span></div>`;
+    }
+    return `<button type="button" class="usage-mix-row is-link" onclick="setActiveService('${target}')" title="打开 ${escapeHtml(meta.label)} 工作台">${inner}<span class="usage-mix-go" aria-hidden="true">→</span></button>`;
+  }).join('');
+  container.innerHTML = `
+    <section class="subcard usage-mix-card">
+      <div class="usage-mix-head">
+        <div class="usage-mix-copy">
+          <div class="service-brief-note">Usage Mix</div>
+          <h3>近 ${windowLabel}调用构成</h3>
+          <p class="desc">按上游服务汇总本地 usage_logs，与下方最近调用使用同一时间窗口。</p>
+        </div>
+        <div class="usage-mix-summary">
+          <span>近 ${windowLabel}共 <b>${fmtNum(total)}</b> 次</span>
+          <span>有调用工作台 <b>${fmtNum(items.length)}</b></span>
+          <span>成功率 <b>${rate}%</b></span>
+        </div>
+      </div>
+      <div class="usage-mix-list">${rows}</div>
+    </section>`;
 }
 
 function renderRecentUsage(service, recent) {

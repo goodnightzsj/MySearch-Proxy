@@ -161,10 +161,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `images/console-after-heatmap-mobile-390.png`
 - 工作台级热力图（第二十轮）：`images/console-after-heatmap-workspace-1440.png`
 - MySearch 接入台最近调用（第二十一轮）：`images/console-after-mysearch-recent-1440.png`
+- 近 7 天调用构成（第二十二轮）：`images/console-after-usage-mix-1440.png`、`images/console-after-usage-mix-dark.png`、
+  `images/console-after-usage-mix-mobile-390.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,536 项全部通过（第二十一轮后；见
+- `python -m unittest discover -s tests`：1,543 项全部通过（第二十二轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -855,3 +857,36 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览 `/mysearch`（6 条 mysearch token 调用、摘要、`service=all` 导出链接、请求诊断按钮、无溢出）。
 - 截图：`images/console-after-mysearch-recent-1440.png`。
 - 资源版本 `?v=console-redesign-27`。
+
+
+## 24. 第二十二轮（2026-12-28 下午）：总览「近 7 天调用构成」（按上游服务排行）
+
+### 24.1 后端
+
+- `db.get_usage_breakdown(hours=168)`：与 `get_recent_usage_logs` 同一时间窗口（`created_at >= now - hours`，clamp 1..168），
+  按 bucket 聚合 `{service, success, failed, total}`：`service="mysearch"` 且 `endpoint="social/search"` 归入 `social`，
+  其余 `mysearch` 端点归 `mysearch`，其他 service 原样；已知工作台按 `USAGE_BREAKDOWN_ORDER`（tavily / firecrawl / exa / social / mysearch）
+  固定顺序，未知 service 按调用量倒序追加，只含窗口内有记录的分组；返回 `{"hours", "total", "items"}`，`total` 与同窗口 `recent_usage.summary.total` 一致。
+- `GET /api/overview` 新增 `breakdown` 字段（`db.get_usage_breakdown(hours=RECENT_USAGE_HOURS)`）；`/api/stats` 顶层键契约不变。
+
+### 24.2 前端
+
+- 总览在热力图与最近调用之间新增 `#breakdown-overview` 容器与 `renderUsageBreakdown(payload)`（`renderSystemOverview` 传入 `latestOverview?.breakdown`）。
+- 卡片「近 7 天调用构成」（`USAGE MIX`）：按调用量倒序排行，每行 = 服务色点 + 名称 + 单色占比条（`--accent`，宽度 = 占比，非零最小 1%）+
+  `N 次 · P%` + `成功 X · 失败 Y`；已知工作台行是 `<button class="usage-mix-row is-link">`，点击 `setActiveService(...)` 进入对应工作台，
+  `mysearch` 与未知 service 为不可点击 `<div>` 行；摘要条显示「近 7 天共 N 次 · 有调用工作台 K · 成功率 P%」；空数据显示空态卡。
+- 卡片位置与窗口与「最近调用」一致（同一 168h 窗口，`total` 相等）；配色遵循单色顺序条形（无需分类色板校验），
+  身份由文字与圆点表达，数值直接标注（不依赖颜色）。
+- CSS：`.usage-mix-card` / `.usage-mix-row`（桌面 5 列 grid：name / track / value / detail / go），移动端 `@media (max-width: 720px)` 内
+  切为 `name value / track track / detail go` 三行布局；深色主题沿用 `--accent`、`--border` 与各服务色 token。
+
+### 24.3 测试与验证
+
+- 新增 `tests/test_usage_breakdown.py`：DB 侧（social / mysearch 归桶、固定顺序、未知 service 按量倒序、窗口外排除、hours clamp、空态）与
+  Node harness 侧（倒序排行、占比与成功/失败文案、已知工作台链接、mysearch / 未知 service 不可点、XSS 转义、1% 最小宽度与零桶过滤、空态、CSS/移动端规则）。
+- `tests/test_overview_endpoint.py` 顶层键集合加 `breakdown` 并断言与 `recent_usage.summary.total` 同窗口相等；
+  `tests/test_console_overview.py` harness 补 `renderUsageBreakdown` 与 `breakdown-overview` 容器。
+- 全量 **Ran 1543 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150（overviewBlocks 纳入 `.usage-mix-card`）；
+  axe-core 0 违规（总览浅/深）；Playwright 走查预览 1440 浅/深、390 宽（4 行排行 72/15/6/2、点击行进入 Tavily、无横向溢出）。
+- 截图：`images/console-after-usage-mix-1440.png`、`images/console-after-usage-mix-dark.png`、`images/console-after-usage-mix-mobile-390.png`。
+- 资源版本 `?v=console-redesign-30`（本轮中途修过调用参数，版本串由 28 → 29 → 30）。

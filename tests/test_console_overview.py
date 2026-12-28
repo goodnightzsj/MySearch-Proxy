@@ -33,6 +33,12 @@ const formatTime = () => '12:00';
 const showTrendTip = () => {};
 const hideTrendTip = () => {};
 let usageTrendDays = 14;
+const USAGE_MIX_META = {
+  tavily: {label: 'Tavily', target: 'tavily'}, firecrawl: {label: 'Firecrawl', target: 'firecrawl'},
+  exa: {label: 'Exa', target: 'exa'}, social: {label: 'Social / X', target: 'social'},
+  mysearch: {label: 'MySearch', target: ''},
+};
+const USAGE_MIX_ORDER = ['tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
 const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
 const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
 let usageTrendMode = 'daily';
@@ -134,12 +140,15 @@ assert.ok(signal.summary.includes('其余工作台运行正常'));
     def test_render_system_overview_alerts_cards_trend_and_access(self) -> None:
         harness = HARNESS + r"""
 const elements = {};
-for (const id of ['overview-alerts', 'overview-failures', 'overview-grid', 'overview-live-meta', 'overview-access', 'trend-overview', 'recent-usage-overview']) {
+for (const id of ['overview-alerts', 'overview-failures', 'overview-grid', 'overview-live-meta', 'overview-access', 'trend-overview', 'breakdown-overview', 'recent-usage-overview']) {
   elements[id] = {innerHTML: '', textContent: ''};
 }
 const document = {getElementById: id => elements[id] || null};
 latestOverview = {
   trend: makeTrend(),
+  breakdown: {hours: 168, total: 3, items: [
+    {service: 'tavily', success: 2, failed: 1, total: 3},
+  ]},
   recent_usage: {
     hours: 168,
     summary: {total: 3, success: 2, failed: 1, p50_ms: 100, p95_ms: 200},
@@ -151,7 +160,7 @@ latestOverview = {
 """
         self.run_console(
             SIGNAL_FUNCTIONS + (
-                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "formatTrendDate", "niceTrendMax",
+                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "renderUsageBreakdown", "formatTrendDate", "niceTrendMax",
                 "renderRecentUsage", "formatUsageWindow", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""
@@ -201,6 +210,11 @@ const trend = elements['trend-overview'].innerHTML;
 assert.ok(trend.includes('全站近 14 天用量'));
 assert.ok(trend.includes('全部工作台（含 Social）'));
 assert.equal((trend.match(/class="trend-col[ "]/g) || []).length, 14);
+
+const mix = elements['breakdown-overview'].innerHTML;
+assert.ok(mix.includes('近 7 天调用构成'));
+assert.ok(mix.includes('近 7 天共 <b>3</b> 次'));
+assert.ok(mix.includes("setActiveService('tavily')"));
 
 const recent = elements['recent-usage-overview'].innerHTML;
 assert.ok(recent.includes('近 7 天共 <b>3</b> 次'));
@@ -254,7 +268,7 @@ latestOverview = {
 """
         self.run_console(
             SIGNAL_FUNCTIONS + (
-                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
+                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "renderUsageBreakdown", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
                 "renderRecentUsage", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""

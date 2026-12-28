@@ -1392,6 +1392,45 @@ def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False
     }
 
 
+USAGE_BREAKDOWN_ORDER = ("tavily", "firecrawl", "exa", "social", "mysearch")
+
+
+def get_usage_breakdown(hours=168):
+    """最近 hours 小时内按上游服务分组的调用量，窗口语义与 get_recent_usage_logs 一致。
+
+    Social 搜索记在 service="mysearch" 且 endpoint="social/search"，归入 "social"；
+    service="mysearch" 的其他端点归入 "mysearch"。返回
+    {"hours", "total", "items": [{"service", "success", "failed", "total"}]}：
+    已知工作台按 USAGE_BREAKDOWN_ORDER 固定顺序排列，未知 service 按调用量倒序追加，
+    只包含窗口内有记录的分组。
+    """
+    hours = max(1, min(int(hours), 168))
+    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    rows = get_conn().execute(
+        "SELECT CASE WHEN service = 'mysearch' AND endpoint = 'social/search' THEN 'social'"
+        " ELSE service END AS bucket,"
+        " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
+        " COUNT(*) AS total"
+        " FROM usage_logs WHERE created_at >= ? GROUP BY bucket",
+        (since,),
+    ).fetchall()
+    buckets = {}
+    for row in rows:
+        success = int(row["success"] or 0)
+        total = int(row["total"] or 0)
+        buckets[row["bucket"]] = (success, total - success)
+    known = [name for name in USAGE_BREAKDOWN_ORDER if name in buckets]
+    unknown = sorted(
+        (name for name in buckets if name not in USAGE_BREAKDOWN_ORDER),
+        key=lambda name: (-sum(buckets[name]), name),
+    )
+    items = []
+    for name in known + unknown:
+        success, failed = buckets[name]
+        items.append({"service": name, "success": success, "failed": failed, "total": success + failed})
+    return {"hours": hours, "total": sum(item["total"] for item in items), "items": items}
+
+
 def export_usage_logs(days=7, service=None, limit=50000):
     """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
 
