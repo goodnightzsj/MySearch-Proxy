@@ -155,6 +155,25 @@ class UsageLogsPageTests(unittest.TestCase):
         rows = self.db.get_usage_logs_page(sort="slowest")["rows"]
         self.assertEqual([row["endpoint"] for row in rows], ["b", "d", "a", "c"])
 
+    def test_token_id_and_endpoint_filters(self) -> None:
+        tok = self.db.create_token("bot", service="tavily")
+        other = self.db.create_token("other", service="tavily")
+        self._log("tavily", 1, self.now - timedelta(hours=3), endpoint="/api/search", token_id=tok["id"])
+        self._log("tavily", 0, self.now - timedelta(hours=2), endpoint="/api/search", token_id=other["id"],
+                  failure_reason="rate_limited")
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="/api/extract", token_id=tok["id"])
+        by_token = self.db.get_usage_logs_page(token_id=tok["id"])
+        self.assertEqual(by_token["total"], 2)
+        self.assertEqual({row["endpoint"] for row in by_token["rows"]}, {"/api/search", "/api/extract"})
+        by_endpoint = self.db.get_usage_logs_page(endpoint="/api/search")
+        self.assertEqual(by_endpoint["total"], 2)
+        self.assertTrue(all(row["endpoint"] == "/api/search" for row in by_endpoint["rows"]))
+        combined = self.db.get_usage_logs_page(token_id=tok["id"], endpoint="/api/search")
+        self.assertEqual(combined["total"], 1)
+        self.assertEqual(combined["rows"][0]["token_id"], tok["id"])
+        self.assertEqual(self.db.get_usage_logs_page(token_id=9999)["total"], 0)
+        self.assertEqual(self.db.get_usage_logs_page(endpoint="")["total"], 3, "blank endpoint is ignored")
+
     def test_hours_window_and_empty_mysearch_scope(self) -> None:
         self._log("tavily", 1, self.now - timedelta(hours=2), endpoint="recent")
         self._log("tavily", 1, self.now - timedelta(hours=30), endpoint="old")
@@ -262,6 +281,33 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
 
         minimum = (await self._get("/api/usage/logs?hours=0", headers)).json()
         self.assertEqual(minimum["hours"], 1)
+
+    async def test_token_and_endpoint_filters_echoed(self) -> None:
+        conn = server.db.get_conn()
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('tavily','tok-a','bot')")
+        conn.commit()
+        token_id = conn.execute("SELECT id FROM tokens WHERE name = 'bot'").fetchone()["id"]
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        for endpoint, tok in (("search", token_id), ("search", None), ("extract", token_id)):
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+                " VALUES ('tavily', ?, ?, 1, 100, ?, '', NULL)",
+                (tok, endpoint, now),
+            )
+        conn.commit()
+        headers = {"X-Admin-Password": "admin-test"}
+        by_token = (await self._get(f"/api/usage/logs?token_id={token_id}", headers)).json()
+        self.assertEqual(by_token["token_id"], token_id)
+        self.assertEqual(by_token["total"], 2)
+        self.assertEqual({row["endpoint"] for row in by_token["rows"]}, {"search", "extract"})
+        by_endpoint = (await self._get("/api/usage/logs?endpoint=search", headers)).json()
+        self.assertEqual(by_endpoint["endpoint"], "search")
+        self.assertEqual(by_endpoint["total"], 2)
+        combined = (await self._get(f"/api/usage/logs?token_id={token_id}&endpoint=extract", headers)).json()
+        self.assertEqual(combined["total"], 1)
+        default = (await self._get("/api/usage/logs", headers)).json()
+        self.assertIsNone(default["token_id"])
+        self.assertEqual(default["endpoint"], "")
 
 
 if __name__ == "__main__":

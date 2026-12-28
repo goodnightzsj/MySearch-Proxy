@@ -1399,7 +1399,8 @@ def _usage_logs_like_pattern(value):
     return f"%{escaped}%"
 
 
-def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newest", page=1, page_size=50):
+def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newest", page=1, page_size=50,
+                        token_id=None, endpoint=None):
     """分页浏览 usage_logs 明细（控制台「调用日志」），按时间倒序或耗时倒序。
 
     过滤语义与 export_usage_logs 对齐：service=None/""/"all" 不过滤；"social" 取
@@ -1407,7 +1408,8 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     通用 Token 的记录（含这些 Token 的任意上游 service 行）；tavily / firecrawl / exa
     按 service 精确过滤。result: None/""/"all" 全部，"success" 只取成功，"failed" 只取
     失败。q 为可选子串，不区分大小写匹配 endpoint 或 failure_reason（LIKE 通配符按字面
-    匹配）。sort: "newest"（id 倒序）或 "slowest"（latency_ms 倒序，无耗时排最后）。
+    匹配）。token_id 精确过滤某个 Token（可与 service 组合）；endpoint 精确过滤某个端点。
+    sort: "newest"（id 倒序）或 "slowest"（latency_ms 倒序，无耗时排最后）。
     返回 {"hours", "total", "page", "page_size", "pages", "rows"}；page 越界会被夹到
     [1, pages]，pages 至少为 1；rows 字段与 get_recent_usage_logs 相同，不含凭证与请求内容。
     """
@@ -1442,6 +1444,13 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         filters.append("u.success = 1")
     elif normalized_result == "failed":
         filters.append("u.success = 0")
+    if token_id is not None:
+        filters.append("u.token_id = ?")
+        params.append(int(token_id))
+    endpoint_filter = str(endpoint or "").strip()
+    if endpoint_filter:
+        filters.append("u.endpoint = ?")
+        params.append(endpoint_filter)
     keyword = str(q or "").strip()
     if keyword:
         pattern = _usage_logs_like_pattern(keyword)

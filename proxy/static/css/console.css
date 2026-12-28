@@ -2795,6 +2795,36 @@ body.theme-dark .usage-logs-dialog {
 .usage-logs-search { flex: 1 1 240px; min-width: 200px; }
 .usage-logs-search-row { display: flex; gap: 8px; }
 .usage-logs-search-row input { flex: 1 1 auto; min-width: 0; }
+.usage-logs-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.usage-logs-scope.hidden { display: none; }
+.usage-logs-scope-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-strong));
+  color: var(--text);
+  font-size: 12px;
+}
+.usage-logs-scope-remove {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.usage-logs-scope-remove:hover { color: var(--danger); }
+.usage-logs-scope-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .usage-logs-body {
   flex: 1 1 auto;
   min-height: 0;

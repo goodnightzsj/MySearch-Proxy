@@ -453,7 +453,7 @@ assert.equal(toasts.length, 2);
     def test_overlay_priority_and_shortcut_wiring(self) -> None:
         js = CONSOLE.read_text(encoding="utf-8")
         self.assertIn(
-            "const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'usage-logs', 'settings-modal'];",
+            "const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'usage-logs', 'detail-drawer', 'settings-modal'];",
             js,
         )
         self.assertIn("(event.metaKey || event.ctrlKey) && !event.altKey && (event.key === 'k' || event.key === 'K')", js)

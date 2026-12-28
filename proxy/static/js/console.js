@@ -214,7 +214,7 @@ let usageMixMode = (() => {
   }
 })();
 const overlayFocusMemory = {};
-const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'usage-logs', 'settings-modal'];
+const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'usage-logs', 'detail-drawer', 'settings-modal'];
 
 function isShellVisible(id) {
   const element = document.getElementById(id);
@@ -5246,7 +5246,7 @@ function renderRecentUsage(service, recent) {
 
 const USAGE_LOGS_PAGE_SIZE = 50;
 const USAGE_LOGS_HOURS_OPTIONS = [24, 168, 720];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1 };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
 let usageLogsGeneration = 0;
 
 function usageLogsDefaultService() {
@@ -5259,6 +5259,48 @@ function usageLogsServiceLabel(service, endpoint) {
   return USAGE_MIX_META[service]?.label || service || '未知';
 }
 
+function usageLogsTokenLabel(tokenId) {
+  if (tokenId === null || tokenId === undefined) return '';
+  const service = usageLogsState.service;
+  const sources = [];
+  if (service && service !== 'all' && service !== 'social' && service !== 'mysearch') {
+    sources.push(latestServices?.[service]);
+  }
+  if (service === 'mysearch' || service === 'all' || service === 'social') {
+    sources.push(latestMySearch);
+  }
+  if (service === 'all') {
+    Object.keys(SERVICE_META || {}).forEach((name) => sources.push(latestServices?.[name]));
+  }
+  for (const payload of sources) {
+    const token = (payload?.tokens || []).find((item) => Number(item.id) === Number(tokenId));
+    if (token) return token.name || `#${token.id}`;
+  }
+  return `#${tokenId}`;
+}
+
+function renderUsageLogsScope() {
+  const container = document.getElementById('usage-logs-scope');
+  if (!container) return;
+  const chips = [];
+  if (usageLogsState.tokenId !== null && usageLogsState.tokenId !== undefined) {
+    chips.push(`<span class="usage-logs-scope-chip"><span class="mono">Token ${escapeHtml(usageLogsTokenLabel(usageLogsState.tokenId))}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除 Token 过滤" onclick="clearUsageLogsScope('token')">×</button></span>`);
+  }
+  if (usageLogsState.endpoint) {
+    chips.push(`<span class="usage-logs-scope-chip"><span class="mono">端点 ${escapeHtml(usageLogsState.endpoint)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除端点过滤" onclick="clearUsageLogsScope('endpoint')">×</button></span>`);
+  }
+  container.innerHTML = chips.join('');
+  container.classList.toggle('hidden', chips.length === 0);
+}
+
+function clearUsageLogsScope(kind) {
+  if (kind === 'token') usageLogsState.tokenId = null;
+  if (kind === 'endpoint') usageLogsState.endpoint = '';
+  usageLogsState.page = 1;
+  renderUsageLogsScope();
+  loadUsageLogs();
+}
+
 function usageLogsQueryString() {
   const params = new URLSearchParams();
   params.set('hours', String(usageLogsState.hours));
@@ -5266,6 +5308,10 @@ function usageLogsQueryString() {
   params.set('result', usageLogsState.result || 'all');
   if (usageLogsState.q) params.set('q', usageLogsState.q);
   params.set('sort', usageLogsState.sort || 'newest');
+  if (usageLogsState.tokenId !== null && usageLogsState.tokenId !== undefined) {
+    params.set('token_id', String(usageLogsState.tokenId));
+  }
+  if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   params.set('page', String(usageLogsState.page || 1));
   params.set('page_size', String(USAGE_LOGS_PAGE_SIZE));
   return params.toString();
@@ -5276,6 +5322,8 @@ function openUsageLogs(options = {}) {
   if (!shell) return;
   rememberOverlayFocus('usage-logs');
   const requestedHours = Number(options.hours);
+  const tokenId = options.tokenId === null || options.tokenId === undefined || Number.isNaN(Number(options.tokenId))
+    ? null : Number(options.tokenId);
   usageLogsState = {
     hours: USAGE_LOGS_HOURS_OPTIONS.includes(requestedHours) ? requestedHours : 168,
     service: options.service || usageLogsDefaultService(),
@@ -5283,6 +5331,8 @@ function openUsageLogs(options = {}) {
     q: options.q || '',
     sort: options.sort === 'slowest' ? 'slowest' : 'newest',
     page: 1,
+    tokenId,
+    endpoint: String(options.endpoint || '').trim(),
   };
   const serviceField = document.getElementById('usage-logs-service-field');
   if (serviceField) serviceField.classList.toggle('hidden', PAGE_KIND === 'mysearch');
@@ -5295,6 +5345,7 @@ function openUsageLogs(options = {}) {
   setValue('usage-logs-result', usageLogsState.result);
   setValue('usage-logs-sort', usageLogsState.sort);
   setValue('usage-logs-q', usageLogsState.q);
+  renderUsageLogsScope();
   shell.classList.remove('hidden');
   syncOverlayState();
   focusOverlay('usage-logs');
@@ -6080,6 +6131,7 @@ function openTokenDetail(service, tokenId) {
     actionsHtml: [
       renderDrawerActionGroup('维护动作', `
         <button class="btn btn-soft" type="button" onclick="copyTokenById('${service}', ${token.id}, this)">复制 Token</button>
+        <button class="btn btn-soft" type="button" onclick="openUsageLogs({ service: '${service}', tokenId: ${token.id} })">查看调用日志</button>
       `),
       renderDrawerActionGroup('危险动作', `
         <button class="btn btn-danger" type="button" onclick="delToken('${service}', ${token.id}, this)">删除 Token</button>
@@ -6947,12 +6999,12 @@ document.addEventListener('keydown', (event) => {
     closeAppDialog(false);
     return;
   }
-  if (isShellVisible('detail-drawer')) {
-    closeDetailDrawer();
-    return;
-  }
   if (isShellVisible('usage-logs')) {
     closeUsageLogs();
+    return;
+  }
+  if (isShellVisible('detail-drawer')) {
+    closeDetailDrawer();
     return;
   }
   if (isShellVisible('settings-modal')) {

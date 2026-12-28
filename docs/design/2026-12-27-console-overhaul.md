@@ -1389,3 +1389,26 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 全量 **Ran 1592 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；axe 0 违规（设置弹窗控制台 tab × light/dark）；
   Playwright 走查预览（设置弹窗控制台 tab 显示数据库大小、最近备份、运行时长；刷新按钮重读）。
 - 资源版本 `?v=console-redesign-51`。
+
+## 47. 第四十六轮（2026-12-28 晚上）：调用日志 Token / 端点精确过滤 + Token 详情下钻
+
+### 47.1 后端
+
+- `db.get_usage_logs_page` 新增 `token_id`（`u.token_id = ?`）与 `endpoint`（`u.endpoint = ?`，去空白后为空则忽略）精确过滤，可与 service / result / q / sort 组合；
+  `GET /api/usage/logs` 接收并回显 `token_id`（`int | None`）与 `endpoint`。
+
+### 47.2 前端
+
+- `usageLogsState` 增 `tokenId` / `endpoint`；`usageLogsQueryString` 带上 `token_id` 与 `endpoint`；`openUsageLogs` 接受 `{tokenId, endpoint}`。
+- 弹层筛选栏下方新增 `#usage-logs-scope`：有 tokenId / endpoint 时显示可移除 chip（`Token <名称或 #id>`、`端点 <endpoint>`，各带 `×` 按钮，`aria-label` 说明移除），
+  `usageLogsTokenLabel` 从当前 service 的 tokens 或 mysearch tokens 解析名称，找不到回落 `#id`；`clearUsageLogsScope(kind)` 清对应过滤、回到第 1 页并重载。
+- Token 详情抽屉「维护动作」新增「查看调用日志」按钮：`openUsageLogs({ service, tokenId })`。
+- `OVERLAY_PRIORITY` 把 `usage-logs` 提到 `detail-drawer` 之前（从抽屉打开日志时日志在最上层，Esc 先关日志、抽屉仍在），Esc 链同步调整。
+
+### 47.3 测试与验证
+
+- `tests/test_usage_logs_page.py` 新增 DB 与端点各 1 项（token_id / endpoint 过滤、组合、空值忽略、回显）；`tests/test_console_usage_logs.py` 新增 scope 过滤用例
+  （请求参数、chip 文案与移除、名称解析与 `#id` 回落、无 scope 时隐藏）；shortcut / palette / usage_logs 三处同步 `OVERLAY_PRIORITY` 字符串。
+- 全量 **Ran 1595 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（Token 详情 → 查看调用日志 → chip `Token …` → 移除后恢复全部；无 page error）。
+- 资源版本 `?v=console-redesign-52`。

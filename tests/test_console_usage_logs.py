@@ -26,8 +26,11 @@ const USAGE_MIX_META = {
 };
 const USAGE_LOGS_PAGE_SIZE = 50;
 const USAGE_LOGS_HOURS_OPTIONS = [24, 168, 720];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1 };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
 let usageLogsGeneration = 0;
+let latestServices = {};
+let latestMySearch = {};
+const SERVICE_META = {tavily: {}, firecrawl: {}, exa: {}};
 const fmtNum = value => Number(value ?? 0).toLocaleString('en-US');
 const escapeHtml = value => String(value ?? '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -75,6 +78,7 @@ function makeEl(id, extra = {}) {
 }
 elements['usage-logs'] = makeEl('usage-logs', {classes: ['hidden']});
 elements['usage-logs-service-field'] = makeEl('usage-logs-service-field');
+elements['usage-logs-scope'] = makeEl('usage-logs-scope', {classes: ['hidden']});
 elements['usage-logs-hours'] = makeEl('usage-logs-hours', {value: '168'});
 elements['usage-logs-service'] = makeEl('usage-logs-service', {value: 'all'});
 elements['usage-logs-result'] = makeEl('usage-logs-result', {value: 'all'});
@@ -94,6 +98,9 @@ const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 FUNCTIONS = (
     "usageLogsDefaultService",
     "usageLogsServiceLabel",
+    "usageLogsTokenLabel",
+    "renderUsageLogsScope",
+    "clearUsageLogsScope",
     "usageLogsQueryString",
     "openUsageLogs",
     "closeUsageLogs",
@@ -271,13 +278,61 @@ activeService = 'exa';
 assert.equal(usageLogsDefaultService(), 'exa');
 """)
 
+    def test_token_and_endpoint_scope_filters(self) -> None:
+        self.run_console(r"""
+latestServices = {tavily: {tokens: [{id: 7, name: 'demo-bot'}, {id: 8, name: ''}]}};
+latestMySearch = {tokens: [{id: 3, name: 'mcp'}]};
+apiPayloads.push({hours: 168, total: 1, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest', token_id: 7, endpoint: '/api/search', rows: []});
+openUsageLogs({ service: 'tavily', tokenId: 7, endpoint: '/api/search' });
+await flush();
+const first = apiCalls[apiCalls.length - 1][1];
+assert.ok(first.includes('token_id=7') && first.includes('endpoint=%2Fapi%2Fsearch'), first);
+let html = elements['usage-logs-scope'].innerHTML;
+assert.ok(html.includes('Token demo-bot') && html.includes('端点 /api/search'), html);
+assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), false);
+assert.ok(html.includes("clearUsageLogsScope('token')") && html.includes("clearUsageLogsScope('endpoint')"));
+
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest', token_id: null, endpoint: '/api/search', rows: []});
+clearUsageLogsScope('token');
+await flush();
+const afterToken = apiCalls[apiCalls.length - 1][1];
+assert.ok(!afterToken.includes('token_id=') && afterToken.includes('endpoint=%2Fapi%2Fsearch'), afterToken);
+assert.equal(usageLogsState.tokenId, null);
+html = elements['usage-logs-scope'].innerHTML;
+assert.ok(!html.includes('Token demo-bot') && html.includes('端点 /api/search'));
+
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest', token_id: null, endpoint: '', rows: []});
+clearUsageLogsScope('endpoint');
+await flush();
+assert.ok(!apiCalls[apiCalls.length - 1][1].includes('endpoint='), apiCalls[apiCalls.length - 1][1]);
+assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), true, 'scope row hides when empty');
+assert.equal(elements['usage-logs-scope'].innerHTML, '');
+
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'mysearch', result: 'all', q: '', sort: 'newest', token_id: 3, endpoint: '', rows: []});
+openUsageLogs({ service: 'mysearch', tokenId: 3 });
+await flush();
+assert.ok(elements['usage-logs-scope'].innerHTML.includes('Token mcp'), 'mysearch tokens resolve by name');
+
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'exa', result: 'all', q: '', sort: 'newest', token_id: 99, endpoint: '', rows: []});
+openUsageLogs({ service: 'exa', tokenId: 99 });
+await flush();
+assert.ok(elements['usage-logs-scope'].innerHTML.includes('Token #99'), 'unknown token falls back to #id');
+
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs();
+await flush();
+assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), true, 'plain open has no scope chips');
+assert.ok(!apiCalls[apiCalls.length - 1][1].includes('token_id=') && !apiCalls[apiCalls.length - 1][1].includes('endpoint='));
+""")
+
     def test_markup_and_template_wiring(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
-        self.assertIn("const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'detail-drawer', 'usage-logs', 'settings-modal'];", source)
+        self.assertIn("const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'usage-logs', 'detail-drawer', 'settings-modal'];", source)
         self.assertIn("if (isShellVisible('usage-logs')) {\n    closeUsageLogs();", source)
         self.assertIn("id: 'action-usage-logs'", source)
         self.assertIn("openUsageLogs({ service: '${escapeHtml(exportService)}' })", source)
         self.assertIn("openUsageLogs({ service: '${escapeHtml(logScope)}', result: 'failed' })", source)
+        self.assertIn("openUsageLogs({ service: '${service}', tokenId: ${token.id} })", source, "token detail drawer links to token logs")
         modal = (TEMPLATES / "components/_usage_logs_modal.html").read_text(encoding="utf-8")
         for needle in (
             'class="usage-logs-shell hidden" id="usage-logs"',
@@ -287,6 +342,7 @@ assert.equal(usageLogsDefaultService(), 'exa');
             'id="usage-logs-hours"', 'id="usage-logs-service"', 'id="usage-logs-result"',
             'id="usage-logs-sort"', 'id="usage-logs-q"', 'id="usage-logs-body"',
             'id="usage-logs-prev"', 'id="usage-logs-next"', 'id="usage-logs-export"',
+            'id="usage-logs-scope" class="usage-logs-scope hidden"',
             'id="usage-logs-body" class="usage-logs-body" tabindex="0" role="region" aria-label="调用日志列表"',
             'onchange="applyUsageLogsFilters()"', 'onclick="setUsageLogsPage(-1)"', 'onclick="setUsageLogsPage(1)"',
         ):
