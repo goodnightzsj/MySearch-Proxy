@@ -1449,3 +1449,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 全量 **Ran 1597 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
   Playwright 走查预览（失败 + 关键字筛选后导出链接带 `result` 与 `q`，清空后移除）。
 - 资源版本 `?v=console-redesign-54`。
+
+
+## 50. 第四十九轮（2026-12-28 晚上）：生产 QA 复扫（v54）
+
+- 脚本 `raw/prod_qa_r49.py`（由 r38 版本扩展）：在 112 状态基础上新增调用日志弹层 3 态（默认 / 端点 scope / 失败 + 最慢排序）× 1440/390 × light/dark、
+  设置弹窗「系统与数据」4 卡片存在性检查，以及 usage-logs 弹层 light/dark 两组 axe。
+- 结果：124 状态（原 112 + 调用日志弹层 3 态 × 1440/390 × light/dark 12 态）0 溢出、0 异常文本（undefined / NaN / [object Object]）、0 pageerror、axe 0 违规（含 usage-logs light/dark 两组）；设置弹窗「系统与数据」4 卡片在 1440/390 × light/dark 均存在。
+- 本轮无代码改动；资源版本保持 `?v=console-redesign-54`。
