@@ -1615,3 +1615,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 新增断言：总览构成卡切到 30 天后标题为「近 30 天调用构成」（再切回 7 天）；`/mysearch` 上游分布卡切到 30 天后标题为
   「近 30 天上游分布」（再切回 7 天）；诊断抽屉存在 `#diagnostics-q`，填入 `search` 重载后无异常文本。
 - 无代码改动；资源版本保持 `?v=console-redesign-62`。
+
+## 63. 第六十二轮（2026-12-29 凌晨）：调用日志失败原因单元格下钻为关键字筛选
+
+- 前端：`renderUsageLogs` 把非空失败原因单元格渲染为 `.usage-logs-cell-link` 按钮（`title="按此失败原因筛选"`，值经
+  `JSON.stringify` + `escapeHtml` 双转义，空原因保持 `—`）；`drillUsageLogsScope` 新增 `kind='q'`：设置 `usageLogsState.q`、
+  同步 `#usage-logs-q` 输入框、重置到第 1 页并重载（保留 Token / 端点 chip 与结果筛选，可与它们叠加；空白值忽略）。
+- 测试：`tests/test_console_usage_logs.py` 下钻用例补失败原因按钮断言（可点计数 4）、`drillUsageLogsScope('q', ' rate_limited ')`
+  请求含 `q=rate_limited` 且输入框同步、空白 q 忽略；markup 断言补 `drillUsageLogsScope('q', …)`；全量 **Ran 1613 tests OK**；
+  `ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；Playwright 走查预览（720h 失败行点击 `rate_limited`
+  后 `q` 与输入框同步、请求带 `q=rate_limited&result=failed`、可见行原因一致、重置后清空）。
+- 资源版本 `?v=console-redesign-63`。

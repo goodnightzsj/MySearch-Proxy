@@ -5429,6 +5429,12 @@ function drillUsageLogsScope(kind, value) {
     const endpoint = String(value || '').trim();
     if (!endpoint) return;
     usageLogsState.endpoint = endpoint;
+  } else if (kind === 'q') {
+    const keyword = String(value || '').trim();
+    if (!keyword) return;
+    usageLogsState.q = keyword;
+    const input = document.getElementById('usage-logs-q');
+    if (input) input.value = keyword;
   } else {
     return;
   }
@@ -5589,7 +5595,9 @@ function renderUsageLogs(payload) {
   const p95 = typeof payload?.p95_ms === 'number' && Number.isFinite(payload.p95_ms) ? payload.p95_ms : null;
   const tableRows = rows.map((row) => {
     const ok = row.success === true || row.success === 1;
-    const reason = row.failure_reason ? escapeHtml(row.failure_reason) : '—';
+    const reason = row.failure_reason
+      ? `<button type="button" class="usage-logs-cell-link" title="按此失败原因筛选" onclick="drillUsageLogsScope('q', ${escapeHtml(JSON.stringify(String(row.failure_reason)))})">${escapeHtml(row.failure_reason)}</button>`
+      : '—';
     const status = !ok && row.upstream_status !== null && row.upstream_status !== undefined
       ? `<span class="recent-usage-http">HTTP ${escapeHtml(row.upstream_status)}</span>`
       : '';

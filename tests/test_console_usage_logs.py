@@ -333,8 +333,8 @@ assert.ok(!apiCalls[apiCalls.length - 1][1].includes('token_id=') && !apiCalls[a
         self.run_console(r"""
 apiPayloads.push({hours: 168, total: 3, page: 2, page_size: 50, pages: 2, service: 'tavily', result: 'all', q: '', sort: 'newest', p95_ms: 800,
   rows: [
-    {id: 3, service: 'tavily', endpoint: '/api/search', success: true, latency_ms: 100,
-     created_at: '2026-12-28T01:00:00Z', failure_reason: '', upstream_status: null, token_id: 2, token_name: 'demo-bot'},
+    {id: 3, service: 'tavily', endpoint: '/api/search', success: false, latency_ms: 100,
+     created_at: '2026-12-28T01:00:00Z', failure_reason: 'rate_limited', upstream_status: 429, token_id: 2, token_name: 'demo-bot'},
     {id: 2, service: 'mysearch', endpoint: 'social/search', success: true, latency_ms: 50,
      created_at: '2026-12-28T00:00:00Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''},
   ]});
@@ -345,7 +345,8 @@ await flush();
 const html = elements['usage-logs-body'].innerHTML;
 assert.ok(html.includes(`onclick="drillUsageLogsScope('endpoint', &quot;/api/search&quot;)"`), 'endpoint cell drills with escaped json string');
 assert.ok(html.includes(`onclick="drillUsageLogsScope('token', 2)"`), 'token cell drills by id');
-assert.equal((html.match(/class="usage-logs-cell-link/g) || []).length, 3, 'only non-empty endpoint/token cells become buttons');
+assert.ok(html.includes(`onclick="drillUsageLogsScope('q', &quot;rate_limited&quot;)"`), 'failure reason cell drills into keyword');
+assert.equal((html.match(/class="usage-logs-cell-link/g) || []).length, 4, 'only non-empty endpoint/token/reason cells become buttons');
 assert.ok(!html.includes(`drillUsageLogsScope('token', null)`), 'rows without a token id stay plain text');
 """, functions=FUNCTIONS + ("drillUsageLogsScope",))
 
@@ -368,13 +369,23 @@ assert.ok(second.includes('token_id=9') && second.includes('endpoint=%2Fapi%2Fse
 scope = elements['usage-logs-scope'].innerHTML;
 assert.ok(scope.includes('Token #9') && scope.includes('端点 /api/search'), 'token drill replaces token scope and keeps endpoint');
 
+apiPayloads.push({hours: 168, total: 1, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: 'rate_limited', sort: 'newest', token_id: 9, endpoint: '/api/search', rows: []});
+drillUsageLogsScope('q', ' rate_limited ');
+await flush();
+const third = apiCalls[apiCalls.length - 1][1];
+assert.ok(third.includes('token_id=9') && third.includes('endpoint=%2Fapi%2Fsearch') && third.includes('q=rate_limited'), third);
+assert.equal(usageLogsState.q, 'rate_limited');
+assert.equal(elements['usage-logs-q'].value, 'rate_limited', 'keyword input stays in sync');
+
 const callsBefore = apiCalls.length;
 drillUsageLogsScope('token', 'abc');
 drillUsageLogsScope('endpoint', '   ');
+drillUsageLogsScope('q', '   ');
 drillUsageLogsScope('other', 1);
 assert.equal(apiCalls.length, callsBefore, 'invalid drill values are ignored');
 assert.equal(usageLogsState.tokenId, 9);
 assert.equal(usageLogsState.endpoint, '/api/search');
+assert.equal(usageLogsState.q, 'rate_limited');
 """, functions=FUNCTIONS + ("drillUsageLogsScope",))
 
     def test_reset_filters_clears_selects_keyword_and_scope(self) -> None:
@@ -419,6 +430,7 @@ assert.ok(apiCalls[apiCalls.length - 1][1].includes('service=mysearch'));
         self.assertIn("openUsageLogs({ service: '${service}', tokenId: ${token.id} })", source, "token detail drawer links to token logs")
         self.assertIn("drillUsageLogsScope('token', ${tokenIdValue})", source, "log row token cell drills into token scope")
         self.assertIn("drillUsageLogsScope('endpoint', ${escapeHtml(JSON.stringify(String(row.endpoint)))})", source, "log row endpoint cell drills into endpoint scope")
+        self.assertIn("drillUsageLogsScope('q', ${escapeHtml(JSON.stringify(String(row.failure_reason)))})", source, "log row failure reason cell drills into keyword")
         modal = (TEMPLATES / "components/_usage_logs_modal.html").read_text(encoding="utf-8")
         for needle in (
             'class="usage-logs-shell hidden" id="usage-logs"',
