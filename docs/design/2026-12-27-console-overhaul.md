@@ -1236,3 +1236,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 截图：`images/console-after-prefs-reset-1440.png`。
 - 资源版本 `?v=console-redesign-45`。
 
+## 39. 第三十七轮（2026-12-28 傍晚）：收尾 QA 与全站状态
+
+- 生产 QA（`raw/prod_qa_r37.py`，112 状态）：console 9 视图 × 1440/390 × light/dark、总览趋势 daily/hourly、调用构成 service/endpoint/token、
+  趋势与热力图数据表展开、命令面板、快捷键说明、设置弹窗 3 tab（含 `#settings-prefs-reset` 按钮存在性检查）、请求诊断；
+  `/mysearch` 3 tab × daily/hourly × 数据表展开；axe-core 10 组（overview 数据表展开 / hourly / mix token / mix endpoint + tavily / firecrawl / social + mysearch × light/dark）
+  → 0 溢出、0 异常文本（undefined/NaN/[object Object]）、0 pageerror、axe 0 违规。
+- 空库审计（`raw/empty_audit_r26.py`，临时 9875 空 DB）：空态卡片、标题 `(3) MySearch Proxy Console`、无溢出无异常，通过。
+- 本轮无代码改动；资源版本保持 `?v=console-redesign-45`，全量 **Ran 1571 tests OK**。
+- 本窗口（2026-12-28 16:37 起）第二十七至三十七轮汇总：延迟可见性（构成 p50 + 最近调用「偏慢」）、调用构成服务 / 端点 / Token 三维度 + 较前 7 天环比、
+  `/mysearch` 上游分布卡、命令面板切换构成维度、provider / social / `/mysearch` 失败原因卡、失败 chip 服务名兜底、usage_logs 过滤语义收口、
+  悬浮回到顶部按钮、设置弹窗重置界面偏好、112 状态生产 QA；生产 revision 依次 7b4e2a6 → c108bfe → 605383a → a542dba → 49071ae → d646e09 → ed53f2b → a0a6a74 → 339db7e → 9e9021b → 本轮。
+
