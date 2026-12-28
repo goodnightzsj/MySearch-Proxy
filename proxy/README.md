@@ -345,6 +345,7 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - 快捷键说明：按 `?` 或命令面板「查看键盘快捷键」打开快捷键对照表（`Esc` 关闭）
 - 回到顶部：页面滚动超过 600px 后右下角出现悬浮「↑」按钮，点击平滑回到顶部（`prefers-reduced-motion` 时瞬时）；按钮位于 `#dashboard` 内，弹层打开时随 inert 失效
 - 界面偏好重置：设置弹窗「控制台」tab 底部「重置界面偏好」清除本机浏览器里的主题 / 趋势范围与视图 / 调用构成维度 / 自动刷新 / 当前工作台 / 命令面板最近使用后重载页面，不影响密码、Token 与 Key
+- 系统与数据：设置弹窗「控制台」tab 底部显示数据库大小（含 usage_logs / tokens / keys 行数）、请求诊断记录行数、最近备份（文件名 / 大小 / 时间 / 数量，数据目录 `backups` 下按修改时间取最新）与运行时长（Python 版本 / 平台 / 启动时间），可点「刷新系统信息」重读；不展示文件路径、凭证与请求内容
 - 失败原因卡：总览 / provider / Social / `/mysearch` 展示近 7 天失败原因聚合（服务 + 原因 + 次数）；卡头显示所有原因中最近一次失败时间（本地时区，无 `last_at` 不显示）；chip 的 title 显示该原因最近一次失败时间（本地时区），总览 chip 可点击跳转对应工作台；卡头「失败日志」直接打开调用日志并预置 `result=failed`（沿用当前服务范围）
 - 最近调用卡：汇总条 + 端点 chip + 最近 10 条记录（耗时高于窗口 p95 的行带「偏慢」标记）；卡片头可「全部日志」（打开调用日志弹层并沿用当前服务范围）、「导出 CSV」（`/api/usage/export.csv?days=7&service=…`）或打开「请求诊断」
 - 调用日志弹层（`#usage-logs`，命令面板「打开调用日志」同样可开）：分页浏览 `usage_logs` 明细（每页 50 条），可筛时间范围（24 小时 / 7 天 / 30 天）、服务（与 CSV 导出同口径；`/mysearch` 固定 `service=mysearch` 并隐藏服务选择）、结果（全部 / 成功 / 失败）、排序（最新优先 / 最慢优先）与端点或失败原因关键字；表格列为时间 / 服务 / 端点 / 结果 / 耗时 / 失败原因（含 HTTP 状态）/ Token；底栏显示总数与页码、上一页 / 下一页，以及按当前时间范围与服务联动天数的「导出 CSV」链接（搜索、结果与排序不参与导出）
@@ -409,6 +410,8 @@ ADMIN_SESSION_MAX_AGE=2592000
 - `GET /api/usage/logs?hours=168&service=all&result=all&q=&sort=newest&page=1&page_size=50`
   - 调用日志分页查询（控制台「调用日志」弹层）：`hours` 1–720、`page_size` 1–100；`service` 与导出同口径（`all` / `tavily` / `firecrawl` / `exa` / `social` / `mysearch`）；`result` 取 `all` / `success` / `failed`；`q` 不区分大小写按字面子串匹配 endpoint 或 failure_reason；`sort` 取 `newest`（id 倒序）或 `slowest`（latency_ms 倒序、无耗时最后）。返回 `{hours, total, page, page_size, pages, rows, service, result, q, sort}`，`page` 越界夹到 `[1, pages]`；rows 字段与最近调用相同，不含凭证与请求内容。
 - `GET /api/settings`
+- `GET /api/system`
+  - 系统与数据概况（管理员鉴权）：`db`（`size_bytes` 与 `counts`: usage_logs / tool_requests / request_attempts / tokens / api_keys）、`backups`（`available`、`count`、`latest: {name, size_bytes, created_at}`，取数据目录 `backups/` 下按 mtime 最新的 `.db`）、`runtime`（`python`、`platform`、`started_at`、`uptime_seconds`）；不返回文件路径、凭证与请求内容。
 - `PUT /api/settings/social`
 - `GET /api/keys`
 - `PUT /api/keys/{key_id}/toggle` 的 `active=1` 同时清除冷却和操作限制；仍需管理员认证。

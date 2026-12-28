@@ -3586,6 +3586,7 @@ async function openSettingsModal(tabName) {
   syncOverlayState();
   focusOverlay('settings-modal');
   await loadSettings();
+  loadSystemInfo();
 }
 
 function closeSettingsModal() {
@@ -6548,6 +6549,82 @@ function resetUiPreferences(button) {
   showToast('已重置界面偏好，正在重新加载…', 'success');
   if (button) button.disabled = true;
   window.setTimeout(() => window.location.reload(), 350);
+}
+
+let systemInfoGeneration = 0;
+
+function formatBytes(value) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes < 0) return '—';
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${Math.round(bytes)} B`;
+}
+
+function formatUptime(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (days > 0) return `${days} 天 ${hours} 小时`;
+  if (hours > 0) return `${hours} 小时 ${minutes} 分`;
+  return `${minutes} 分钟`;
+}
+
+function renderSystemInfo(payload) {
+  const grid = document.getElementById('settings-system-grid');
+  if (!grid) return;
+  const dbInfo = payload?.db || {};
+  const counts = dbInfo.counts || {};
+  const backups = payload?.backups || {};
+  const runtime = payload?.runtime || {};
+  const latest = backups.latest;
+  const backupValue = backups.available === false
+    ? '目录不可用'
+    : (latest ? formatTime(latest.created_at) : '暂无备份');
+  const backupHint = backups.available === false
+    ? '当前数据目录下没有 backups 文件夹'
+    : (latest
+      ? `${latest.name} · ${formatBytes(latest.size_bytes)} · 共 ${fmtNum(backups.count)} 个`
+      : '数据目录 backups 下暂无 .db 备份');
+  grid.innerHTML = [
+    summaryCard(
+      '数据库大小',
+      formatBytes(dbInfo.size_bytes),
+      `usage_logs ${fmtNum(counts.usage_logs || 0)} 行 · tokens ${fmtNum(counts.tokens || 0)} · keys ${fmtNum(counts.api_keys || 0)}`,
+    ),
+    summaryCard(
+      '请求诊断记录',
+      `${fmtNum(counts.tool_requests || 0)} 次调用`,
+      `tool_requests ${fmtNum(counts.tool_requests || 0)} · attempts ${fmtNum(counts.request_attempts || 0)}`,
+    ),
+    summaryCard('最近备份', backupValue, backupHint),
+    summaryCard(
+      '运行时长',
+      formatUptime(runtime.uptime_seconds),
+      `Python ${runtime.python || '?'} · ${runtime.platform || '?'} · 启动于 ${formatTime(runtime.started_at)}`,
+    ),
+  ].join('');
+}
+
+async function loadSystemInfo() {
+  const generation = ++systemInfoGeneration;
+  const grid = document.getElementById('settings-system-grid');
+  if (!grid) return;
+  grid.setAttribute('aria-busy', 'true');
+  setStatus('settings-system-status', '正在读取系统信息…');
+  try {
+    const payload = await api('GET', '/api/system');
+    if (generation !== systemInfoGeneration) return;
+    renderSystemInfo(payload);
+    setStatus('settings-system-status', '');
+  } catch (error) {
+    if (generation !== systemInfoGeneration || error.message === 'Unauthorized') return;
+    setStatus('settings-system-status', '读取系统信息失败，请重试。', true);
+  } finally {
+    if (generation === systemInfoGeneration) grid.setAttribute('aria-busy', 'false');
+  }
 }
 
 async function changePwd(event) {

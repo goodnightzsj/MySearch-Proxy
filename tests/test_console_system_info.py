@@ -1,0 +1,162 @@
+"""设置弹窗「系统与数据」：formatBytes / formatUptime / renderSystemInfo / loadSystemInfo 的回归测试。"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CONSOLE = REPO_ROOT / "proxy/static/js/console.js"
+SETTINGS_MODAL = REPO_ROOT / "proxy/templates/components/_settings_modal.html"
+
+HARNESS = r"""
+const assert = require('node:assert/strict');
+const fmtNum = value => Number(value ?? 0).toLocaleString('en-US');
+const escapeHtml = value => String(value ?? '')
+  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+const formatTime = iso => (iso ? `T(${iso})` : '未同步');
+const elements = {};
+function makeEl(id) {
+  const attrs = {};
+  return {
+    id,
+    innerHTML: '',
+    attrs,
+    setAttribute(name, value) { attrs[name] = value; },
+    getAttribute(name) { return attrs[name]; },
+  };
+}
+elements['settings-system-grid'] = makeEl('settings-system-grid');
+elements['settings-system-status'] = makeEl('settings-system-status');
+const document = {getElementById: id => elements[id] || null};
+const statusCalls = [];
+const setStatus = (id, message, isError = false) => { statusCalls.push([id, message, isError]); };
+const apiCalls = [];
+const apiPayloads = [];
+async function api(method, path) {
+  apiCalls.push([method, path]);
+  if (!apiPayloads.length) throw new Error('no payload queued');
+  const next = apiPayloads.shift();
+  if (next instanceof Error) throw next;
+  return next;
+}
+let systemInfoGeneration = 0;
+"""
+
+FUNCTIONS = (
+    "summaryCard",
+    "formatBytes",
+    "formatUptime",
+    "renderSystemInfo",
+    "loadSystemInfo",
+)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
+class ConsoleSystemInfoTests(unittest.TestCase):
+    def run_console(self, scenario: str) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        parts = [HARNESS]
+        for name in FUNCTIONS:
+            match = re.search(rf"^(?:async )?function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            parts.append(source[start:end])
+        parts.append("(async () => {\n" + scenario + "\n})().catch(error => { console.error(error); process.exitCode = 1; });")
+        result = subprocess.run(["node"], input="\n".join(parts), text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_format_helpers(self) -> None:
+        self.run_console(r"""
+assert.equal(formatBytes(0), '0 B');
+assert.equal(formatBytes(512), '512 B');
+assert.equal(formatBytes(2048), '2 KB');
+assert.equal(formatBytes(4198400), '4.0 MB');
+assert.equal(formatBytes(2684354560), '2.50 GB');
+assert.equal(formatBytes(-1), '—');
+assert.equal(formatBytes('x'), '—');
+assert.equal(formatBytes(undefined), '—');
+assert.equal(formatUptime(0), '0 分钟');
+assert.equal(formatUptime(125), '2 分钟');
+assert.equal(formatUptime(3600), '1 小时 0 分');
+assert.equal(formatUptime(90000), '1 天 1 小时');
+assert.equal(formatUptime(-50), '0 分钟');
+assert.equal(formatUptime(undefined), '0 分钟');
+""")
+
+    def test_render_system_info_full_and_edges(self) -> None:
+        self.run_console(r"""
+renderSystemInfo({
+  db: {size_bytes: 4198400, counts: {usage_logs: 123, tool_requests: 10, request_attempts: 20, tokens: 3, api_keys: 5}},
+  backups: {available: true, count: 2, latest: {name: 'proxy-before-bbb.db', size_bytes: 2097152, created_at: '2026-12-28T12:00:00Z'}},
+  runtime: {python: '3.11.9', platform: 'Linux', started_at: '2026-12-28T10:00:00Z', uptime_seconds: 7500},
+});
+let html = elements['settings-system-grid'].innerHTML;
+assert.ok(html.includes('数据库大小') && html.includes('4.0 MB'));
+assert.ok(html.includes('usage_logs 123 行 · tokens 3 · keys 5'));
+assert.ok(html.includes('请求诊断记录') && html.includes('10 次调用'));
+assert.ok(html.includes('tool_requests 10 · attempts 20'));
+assert.ok(html.includes('最近备份') && html.includes('T(2026-12-28T12:00:00Z)'));
+assert.ok(html.includes('proxy-before-bbb.db · 2.0 MB · 共 2 个'));
+assert.ok(html.includes('运行时长') && html.includes('2 小时 5 分'));
+assert.ok(html.includes('Python 3.11.9 · Linux · 启动于 T(2026-12-28T10:00:00Z)'));
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+
+renderSystemInfo({db: {}, backups: {available: false, count: 0, latest: null}, runtime: {}});
+html = elements['settings-system-grid'].innerHTML;
+assert.ok(html.includes('目录不可用') && html.includes('没有 backups 文件夹'));
+assert.ok(html.includes('—') && html.includes('0 分钟'), 'missing size renders placeholder');
+assert.ok(!html.includes('undefined') && !html.includes('NaN'));
+
+renderSystemInfo({db: {size_bytes: 10}, backups: {available: true, count: 0, latest: null}, runtime: {python: '3.12.0', platform: 'Linux'}});
+html = elements['settings-system-grid'].innerHTML;
+assert.ok(html.includes('暂无备份') && html.includes('暂无 .db 备份'));
+assert.ok(html.includes('Python 3.12.0 · Linux'));
+
+renderSystemInfo(null);
+assert.ok(!elements['settings-system-grid'].innerHTML.includes('undefined'));
+""")
+
+    def test_load_system_info_success_and_error(self) -> None:
+        self.run_console(r"""
+apiPayloads.push({db: {size_bytes: 2048, counts: {}}, backups: {available: true, count: 0, latest: null},
+  runtime: {python: '3.11', platform: 'Linux', started_at: '', uptime_seconds: 60}});
+await loadSystemInfo();
+assert.deepEqual(apiCalls, [['GET', '/api/system']]);
+assert.ok(elements['settings-system-grid'].innerHTML.includes('2 KB'));
+assert.equal(elements['settings-system-grid'].attrs['aria-busy'], 'false');
+assert.equal(statusCalls[statusCalls.length - 1][1], '', 'success clears the status line');
+
+apiPayloads.push(new Error('boom'));
+await loadSystemInfo();
+assert.equal(statusCalls[statusCalls.length - 1][2], true, 'failure is flagged as error');
+assert.equal(statusCalls[statusCalls.length - 1][1], '读取系统信息失败，请重试。');
+assert.equal(elements['settings-system-grid'].attrs['aria-busy'], 'false');
+
+apiPayloads.push(new Error('Unauthorized'));
+await loadSystemInfo();
+assert.notEqual(statusCalls[statusCalls.length - 1][1], '读取系统信息失败，请重试。', '401 is left to the logout path');
+""")
+
+    def test_markup_and_open_settings_wiring(self) -> None:
+        modal = SETTINGS_MODAL.read_text(encoding="utf-8")
+        for needle in (
+            'id="settings-system-info"',
+            'id="settings-system-grid"',
+            'id="settings-system-status"',
+            'onclick="loadSystemInfo()"',
+            '系统与数据',
+        ):
+            self.assertIn(needle, modal, needle)
+        source = CONSOLE.read_text(encoding="utf-8")
+        self.assertIn("  await loadSettings();\n  loadSystemInfo();\n}", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

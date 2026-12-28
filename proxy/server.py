@@ -11,6 +11,7 @@ import json
 import logging
 import math
 import os
+import platform
 import re
 import threading
 import time
@@ -493,6 +494,8 @@ RECENT_USAGE_LIMIT = 10
 # 控制台总览「失败原因」：近 7 天失败调用按 (service, failure_reason) 取前 5。
 USAGE_FAILURE_HOURS = 168
 USAGE_FAILURE_LIMIT = 5
+# 进程启动时间（UTC 时间戳），供 /api/system 报告运行时长。
+APP_STARTED_AT = time.time()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -2814,6 +2817,63 @@ async def usage_logs_page(
         "sort": normalized_sort,
     })
     return payload
+
+
+SYSTEM_TABLES = ("usage_logs", "tool_requests", "request_attempts", "tokens", "api_keys")
+
+
+def _system_table_counts():
+    conn = db.get_conn()
+    return {
+        table: int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] or 0)
+        for table in SYSTEM_TABLES
+    }
+
+
+def _system_backups(db_path):
+    directory = os.path.join(os.path.dirname(db_path), "backups")
+    if not os.path.isdir(directory):
+        return {"available": False, "count": 0, "latest": None}
+    entries = []
+    for entry in os.scandir(directory):
+        try:
+            if entry.is_file() and entry.name.endswith(".db"):
+                stat = entry.stat()
+                entries.append((stat.st_mtime, entry.name, stat.st_size))
+        except OSError:
+            continue
+    entries.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    latest = None
+    if entries:
+        mtime, name, size = entries[0]
+        latest = {
+            "name": name,
+            "size_bytes": size,
+            "created_at": datetime.fromtimestamp(mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+    return {"available": True, "count": len(entries), "latest": latest}
+
+
+def build_system_payload():
+    """系统与数据概况：DB 文件大小与各表行数、最近备份、运行时信息；不含路径、凭证与请求内容。"""
+    db_path = db.get_db_path()
+    size_bytes = os.path.getsize(db_path) if os.path.isfile(db_path) else 0
+    return {
+        "db": {"size_bytes": size_bytes, "counts": _system_table_counts()},
+        "backups": _system_backups(db_path),
+        "runtime": {
+            "python": platform.python_version(),
+            "platform": platform.system(),
+            "started_at": datetime.fromtimestamp(APP_STARTED_AT, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "uptime_seconds": max(0, int(time.time() - APP_STARTED_AT)),
+        },
+    }
+
+
+@app.get("/api/system")
+async def system_info(_=Depends(verify_admin)):
+    """系统与数据概况（设置弹窗「系统与数据」），管理员鉴权；不暴露路径与凭证。"""
+    return await asyncio.to_thread(build_system_payload)
 
 
 @app.get("/api/settings")

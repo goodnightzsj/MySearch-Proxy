@@ -1365,3 +1365,27 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `tests/test_overview_endpoint.py`、`tests/test_recent_usage_logs.py` 期望补 `p95_ms`；全量 **Ran 1584 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
   Playwright 走查预览（构成卡与 `/mysearch` 上游分布行显示 `p95 … ms`，无 page error）。
 - 资源版本 `?v=console-redesign-50`。
+
+## 46. 第四十五轮（2026-12-28 晚上）：设置弹窗「系统与数据」
+
+### 46.1 后端
+
+- `server.py`：`APP_STARTED_AT = time.time()`；`_system_table_counts()`（usage_logs / tool_requests / request_attempts / tokens / api_keys 行数）、
+  `_system_backups(db_path)`（数据目录 `backups/` 下按 mtime 最新的 `.db` 文件：name / size_bytes / created_at，目录不存在时 `available: false`）、
+  `build_system_payload()`（`db` / `backups` / `runtime`，不含路径、凭证与请求内容）；`GET /api/system`（管理员鉴权，`asyncio.to_thread` 执行）。
+
+### 46.2 前端
+
+- `_settings_modal.html` 控制台 tab 在「界面偏好」之后新增「系统与数据」区：说明 + 「刷新系统信息」按钮、状态行 `#settings-system-status`、
+  卡片网格 `#settings-system-grid`（复用 `.settings-summary-strip` / `summaryCard`）：数据库大小（含行数提示）、请求诊断记录、最近备份（时间 + 文件名 / 大小 / 数量）、
+  运行时长（Python / 平台 / 启动时间）。
+- `console.js`：`formatBytes`、`formatUptime`、`renderSystemInfo`、`loadSystemInfo`（generation 丢弃旧响应，失败 setStatus 报错，401 走 logout）；
+  `openSettingsModal` 在 `loadSettings()` 之后调用 `loadSystemInfo()`。
+
+### 46.3 测试与验证
+
+- 新增 `tests/test_system_endpoint.py`（4 项：鉴权、payload 形状与不泄露路径 / 原始 token、backups 取最新 mtime、空 backups 目录）与
+  `tests/test_console_system_info.py`（4 项：格式化、渲染与边界、加载成功 / 失败 / 401、模板与接线）；`test_console_shortcut_help.py` harness 补 `loadSystemInfo` stub。
+- 全量 **Ran 1592 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；axe 0 违规（设置弹窗控制台 tab × light/dark）；
+  Playwright 走查预览（设置弹窗控制台 tab 显示数据库大小、最近备份、运行时长；刷新按钮重读）。
+- 资源版本 `?v=console-redesign-51`。

@@ -45,6 +45,7 @@ const tabCalls = [];
 const setActiveSettingsTab = tab => { tabCalls.push(tab); };
 let loadCalls = 0;
 const loadSettings = async () => { loadCalls += 1; };
+const loadSystemInfo = () => {};
 """
 
 FUNCTIONS = (

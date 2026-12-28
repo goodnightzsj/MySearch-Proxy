@@ -65,6 +65,17 @@
               <button type="button" class="btn btn-soft btn-sm" onclick="resetUiPreferences(this)">重置界面偏好</button>
             </div>
           </div>
+          <div class="settings-footer" id="settings-system-info">
+            <div class="settings-footer-copy">
+              <strong>系统与数据</strong>
+              <span>数据库大小、各表行数、最近备份与进程运行时长；不展示文件路径、凭证与请求内容。</span>
+            </div>
+            <div class="settings-footer-actions">
+              <button type="button" class="btn btn-soft btn-sm" onclick="loadSystemInfo()">刷新系统信息</button>
+            </div>
+          </div>
+          <div id="settings-system-status" class="settings-status hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+          <div class="settings-summary-strip settings-system-grid" id="settings-system-grid" aria-busy="false"></div>
         </div>
       </div>
     </section>
