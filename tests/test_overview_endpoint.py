@@ -109,10 +109,10 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(breakdown["total"], 7, "same 7-day window as recent_usage summary")
         self.assertEqual(breakdown["previous_total"], 1, "10-day-old row falls into the previous 7-day window")
         self.assertEqual(breakdown["items"], [
-            {"service": "tavily", "success": 2, "failed": 0, "total": 2, "p50_ms": 10},
-            {"service": "firecrawl", "success": 1, "failed": 1, "total": 2, "p50_ms": 10},
-            {"service": "exa", "success": 0, "failed": 2, "total": 2, "p50_ms": 10},
-            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 10},
+            {"service": "tavily", "success": 2, "failed": 0, "total": 2, "p50_ms": 10, "p95_ms": 10},
+            {"service": "firecrawl", "success": 1, "failed": 1, "total": 2, "p50_ms": 10, "p95_ms": 10},
+            {"service": "exa", "success": 0, "failed": 2, "total": 2, "p50_ms": 10, "p95_ms": 10},
+            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 10, "p95_ms": 10},
         ])
         endpoints = payload["breakdown_endpoints"]
         self.assertEqual(endpoints["hours"], server.RECENT_USAGE_HOURS)
@@ -120,7 +120,7 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(endpoints["previous_total"], 1)
         self.assertEqual(endpoints["endpoint_count"], 1)
         self.assertEqual(endpoints["items"], [
-            {"endpoint": "/x", "success": 4, "failed": 3, "total": 7, "p50_ms": 10, "other": False},
+            {"endpoint": "/x", "success": 4, "failed": 3, "total": 7, "p50_ms": 10, "p95_ms": 10, "other": False},
         ])
         tokens = payload["breakdown_tokens"]
         self.assertEqual(tokens["hours"], server.RECENT_USAGE_HOURS)
@@ -128,8 +128,8 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(tokens["previous_total"], 1)
         self.assertEqual(tokens["token_count"], 2)
         self.assertEqual(tokens["items"], [
-            {"token_id": None, "token": "", "service": "", "success": 3, "failed": 3, "total": 6, "p50_ms": 10, "other": False},
-            {"token_id": 1, "token": "A", "service": "tavily", "success": 1, "failed": 0, "total": 1, "p50_ms": 10, "other": False},
+            {"token_id": None, "token": "", "service": "", "success": 3, "failed": 3, "total": 6, "p50_ms": 10, "p95_ms": 10, "other": False},
+            {"token_id": 1, "token": "A", "service": "tavily", "success": 1, "failed": 0, "total": 1, "p50_ms": 10, "p95_ms": 10, "other": False},
         ])
         recent = payload["recent_usage"]
         self.assertEqual(recent["hours"], server.RECENT_USAGE_HOURS)

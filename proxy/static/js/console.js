@@ -4883,6 +4883,8 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
       const success = Math.min(total, Math.max(0, Number(item.success) || 0));
       const p50 = Number(item.p50_ms);
       const p50Value = Number.isFinite(p50) && p50 > 0 ? p50 : null;
+      const p95 = Number(item.p95_ms);
+      const p95Value = Number.isFinite(p95) && p95 > 0 ? p95 : null;
       if (endpointMode || tokenMode) {
         const other = Boolean(item.other);
         let key = '其他';
@@ -4893,11 +4895,11 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
         }
         return {
           key, other, serviceName: String(item.service || ''),
-          total, success, failed: total - success, p50: p50Value,
+          total, success, failed: total - success, p50: p50Value, p95: p95Value,
         };
       }
       const service = String(item.service);
-      return { key: service, service, other: false, total, success, failed: total - success, p50: p50Value };
+      return { key: service, service, other: false, total, success, failed: total - success, p50: p50Value, p95: p95Value };
     })
     .filter((item) => item.total > 0);
   const total = items.reduce((sum, item) => sum + item.total, 0);
@@ -4947,6 +4949,7 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
     const share = Math.round((item.total / total) * 100);
     const detailParts = [`成功 ${fmtNum(item.success)}`, `失败 ${fmtNum(item.failed)}`];
     if (item.p50) detailParts.push(`p50 ${fmtNum(item.p50)} ms`);
+    if (item.p95) detailParts.push(`p95 ${fmtNum(item.p95)} ms`);
     const detailHtml = detailParts.join(' · ');
     if (endpointMode || tokenMode) {
       const label = escapeHtml(item.key);
@@ -5024,10 +5027,12 @@ function renderMysearchBreakdown(payload) {
       const total = Math.max(0, Number(item.total) || 0);
       const success = Math.min(total, Math.max(0, Number(item.success) || 0));
       const p50 = Number(item.p50_ms);
+      const p95 = Number(item.p95_ms);
       return {
         service: String(item.service),
         total, success, failed: total - success,
         p50: Number.isFinite(p50) && p50 > 0 ? p50 : null,
+        p95: Number.isFinite(p95) && p95 > 0 ? p95 : null,
       };
     })
     .filter((item) => item.total > 0);
@@ -5064,6 +5069,7 @@ function renderMysearchBreakdown(payload) {
     const share = Math.round((item.total / total) * 100);
     const detailParts = [`成功 ${fmtNum(item.success)}`, `失败 ${fmtNum(item.failed)}`];
     if (item.p50) detailParts.push(`p50 ${fmtNum(item.p50)} ms`);
+    if (item.p95) detailParts.push(`p95 ${fmtNum(item.p95)} ms`);
     const meta = USAGE_MIX_META[item.service] || { label: item.service };
     return `<div class="usage-mix-row">
         <span class="usage-mix-name"><i class="usage-mix-dot" data-service="${escapeHtml(item.service)}" aria-hidden="true"></i>${escapeHtml(meta.label)}</span>

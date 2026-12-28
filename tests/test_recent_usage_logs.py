@@ -294,8 +294,8 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(breakdown["hours"], server.RECENT_USAGE_HOURS)
         self.assertEqual(breakdown["total"], 2)
         self.assertEqual(breakdown["items"], [
-            {"service": "social", "success": 1, "failed": 0, "total": 1, "p50_ms": 80},
-            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 70},
+            {"service": "social", "success": 1, "failed": 0, "total": 1, "p50_ms": 80, "p95_ms": 80},
+            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 70, "p95_ms": 70},
         ])
 
     async def test_social_dashboard_payload_carries_mysearch_recent_usage(self):

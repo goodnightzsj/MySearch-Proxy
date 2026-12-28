@@ -69,11 +69,11 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self.assertEqual(result["total"], 7)
         self.assertEqual(result["previous_total"], 1)
         self.assertEqual(result["items"], [
-            {"service": "tavily", "success": 1, "failed": 1, "total": 2, "p50_ms": 10},
-            {"service": "firecrawl", "success": 1, "failed": 0, "total": 1, "p50_ms": 10},
-            {"service": "exa", "success": 0, "failed": 1, "total": 1, "p50_ms": 10},
-            {"service": "social", "success": 2, "failed": 0, "total": 2, "p50_ms": 10},
-            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 10},
+            {"service": "tavily", "success": 1, "failed": 1, "total": 2, "p50_ms": 10, "p95_ms": 10},
+            {"service": "firecrawl", "success": 1, "failed": 0, "total": 1, "p50_ms": 10, "p95_ms": 10},
+            {"service": "exa", "success": 0, "failed": 1, "total": 1, "p50_ms": 10, "p95_ms": 10},
+            {"service": "social", "success": 2, "failed": 0, "total": 2, "p50_ms": 10, "p95_ms": 10},
+            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 10, "p95_ms": 10},
         ])
 
     def test_breakdown_p50_is_per_bucket_median(self) -> None:
@@ -83,7 +83,9 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self._log("firecrawl", 1, self.now, latency=None)
         items = {item["service"]: item for item in self.db.get_usage_breakdown(hours=168)["items"]}
         self.assertEqual(items["tavily"]["p50_ms"], 200)
+        self.assertEqual(items["tavily"]["p95_ms"], 900)
         self.assertIsNone(items["firecrawl"]["p50_ms"], "no latency data yields null p50")
+        self.assertIsNone(items["firecrawl"]["p95_ms"], "no latency data yields null p95")
 
     def test_endpoint_breakdown_groups_top_n_and_other(self) -> None:
         self._log("tavily", 1, self.now, endpoint="search", latency=100)
@@ -99,9 +101,9 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self.assertEqual(result["previous_total"], 0)
         self.assertEqual(result["endpoint_count"], 4)
         self.assertEqual(result["items"], [
-            {"endpoint": "search", "success": 2, "failed": 1, "total": 3, "p50_ms": 200, "other": False},
-            {"endpoint": "v2/search", "success": 2, "failed": 0, "total": 2, "p50_ms": 50, "other": False},
-            {"endpoint": "", "success": 2, "failed": 0, "total": 2, "p50_ms": None, "other": True},
+            {"endpoint": "search", "success": 2, "failed": 1, "total": 3, "p50_ms": 200, "p95_ms": 300, "other": False},
+            {"endpoint": "v2/search", "success": 2, "failed": 0, "total": 2, "p50_ms": 50, "p95_ms": 70, "other": False},
+            {"endpoint": "", "success": 2, "failed": 0, "total": 2, "p50_ms": None, "p95_ms": None, "other": True},
         ])
         full = self.db.get_endpoint_breakdown(hours=168, limit=10)
         self.assertEqual([item["endpoint"] for item in full["items"]], ["search", "v2/search", "", "v2/scrape"])
@@ -139,11 +141,11 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self.assertEqual(result["token_count"], 5)
         self.assertEqual(result["items"], [
             {"token_id": named["id"], "token": "docker-mysearch", "service": "mysearch",
-             "success": 2, "failed": 1, "total": 3, "p50_ms": 200, "other": False},
+             "success": 2, "failed": 1, "total": 3, "p50_ms": 200, "p95_ms": 300, "other": False},
             {"token_id": unnamed["id"], "token": f"#{unnamed['id']}", "service": "mysearch",
-             "success": 2, "failed": 0, "total": 2, "p50_ms": 50, "other": False},
+             "success": 2, "failed": 0, "total": 2, "p50_ms": 50, "p95_ms": 70, "other": False},
             {"token_id": None, "token": "", "service": "",
-             "success": 3, "failed": 0, "total": 3, "p50_ms": None, "other": True},
+             "success": 3, "failed": 0, "total": 3, "p50_ms": None, "p95_ms": None, "other": True},
         ])
         full = self.db.get_token_breakdown(hours=168, limit=10)
         self.assertEqual([item["token"] for item in full["items"]], [
@@ -176,9 +178,9 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self.assertEqual(result["total"], 3)
         self.assertEqual(result["previous_total"], 1, "previous window uses the same token filter")
         self.assertEqual(result["items"], [
-            {"service": "tavily", "success": 1, "failed": 0, "total": 1, "p50_ms": 100},
-            {"service": "social", "success": 1, "failed": 0, "total": 1, "p50_ms": 50},
-            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 70},
+            {"service": "tavily", "success": 1, "failed": 0, "total": 1, "p50_ms": 100, "p95_ms": 100},
+            {"service": "social", "success": 1, "failed": 0, "total": 1, "p50_ms": 50, "p95_ms": 50},
+            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 70, "p95_ms": 70},
         ])
         self.assertEqual(self.db.get_usage_breakdown(hours=168, token_ids=[]), {
             "hours": 168, "total": 0, "previous_total": 0, "items": [],
@@ -338,15 +340,15 @@ assert.ok(root.innerHTML.includes('近 7 天暂无调用记录'));
     def test_mix_rows_show_p50_only_when_positive(self) -> None:
         self.run_console(r"""
 renderUsageBreakdown({hours: 168, items: [
-  {service: 'tavily', success: 2, failed: 0, total: 2, p50_ms: 1174},
-  {service: 'exa', success: 0, failed: 1, total: 1, p50_ms: 0},
-  {service: 'firecrawl', success: 1, failed: 0, total: 1},
+  {service: 'tavily', success: 2, failed: 0, total: 2, p50_ms: 1174, p95_ms: 2400},
+  {service: 'exa', success: 0, failed: 1, total: 1, p50_ms: 0, p95_ms: 0},
+  {service: 'firecrawl', success: 1, failed: 0, total: 1, p95_ms: null},
 ]});
 const html = root.innerHTML;
-assert.ok(html.includes('成功 2 · 失败 0 · p50 1,174 ms'));
-assert.ok(html.includes('成功 0 · 失败 1</span>'), 'zero p50 is omitted');
-assert.ok(html.includes('成功 1 · 失败 0</span>'), 'missing p50 is omitted');
-assert.ok(!html.includes('p50 0 ms') && !html.includes('NaN') && !html.includes('undefined'));
+assert.ok(html.includes('成功 2 · 失败 0 · p50 1,174 ms · p95 2,400 ms'));
+assert.ok(html.includes('成功 0 · 失败 1</span>'), 'zero p50/p95 is omitted');
+assert.ok(html.includes('成功 1 · 失败 0</span>'), 'missing p50/p95 is omitted');
+assert.ok(!html.includes('p50 0 ms') && !html.includes('p95 0 ms') && !html.includes('NaN') && !html.includes('undefined'));
 """)
 
     def test_endpoint_mode_rows_and_toggle(self) -> None:
@@ -355,9 +357,9 @@ const servicePayload = {hours: 168, previous_total: 0, items: [
   {service: 'tavily', success: 5, failed: 1, total: 6, p50_ms: 120},
 ]};
 const endpointPayload = {hours: 168, previous_total: 0, endpoint_count: 3, items: [
-  {endpoint: 'search', success: 4, failed: 0, total: 4, p50_ms: 110, other: false},
-  {endpoint: 'key_pool_empty', success: 0, failed: 1, total: 1, p50_ms: null, other: false},
-  {endpoint: '', success: 1, failed: 0, total: 1, p50_ms: 50, other: true},
+  {endpoint: 'search', success: 4, failed: 0, total: 4, p50_ms: 110, p95_ms: 260, other: false},
+  {endpoint: 'key_pool_empty', success: 0, failed: 1, total: 1, p50_ms: null, p95_ms: null, other: false},
+  {endpoint: '', success: 1, failed: 0, total: 1, p50_ms: 50, p95_ms: null, other: true},
 ]};
 let latestOverview = {breakdown: servicePayload, breakdown_endpoints: endpointPayload};
 usageMixMode = 'service';
@@ -378,7 +380,7 @@ assert.ok(html.includes('class="usage-mix-name usage-mix-name-endpoint" title="s
 assert.ok(html.includes('title="key_pool_empty">key_pool_empty</span>'));
 assert.ok(html.includes('title="其他">其他</span>'));
 assert.ok(html.includes('usage-mix-list is-endpoint'));
-assert.ok(html.includes('成功 4 · 失败 0 · p50 110 ms'));
+assert.ok(html.includes('成功 4 · 失败 0 · p50 110 ms · p95 260 ms'));
 assert.ok(html.includes('成功 0 · 失败 1</span>'), 'null p50 omitted');
 assert.ok(html.includes('成功 1 · 失败 0 · p50 50 ms'));
 assert.ok(!html.includes("setActiveService("), 'endpoint rows are not workspace links');
@@ -463,9 +465,9 @@ assert.ok(!root.innerHTML.includes('NaN') && !root.innerHTML.includes('undefined
     def test_mysearch_breakdown_card(self) -> None:
         self.run_console(r"""
 renderMysearchBreakdown({hours: 168, total: 3, previous_total: 4, items: [
-  {service: 'tavily', success: 1, failed: 0, total: 1, p50_ms: 120},
-  {service: 'mysearch', success: 0, failed: 1, total: 1, p50_ms: 0},
-  {service: 'firecrawl', success: 1, failed: 0, total: 1, p50_ms: null},
+  {service: 'tavily', success: 1, failed: 0, total: 1, p50_ms: 120, p95_ms: 380},
+  {service: 'mysearch', success: 0, failed: 1, total: 1, p50_ms: 0, p95_ms: 0},
+  {service: 'firecrawl', success: 1, failed: 0, total: 1, p50_ms: null, p95_ms: null},
 ]});
 const html = root.innerHTML;
 assert.ok(html.includes('近 7 天上游分布'));
@@ -475,8 +477,8 @@ assert.ok(html.includes('有调用上游 <b>3</b>'));
 assert.ok(html.includes('成功率 <b>67%</b>'));
 const names = [...html.matchAll(/<span class="usage-mix-name"><i class="usage-mix-dot" data-service="(.*?)" aria-hidden="true"><\/i>(.*?)<\/span>/g)].map(m => [m[1], m[2]]);
 assert.deepEqual(names, [['tavily', 'Tavily'], ['firecrawl', 'Firecrawl'], ['mysearch', 'MySearch']]);
-assert.ok(html.includes('成功 1 · 失败 0 · p50 120 ms'));
-assert.ok(!html.includes('p50 0 ms'));
+assert.ok(html.includes('成功 1 · 失败 0 · p50 120 ms · p95 380 ms'));
+assert.ok(!html.includes('p50 0 ms') && !html.includes('p95 0 ms'));
 assert.ok(!html.includes('setActiveService('), 'mysearch rows are not workspace links');
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
 

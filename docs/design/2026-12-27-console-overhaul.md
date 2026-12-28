@@ -1348,3 +1348,20 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   失败卡「失败日志」→ `result=failed&service=all`、Tavily 工作台 → `service=tavily`、`/mysearch` → `service=mysearch` 且隐藏服务选择、390 宽无溢出、Esc 关闭。
 - 截图：`images/console-after-usage-logs-1440.png`、`images/console-after-usage-logs-mobile-390.png`。
 - 资源版本 `?v=console-redesign-49`。
+
+## 45. 第四十四轮（2026-12-28 晚上）：调用构成与上游分布加 p95
+
+### 45.1 后端
+
+- `get_usage_breakdown` / `get_endpoint_breakdown` / `get_token_breakdown` 的 items 新增 `p95_ms`（与 `p50_ms` 同一批耗时用最近秩 `_percentile(..., 0.95)` 计算；`other: true` 汇总行与无耗时分组为 `None`）。
+
+### 45.2 前端
+
+- `renderUsageBreakdown`（服务 / 端点 / Token 三模式）与 `renderMysearchBreakdown`：行详情在 `p50` 之后追加 `p95 N ms`（仅正数显示，0 / null 省略），把延迟可见性从「中位数」扩到尾部。
+
+### 45.3 测试与验证
+
+- `tests/test_usage_breakdown.py`：DB 期望补 `p95_ms`（含 `p50_ms` 边界测试补 p95 断言）、渲染器补 p95 断言与 0/null 省略断言；
+  `tests/test_overview_endpoint.py`、`tests/test_recent_usage_logs.py` 期望补 `p95_ms`；全量 **Ran 1584 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
+  Playwright 走查预览（构成卡与 `/mysearch` 上游分布行显示 `p95 … ms`，无 page error）。
+- 资源版本 `?v=console-redesign-50`。

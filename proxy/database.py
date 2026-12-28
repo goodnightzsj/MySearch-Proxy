@@ -1494,10 +1494,10 @@ def get_usage_breakdown(hours=168, token_ids=None):
     Social 搜索记在 service="mysearch" 且 endpoint="social/search"，归入 "social"；
     service="mysearch" 的其他端点归入 "mysearch"；传入 token_ids 时只统计这些 token
     的记录（空列表返回空结果，不查库）。返回
-    {"hours", "total", "previous_total", "items": [{"service", "success", "failed", "total", "p50_ms"}]}：
+    {"hours", "total", "previous_total", "items": [{"service", "success", "failed", "total", "p50_ms", "p95_ms"}]}：
     已知工作台按 USAGE_BREAKDOWN_ORDER 固定顺序排列，未知 service 按调用量倒序追加，
     只包含窗口内有记录的分组；previous_total 是紧邻前一个等长窗口的调用总数（无基线为 0）；
-    p50_ms 是该分组窗口内全部记录（含失败）的耗时中位数，无耗时数据为 None。
+    p50_ms / p95_ms 是该分组窗口内全部记录（含失败）的耗时分位数，无耗时数据为 None。
     """
     hours = max(1, min(int(hours), 168))
     ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
@@ -1539,12 +1539,14 @@ def get_usage_breakdown(hours=168, token_ids=None):
     items = []
     for name in known + unknown:
         success, failed = buckets[name]
+        bucket_latencies = sorted(latencies_by_bucket.get(name, []))
         items.append({
             "service": name,
             "success": success,
             "failed": failed,
             "total": success + failed,
-            "p50_ms": _percentile(sorted(latencies_by_bucket.get(name, [])), 0.5),
+            "p50_ms": _percentile(bucket_latencies, 0.5),
+            "p95_ms": _percentile(bucket_latencies, 0.95),
         })
     return {
         "hours": hours,
@@ -1558,9 +1560,9 @@ def get_endpoint_breakdown(hours=168, limit=5):
     """最近 hours 小时内按端点分组的调用量，窗口语义与 get_usage_breakdown 一致。
 
     返回 {"hours", "total", "previous_total", "endpoint_count",
-    "items": [{"endpoint", "success", "failed", "total", "p50_ms", "other"}]}：
+    "items": [{"endpoint", "success", "failed", "total", "p50_ms", "p95_ms", "other"}]}：
     按调用量倒序取前 limit 个端点（同量按端点名升序），其余合并为 other=True 的一行
-    （endpoint 为空字符串、p50_ms 为 None）；endpoint 为空的记录单独成组（前端显示为未记录端点）；
+    （endpoint 为空字符串、p50_ms / p95_ms 为 None）；endpoint 为空的记录单独成组（前端显示为未记录端点）；
     endpoint_count 是窗口内不同端点数（含被合并进 other 的）；只包含窗口内有记录的分组。
     """
     hours = max(1, min(int(hours), 168))
@@ -1593,12 +1595,14 @@ def get_endpoint_breakdown(hours=168, limit=5):
         success = int(row["success"] or 0)
         total = int(row["total"] or 0)
         if index < limit:
+            endpoint_latencies = sorted(latencies.get(row["endpoint"], []))
             items.append({
                 "endpoint": row["endpoint"],
                 "success": success,
                 "failed": total - success,
                 "total": total,
-                "p50_ms": _percentile(sorted(latencies.get(row["endpoint"], [])), 0.5),
+                "p50_ms": _percentile(endpoint_latencies, 0.5),
+                "p95_ms": _percentile(endpoint_latencies, 0.95),
                 "other": False,
             })
         else:
@@ -1611,6 +1615,7 @@ def get_endpoint_breakdown(hours=168, limit=5):
             "failed": other_total - other_success,
             "total": other_total,
             "p50_ms": None,
+            "p95_ms": None,
             "other": True,
         })
     return {
@@ -1628,8 +1633,8 @@ def get_token_breakdown(hours=168, limit=5):
     token_id 关联 tokens 表：有名称用名称、无名称用 "#<id>"，未关联 token 的记录归入
     token=""（前端显示为未归属 Token）。返回 {"hours", "total", "previous_total",
     "token_count", "items": [{"token_id", "token", "service", "success", "failed",
-    "total", "p50_ms", "other"}]}：按调用量倒序取前 limit 个 Token（同量按 token_id 升序，
-    未归属排最后），其余合并为 other=True 一行（token=""、p50_ms=None）；token_count 是
+    "total", "p50_ms", "p95_ms", "other"}]}：按调用量倒序取前 limit 个 Token（同量按 token_id 升序，
+    未归属排最后），其余合并为 other=True 一行（token=""、p50_ms / p95_ms=None）；token_count 是
     窗口内不同 Token 分组数（含未归属与并入 other 的）。
     """
     hours = max(1, min(int(hours), 168))
@@ -1668,6 +1673,7 @@ def get_token_breakdown(hours=168, limit=5):
         total = int(row["total"] or 0)
         token_id = row["token_id"]
         if index < limit:
+            token_latencies = sorted(latencies.get(token_id, []))
             items.append({
                 "token_id": token_id,
                 "token": row["token_name"] or (f"#{token_id}" if token_id is not None else ""),
@@ -1675,7 +1681,8 @@ def get_token_breakdown(hours=168, limit=5):
                 "success": success,
                 "failed": total - success,
                 "total": total,
-                "p50_ms": _percentile(sorted(latencies.get(token_id, [])), 0.5),
+                "p50_ms": _percentile(token_latencies, 0.5),
+                "p95_ms": _percentile(token_latencies, 0.95),
                 "other": False,
             })
         else:
@@ -1690,6 +1697,7 @@ def get_token_breakdown(hours=168, limit=5):
             "failed": other_total - other_success,
             "total": other_total,
             "p50_ms": None,
+            "p95_ms": None,
             "other": True,
         })
     return {
