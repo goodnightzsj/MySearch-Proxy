@@ -1607,3 +1607,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（关闭时刷新不发日志请求、打开且 result=failed 时 forceRefreshConsole 触发带 result=failed 的新请求、
   弹层保持打开且行仍在、Esc 关闭后不再请求）。
 - 资源版本 `?v=console-redesign-62`。
+
+## 62. 第六十一轮（2026-12-29 凌晨）：生产 QA v62（构成时间范围与诊断关键字）
+
+- 生产 QA（`raw/prod_qa_r61.py`，v62）：148 状态（r56 的 136 态 + 总览构成 30 天 4 态 + `/mysearch` 上游分布 30 天 4 态 +
+  诊断关键字 4 态）→ 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+- 新增断言：总览构成卡切到 30 天后标题为「近 30 天调用构成」（再切回 7 天）；`/mysearch` 上游分布卡切到 30 天后标题为
+  「近 30 天上游分布」（再切回 7 天）；诊断抽屉存在 `#diagnostics-q`，填入 `search` 重载后无异常文本。
+- 无代码改动；资源版本保持 `?v=console-redesign-62`。
