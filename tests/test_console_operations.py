@@ -308,6 +308,7 @@ PWD = 'obsolete-fixture';
 storage.set(STORAGE_KEY, 'obsolete-fixture');
 global.INITIAL_AUTHENTICATED = true;
 global.showDashboard = () => {};
+global.applyInitialLogsHash = () => false;
 await initConsole();
 assert.equal(PWD, '');
 assert.equal(storage.size, 0);

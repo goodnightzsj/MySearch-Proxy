@@ -109,6 +109,10 @@ FUNCTIONS = (
     "loadUsageLogs",
     "renderUsageLogs",
     "resetUsageLogsFilters",
+    "parseLogsHash",
+    "buildLogsHash",
+    "syncLogsHash",
+    "restorePageHash",
 )
 
 
@@ -429,6 +433,31 @@ assert.equal(usageLogsState.hours, 1);
 assert.equal(elements['usage-logs-hours'].value, '1');
 assert.ok(apiCalls[apiCalls.length - 1][1].includes('hours=1&'), apiCalls[apiCalls.length - 1][1]);
 assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=1&service=all');
+""")
+
+    def test_logs_hash_sync_and_page_option(self) -> None:
+        self.run_console(r"""
+globalThis.window = {
+  location: {hash: ''},
+  history: {replaceState: (state, title, url) => { window.location.hash = url; }},
+};
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.syncWorkspaceHash = service => { window.history.replaceState(null, '', '#/' + service); };
+globalThis.isShellVisible = id => id === 'usage-logs' && !elements['usage-logs'].classList.contains('hidden');
+apiPayloads.push({hours: 720, total: 120, page: 3, page_size: 50, pages: 3, service: 'tavily', result: 'failed', q: 'rate', sort: 'slowest', token_id: 7, endpoint: '/api/search', rows: []});
+openUsageLogs({ hours: 720, service: 'tavily', result: 'failed', q: 'rate', sort: 'slowest', page: 3, tokenId: 7, endpoint: '/api/search' });
+await flush();
+assert.equal(usageLogsState.page, 3, 'deep-link page is honored');
+assert.ok(apiCalls[apiCalls.length - 1][1].includes('page=3'), apiCalls[apiCalls.length - 1][1]);
+assert.equal(window.location.hash, '#/logs?hours=720&service=tavily&result=failed&q=rate&sort=slowest&page=3&token_id=7&endpoint=%2Fapi%2Fsearch');
+
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+resetUsageLogsFilters();
+await flush();
+assert.equal(window.location.hash, '#/logs?hours=168&service=all&result=all', 'reset rewrites the hash');
+
+closeUsageLogs();
+assert.equal(window.location.hash, '#/overview', 'closing restores the workspace hash');
 """)
 
     def test_markup_and_template_wiring(self) -> None:

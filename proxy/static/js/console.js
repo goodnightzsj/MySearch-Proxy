@@ -832,11 +832,99 @@ function parseQuickstartHash(hash) {
 
 function syncQuickstartHash(tab) {
   if (PAGE_KIND !== 'mysearch') return;
+  if (parseLogsHash(window.location.hash)) return;  // 深链加载时首轮渲染不得覆盖调用日志 hash
   const nextHash = `#/${tab}`;
   if (window.location.hash === nextHash) return;
   if (typeof window.history?.replaceState === 'function') {
     window.history.replaceState(null, '', nextHash);
   }
+}
+
+// 调用日志深链：#/logs?hours=168&service=all&result=failed&q=…&sort=slowest&page=2&token_id=…&endpoint=…
+function parseLogsHash(hash) {
+  const raw = String(hash || '').replace(/^#\/?/, '');
+  if (raw !== 'logs' && !raw.startsWith('logs?')) return null;
+  const options = {};
+  const params = new URLSearchParams(raw.includes('?') ? raw.slice(raw.indexOf('?') + 1) : '');
+  const hours = Number(params.get('hours'));
+  if (USAGE_LOGS_HOURS_OPTIONS.includes(hours)) options.hours = hours;
+  const service = params.get('service') || '';
+  if (USAGE_LOGS_SERVICE_VALUES.includes(service)) options.service = service;
+  const result = params.get('result') || '';
+  if (result === 'failed' || result === 'success') options.result = result;
+  const q = (params.get('q') || '').trim();
+  if (q) options.q = q;
+  if (params.get('sort') === 'slowest') options.sort = 'slowest';
+  const page = Number(params.get('page'));
+  if (Number.isInteger(page) && page > 1) options.page = page;
+  const tokenId = Number(params.get('token_id'));
+  if (Number.isInteger(tokenId) && tokenId > 0) options.tokenId = tokenId;
+  const endpoint = (params.get('endpoint') || '').trim();
+  if (endpoint) options.endpoint = endpoint;
+  return options;
+}
+
+function buildLogsHash() {
+  const params = new URLSearchParams();
+  params.set('hours', String(usageLogsState.hours || 168));
+  params.set('service', usageLogsState.service || 'all');
+  params.set('result', usageLogsState.result || 'all');
+  if (usageLogsState.q) params.set('q', usageLogsState.q);
+  if (usageLogsState.sort === 'slowest') params.set('sort', 'slowest');
+  if (usageLogsState.page > 1) params.set('page', String(usageLogsState.page));
+  if (usageLogsState.tokenId !== null && usageLogsState.tokenId !== undefined) {
+    params.set('token_id', String(usageLogsState.tokenId));
+  }
+  if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
+  return `#/logs?${params.toString()}`;
+}
+
+function syncLogsHash() {
+  if (typeof window === 'undefined' || typeof window.history?.replaceState !== 'function') return;
+  if (!isShellVisible('usage-logs')) return;
+  const nextHash = buildLogsHash();
+  if (window.location.hash === nextHash) return;
+  if (!parseLogsHash(window.location.hash) && typeof window.history.pushState === 'function') {
+    window.history.pushState(null, '', nextHash);  // 从工作台打开弹层留一条历史，浏览器后退即可关闭
+  } else {
+    window.history.replaceState(null, '', nextHash);
+  }
+}
+
+function restorePageHash() {
+  if (typeof window === 'undefined' || !window.location) return;
+  if (!parseLogsHash(window.location.hash)) return;
+  if (PAGE_KIND === 'console') {
+    syncWorkspaceHash(activeService);
+    return;
+  }
+  const nextHash = `#/${activeQuickstartTab}`;
+  if (typeof window.history?.replaceState === 'function' && window.location.hash !== nextHash) {
+    window.history.replaceState(null, '', nextHash);
+  }
+}
+
+function openLogsFromHash(options) {
+  if (PAGE_KIND === 'mysearch') openUsageLogs({ ...options, service: 'mysearch' });
+  else openUsageLogs(options);
+}
+
+function applyHash(hash) {
+  const logsOptions = parseLogsHash(hash);
+  if (logsOptions) {
+    openLogsFromHash(logsOptions);
+    return true;
+  }
+  if (isShellVisible('usage-logs')) closeUsageLogs();
+  return applyWorkspaceHash(hash);
+}
+
+function applyInitialLogsHash() {
+  if (typeof window === 'undefined' || !window.location) return false;
+  const options = parseLogsHash(window.location.hash);
+  if (!options) return false;
+  openLogsFromHash(options);
+  return true;
 }
 
 function applyWorkspaceHash(hash) {
@@ -856,6 +944,7 @@ function applyWorkspaceHash(hash) {
 }
 
 function initWorkspaceHash() {
+  if (parseLogsHash(window.location.hash)) return;  // 调用日志深链在登录/首轮刷新后由 applyInitialLogsHash 打开
   if (PAGE_KIND === 'console') {
     const parsed = parseWorkspaceHash(window.location.hash);
     if (parsed) {
@@ -4225,6 +4314,7 @@ async function doLogin(event) {
       }
       setDashboardError(`控制台加载失败：${error.message}`);
     }
+    applyInitialLogsHash();
   } catch (error) {
       document.getElementById('login-err').textContent = error.message === 'Unauthorized'
         ? '密码错误。'
@@ -5373,6 +5463,7 @@ function renderRecentUsage(service, recent) {
 
 const USAGE_LOGS_PAGE_SIZE = 50;
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
+const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
 let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
 let usageLogsGeneration = 0;
 
@@ -5494,8 +5585,9 @@ function usageLogsQueryString() {
 function openUsageLogs(options = {}) {
   const shell = document.getElementById('usage-logs');
   if (!shell) return;
-  rememberOverlayFocus('usage-logs');
+  if (shell.classList.contains('hidden')) rememberOverlayFocus('usage-logs');
   const requestedHours = Number(options.hours);
+  const requestedPage = Math.floor(Number(options.page));
   const tokenId = options.tokenId === null || options.tokenId === undefined || Number.isNaN(Number(options.tokenId))
     ? null : Number(options.tokenId);
   usageLogsState = {
@@ -5504,7 +5596,7 @@ function openUsageLogs(options = {}) {
     result: options.result === 'failed' || options.result === 'success' ? options.result : 'all',
     q: options.q || '',
     sort: options.sort === 'slowest' ? 'slowest' : 'newest',
-    page: 1,
+    page: Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1,
     tokenId,
     endpoint: String(options.endpoint || '').trim(),
   };
@@ -5532,6 +5624,7 @@ function closeUsageLogs() {
   if (shell) shell.classList.add('hidden');
   syncOverlayState();
   restoreOverlayFocus('usage-logs');
+  restorePageHash();
 }
 
 function applyUsageLogsFilters() {
@@ -5561,6 +5654,7 @@ async function loadUsageLogs() {
     if (generation !== usageLogsGeneration) return;
     usageLogsState.page = Number(payload.page) || 1;
     renderUsageLogs(payload);
+    syncLogsHash();
     setStatus('usage-logs-status', Number(payload.total) > 0 ? `共 ${fmtNum(payload.total)} 条记录。` : '当前筛选没有记录。');
   } catch (error) {
     if (generation !== usageLogsGeneration || error.message === 'Unauthorized') return;
@@ -7245,10 +7339,10 @@ document.querySelectorAll('.palette-kbd').forEach((node) => {
 });
 initWorkspaceHash();
 window.addEventListener('popstate', () => {
-  applyWorkspaceHash(window.location.hash);
+  applyHash(window.location.hash);
 });
 window.addEventListener('hashchange', () => {
-  applyWorkspaceHash(window.location.hash);
+  applyHash(window.location.hash);
 });
 
 async function initConsole() {
@@ -7265,6 +7359,7 @@ async function initConsole() {
       }
       setDashboardError(`控制台加载失败：${error.message}`);
     }
+    applyInitialLogsHash();
     return;
   }
 
@@ -7284,6 +7379,7 @@ async function initConsole() {
     }
     setDashboardError(`控制台加载失败：${error.message}`);
   }
+  applyInitialLogsHash();
 }
 
 initConsole();

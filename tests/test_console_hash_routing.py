@@ -115,6 +115,13 @@ FUNCTIONS = (
     "setActiveService",
     "copyCurrentViewLink",
     "handleTrendChartKey",
+    "parseLogsHash",
+    "buildLogsHash",
+    "syncLogsHash",
+    "restorePageHash",
+    "openLogsFromHash",
+    "applyHash",
+    "applyInitialLogsHash",
 )
 
 
@@ -174,6 +181,84 @@ assert.equal(parseQuickstartHash('#/config'), 'config');
 assert.equal(parseQuickstartHash('#/bogus'), '');
 assert.equal(parseQuickstartHash(''), '');
 assert.equal(parseQuickstartHash('#/install/extra'), 'install');
+""")
+
+    def test_parse_and_build_logs_hash(self) -> None:
+        self.run_console(r"""
+globalThis.USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.usageLogsState = {hours: 720, service: 'tavily', result: 'failed', q: 'rate_limited', sort: 'slowest', page: 3, tokenId: 7, endpoint: '/api/search'};
+assert.deepEqual(parseLogsHash('#/logs'), {});
+assert.deepEqual(parseLogsHash('#/logs?hours=720&service=tavily&result=failed&q=rate_limited&sort=slowest&page=3&token_id=7&endpoint=%2Fapi%2Fsearch'), {
+  hours: 720, service: 'tavily', result: 'failed', q: 'rate_limited', sort: 'slowest', page: 3, tokenId: 7, endpoint: '/api/search',
+});
+assert.deepEqual(parseLogsHash('#/logs?hours=48&service=nope&result=all&sort=newest&page=1&token_id=abc&q=%20'), {});
+assert.deepEqual(parseLogsHash('#/logs?hours=1&service=mysearch&result=success'), {hours: 1, service: 'mysearch', result: 'success'});
+assert.equal(parseLogsHash('#/tavily'), null);
+assert.equal(parseLogsHash('#/logs/extra'), null);
+assert.equal(parseLogsHash(''), null);
+assert.equal(buildLogsHash(), '#/logs?hours=720&service=tavily&result=failed&q=rate_limited&sort=slowest&page=3&token_id=7&endpoint=%2Fapi%2Fsearch');
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: ''};
+assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all');
+""")
+
+    def test_sync_logs_hash_and_restore_page_hash(self) -> None:
+        self.run_console(r"""
+globalThis.USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'failed', q: '', sort: 'newest', page: 2, tokenId: null, endpoint: ''};
+globalThis.logsVisible = false;
+globalThis.isShellVisible = id => id === 'usage-logs' && logsVisible;
+activeService = 'tavily';
+historyCalls.length = 0;
+syncLogsHash();
+assert.deepEqual(historyCalls, [], 'hidden overlay never writes a logs hash');
+logsVisible = true;
+window.location.hash = '#/tavily/keys';
+syncLogsHash();
+assert.deepEqual(historyCalls, [['push', '#/logs?hours=168&service=all&result=failed&page=2']], 'opening from a workspace pushes a history entry');
+historyCalls.length = 0;
+usageLogsState.hours = 24;
+syncLogsHash();
+assert.deepEqual(historyCalls, [['replace', '#/logs?hours=24&service=all&result=failed&page=2']], 'filter changes replace the logs hash');
+
+historyCalls.length = 0;
+window.location.hash = '#/logs?hours=168&service=all&result=failed&page=2';
+restorePageHash();
+assert.deepEqual(historyCalls, [['replace', '#/tavily']], 'closing restores the active workspace hash');
+""")
+
+    def test_apply_hash_routes_logs_links(self) -> None:
+        self.run_console(r"""
+globalThis.USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.logsVisible = false;
+globalThis.isShellVisible = id => id === 'usage-logs' && logsVisible;
+globalThis.opened = [];
+globalThis.closed = [];
+globalThis.openUsageLogs = options => { opened.push(options); logsVisible = true; };
+globalThis.closeUsageLogs = () => { closed.push(true); logsVisible = false; };
+activeService = 'overview';
+assert.equal(applyHash('#/logs?hours=24&service=tavily&result=failed&q=rate&page=2'), true);
+assert.deepEqual(opened, [{hours: 24, service: 'tavily', result: 'failed', q: 'rate', page: 2}]);
+assert.equal(closed.length, 0);
+logsVisible = true;
+applyHash('#/tavily/tokens');
+assert.equal(closed.length, 1, 'navigating to a workspace hash closes the logs overlay');
+assert.equal(activeService, 'tavily');
+
+opened.length = 0;
+window.location.hash = '#/logs?result=failed';
+assert.equal(applyInitialLogsHash(), true);
+assert.deepEqual(opened, [{result: 'failed'}]);
+window.location.hash = '#/tavily';
+assert.equal(applyInitialLogsHash(), false, 'workspace hash is not a logs link');
+
+PAGE_KIND = 'mysearch';
+opened.length = 0;
+window.location.hash = '#/logs?service=tavily&result=failed';
+assert.equal(applyInitialLogsHash(), true);
+assert.deepEqual(opened, [{service: 'mysearch', result: 'failed'}], 'mysearch page forces the mysearch scope');
 """)
 
     def test_sync_workspace_hash_pushes_or_replaces(self) -> None:

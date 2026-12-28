@@ -1660,3 +1660,23 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   命令面板「打开失败日志」。
 - 最终状态：`main` = `4d85c9b` + 本轮 docs，资源版本 `?v=console-redesign-64`，全量 **Ran 1614 tests OK**，
   `ui_sweep.py` 150/150，axe 0 违规；生产 `mysearch-stack` revision `4d85c9b`、restart0，v64 生产 QA 156 状态 0 问题 0 pageerror。
+
+## 67. 第六十六轮（2026-12-29 凌晨）：调用日志深链 `#/logs?…`
+
+- 前端：新增 `parseLogsHash` / `buildLogsHash` / `syncLogsHash` / `restorePageHash` / `openLogsFromHash` / `applyHash` /
+  `applyInitialLogsHash` 与 `USAGE_LOGS_SERVICE_VALUES`。日志弹层打开时 hash 同步为
+  `#/logs?hours=&service=&result=&q=&sort=&page=&token_id=&endpoint=`（`hours`/`service`/`result` 恒写，其余仅非默认项；
+  从工作台打开时 `pushState` 留一条历史、筛选 / 翻页 / 下钻 / 重置用 `replaceState`）。`loadUsageLogs` 渲染后 `syncLogsHash`；
+  `openUsageLogs` 支持 `page` 且仅弹层隐藏时记录焦点；`closeUsageLogs` 调 `restorePageHash` 恢复工作台 / 接入台 hash；
+  `initWorkspaceHash` 遇日志 hash 直接返回，`syncQuickstartHash` 不覆盖日志 hash（首轮渲染保护）；`popstate` / `hashchange`
+  统一走 `applyHash`（日志 hash 打开弹层，工作台 hash 先关弹层再应用）；`doLogin` 与 `initConsole` 两条路径在首轮 `refresh`
+  之后调 `applyInitialLogsHash`，冷加载 `#/logs?…` 直达弹层并还原筛选与页码（`/mysearch` 固定 `service=mysearch`）。
+- 测试：`tests/test_console_hash_routing.py` 新增 `test_parse_and_build_logs_hash`、`test_sync_logs_hash_and_restore_page_hash`
+  （隐藏不写、打开 push、筛选 replace、关闭恢复）、`test_apply_hash_routes_logs_links`（路由 / 关闭 / 初始 / mysearch 强制范围）；
+  `tests/test_console_usage_logs.py` FUNCTIONS 补 `parseLogsHash` / `buildLogsHash` / `syncLogsHash` / `restorePageHash`，
+  新增 `test_logs_hash_sync_and_page_option`（`page` 选项、hash 同步、重置改写、关闭恢复）；`tests/test_console_operations.py`
+  的 `initConsole` 场景补 `applyInitialLogsHash` stub；全量 **Ran 1618 tests OK**；`ruff check .`、`node --check`、
+  `check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查预览（控制台冷加载 `#/logs?hours=720&service=tavily&result=failed&q=rate`
+  登录后弹层打开且筛选一致、请求带同样参数；切结果后 hash 变 `result=all`；Esc 关闭恢复 `#/overview`；命令面板打开日志后
+  `go_back` 关闭弹层并恢复 `#/overview`；`/mysearch#/logs?…service=tavily` 冷加载强制 `service=mysearch` 且关闭恢复 `#/config`）。
+- 资源版本 `?v=console-redesign-65`。
