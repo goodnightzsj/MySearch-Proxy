@@ -61,10 +61,12 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self._log("mysearch", 1, self.now, endpoint="social/search")
         self._log("mysearch", 1, self.now, endpoint="social/search")
         self._log("mysearch", 1, self.now, endpoint="/x")
-        self._log("tavily", 1, self.now - timedelta(days=8))  # 7 天窗口外
+        self._log("tavily", 1, self.now - timedelta(days=8))  # 7 天窗口外，落在前 7 天窗口
+        self._log("tavily", 1, self.now - timedelta(days=15))  # 两个窗口之外
         result = self.db.get_usage_breakdown(hours=168)
         self.assertEqual(result["hours"], 168)
         self.assertEqual(result["total"], 7)
+        self.assertEqual(result["previous_total"], 1)
         self.assertEqual(result["items"], [
             {"service": "tavily", "success": 1, "failed": 1, "total": 2},
             {"service": "firecrawl", "success": 1, "failed": 0, "total": 1},
@@ -86,12 +88,17 @@ class UsageBreakdownDbTests(unittest.TestCase):
 
     def test_empty_and_hours_clamped(self) -> None:
         empty = self.db.get_usage_breakdown(hours=168)
-        self.assertEqual(empty, {"hours": 168, "total": 0, "items": []})
+        self.assertEqual(empty, {"hours": 168, "total": 0, "previous_total": 0, "items": []})
         self.assertEqual(self.db.get_usage_breakdown(hours=0)["hours"], 1)
         self.assertEqual(self.db.get_usage_breakdown(hours=999)["hours"], 168)
         self._log("tavily", 1, self.now - timedelta(hours=3))
         self.assertEqual(self.db.get_usage_breakdown(hours=1)["total"], 0)
         self.assertEqual(self.db.get_usage_breakdown(hours=24)["total"], 1)
+        # 3 小时前的记录不在 hours=2 的当前窗口 [now-2h, now]，但落在紧邻的前 2 小时窗口
+        two_hours = self.db.get_usage_breakdown(hours=2)
+        self.assertEqual(two_hours["total"], 0)
+        self.assertEqual(two_hours["previous_total"], 1)
+        self.assertEqual(self.db.get_usage_breakdown(hours=24)["previous_total"], 0)
 
 
 HARNESS = r"""
@@ -209,6 +216,27 @@ assert.ok(root.innerHTML.includes('Usage Mix'));
 
 renderUsageBreakdown(null);
 assert.ok(root.innerHTML.includes('近 7 天暂无调用记录'));
+""")
+
+    def test_previous_period_delta(self) -> None:
+        self.run_console(r"""
+const items = [{service: 'tavily', success: 95, failed: 0, total: 95}];
+renderUsageBreakdown({hours: 168, total: 95, previous_total: 80, items});
+assert.ok(root.innerHTML.includes('较前 7 天 <b>↑ 19%</b>'));
+assert.ok(root.innerHTML.includes('title="前 7 天共 80 次"'));
+assert.ok(root.innerHTML.indexOf('近 7 天共 <b>95</b> 次') < root.innerHTML.indexOf('较前 7 天'));
+
+renderUsageBreakdown({hours: 168, total: 95, previous_total: 95, items});
+assert.ok(root.innerHTML.includes('较前 7 天 <b>→ 持平</b>'));
+
+renderUsageBreakdown({hours: 168, total: 95, previous_total: 120, items});
+assert.ok(root.innerHTML.includes('较前 7 天 <b>↓ 21%</b>'));
+
+renderUsageBreakdown({hours: 168, total: 95, previous_total: 0, items});
+assert.ok(!root.innerHTML.includes('较前'));
+renderUsageBreakdown({hours: 168, total: 95, items});
+assert.ok(!root.innerHTML.includes('较前'));
+assert.ok(!root.innerHTML.includes('NaN') && !root.innerHTML.includes('undefined'));
 """)
 
     def test_markup_and_styles_present(self) -> None:

@@ -4877,6 +4877,13 @@ function renderUsageBreakdown(payload) {
   ));
   const successTotal = items.reduce((sum, item) => sum + item.success, 0);
   const rate = Math.round((successTotal / total) * 100);
+  const previousTotal = Math.max(0, Number(payload?.previous_total) || 0);
+  let deltaHtml = '';
+  if (previousTotal > 0) {
+    const change = Math.round(((total - previousTotal) / previousTotal) * 100);
+    const label = change === 0 ? '→ 持平' : `${change > 0 ? '↑' : '↓'} ${Math.abs(change)}%`;
+    deltaHtml = `<span title="前 ${windowLabel}共 ${fmtNum(previousTotal)} 次">较前 ${windowLabel} <b>${label}</b></span>`;
+  }
   const rows = sorted.map((item) => {
     const meta = USAGE_MIX_META[item.service] || { label: item.service, target: '' };
     const share = Math.round((item.total / total) * 100);
@@ -4901,6 +4908,7 @@ function renderUsageBreakdown(payload) {
         </div>
         <div class="usage-mix-summary">
           <span>近 ${windowLabel}共 <b>${fmtNum(total)}</b> 次</span>
+          ${deltaHtml}
           <span>有调用工作台 <b>${fmtNum(items.length)}</b></span>
           <span>成功率 <b>${rate}%</b></span>
         </div>

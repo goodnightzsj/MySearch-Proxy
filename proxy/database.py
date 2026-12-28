@@ -1400,13 +1400,16 @@ def get_usage_breakdown(hours=168):
 
     Social 搜索记在 service="mysearch" 且 endpoint="social/search"，归入 "social"；
     service="mysearch" 的其他端点归入 "mysearch"。返回
-    {"hours", "total", "items": [{"service", "success", "failed", "total"}]}：
+    {"hours", "total", "previous_total", "items": [{"service", "success", "failed", "total"}]}：
     已知工作台按 USAGE_BREAKDOWN_ORDER 固定顺序排列，未知 service 按调用量倒序追加，
-    只包含窗口内有记录的分组。
+    只包含窗口内有记录的分组；previous_total 是紧邻前一个等长窗口的调用总数（无基线为 0）。
     """
     hours = max(1, min(int(hours), 168))
-    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
-    rows = get_conn().execute(
+    since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
+    since = since_dt.strftime("%Y-%m-%d %H:%M:%S")
+    previous_since = (since_dt - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_conn()
+    rows = conn.execute(
         "SELECT CASE WHEN service = 'mysearch' AND endpoint = 'social/search' THEN 'social'"
         " ELSE service END AS bucket,"
         " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
@@ -1414,6 +1417,10 @@ def get_usage_breakdown(hours=168):
         " FROM usage_logs WHERE created_at >= ? GROUP BY bucket",
         (since,),
     ).fetchall()
+    previous_total = int(conn.execute(
+        "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND created_at < ?",
+        (previous_since, since),
+    ).fetchone()[0] or 0)
     buckets = {}
     for row in rows:
         success = int(row["success"] or 0)
@@ -1428,7 +1435,12 @@ def get_usage_breakdown(hours=168):
     for name in known + unknown:
         success, failed = buckets[name]
         items.append({"service": name, "success": success, "failed": failed, "total": success + failed})
-    return {"hours": hours, "total": sum(item["total"] for item in items), "items": items}
+    return {
+        "hours": hours,
+        "total": sum(item["total"] for item in items),
+        "previous_total": previous_total,
+        "items": items,
+    }
 
 
 def export_usage_logs(days=7, service=None, limit=50000):

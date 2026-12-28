@@ -164,10 +164,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 近 7 天调用构成（第二十二轮）：`images/console-after-usage-mix-1440.png`、`images/console-after-usage-mix-dark.png`、
   `images/console-after-usage-mix-mobile-390.png`
 - 导出范围与同步按钮去死控件（第二十三轮）：`images/console-after-sync-button-1440.png`
+- 调用构成环比（第二十四轮）：`images/console-after-usage-mix-delta-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,547 项全部通过（第二十三轮后；见
+- `python -m unittest discover -s tests`：1,548 项全部通过（第二十四轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -918,3 +919,27 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `/mysearch` 导出链接 `service=mysearch`、预览 `service=mysearch` 导出 6 行 == mysearch token 7 天记录数，`all` 为 85 行）。
 - 截图：`images/console-after-sync-button-1440.png`。
 - 资源版本 `?v=console-redesign-31`。
+
+
+## 26. 第二十四轮（2026-12-28 下午）：调用构成「较前 7 天」环比
+
+### 26.1 后端
+
+- `db.get_usage_breakdown(hours=168)` 返回值新增 `previous_total`：紧邻前一个等长窗口
+  （`[now - 2*hours, now - hours)`）的调用总数，无基线为 0；主窗口口径与返回的 `items`/`total` 不变。
+- `/api/overview` 的 `breakdown` 随之带 `previous_total`，无需改端点代码。
+
+### 26.2 前端
+
+- `renderUsageBreakdown` 在摘要条插入环比：`previous_total > 0` 时按与趋势卡相同的口径计算
+  `change = Math.round((total - previousTotal) / previousTotal * 100)`，显示 `较前 7 天 <b>↑/↓ N%</b>` 或 `→ 持平`，
+  并带 `title="前 7 天共 N 次"`；`previous_total` 为 0 或缺省时不显示环比。
+
+### 26.3 测试与验证
+
+- `tests/test_usage_breakdown.py`：DB 侧断言 8 天前的记录落入 `previous_total`、15 天前不计入、`hours=2` 时 3 小时前记录在上一窗口；
+  Node 侧新增 `test_previous_period_delta`（↑19% / → 持平 / ↓21% / 基线为 0 或缺省不显示）；`tests/test_overview_endpoint.py` 断言 `previous_total == 1`。
+- 全量 **Ran 1548 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（摘要 `近 7 天共 94 次 较前 7 天 ↓ 10% 有调用工作台 4 成功率 93%`、1440 与 390 宽无溢出）。
+- 截图：`images/console-after-usage-mix-delta-1440.png`。
+- 资源版本 `?v=console-redesign-32`。
