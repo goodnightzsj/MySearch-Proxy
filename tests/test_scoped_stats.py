@@ -173,6 +173,8 @@ const rendered = [], messages = [], requests = [];
 const renderDashboardScope = scope => rendered.push(scope);
 const setDashboardError = message => messages.push(message);
 const showToast = () => {};
+const isShellVisible = () => false;
+const loadUsageLogs = () => {};
 let api = async () => ({});
 function deferred() {
   let resolve, reject;

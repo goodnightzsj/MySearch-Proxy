@@ -6457,6 +6457,7 @@ async function refresh(options = {}) {
     renderDashboardScope(updated);
     lastStatsRefreshAt = Date.now();
   }
+  if (isShellVisible('usage-logs')) loadUsageLogs();
 }
 
 async function forceRefreshConsole() {

@@ -1595,3 +1595,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；Playwright 走查预览（无关键字不带 q、
   回车带 q、空白省略、提示文案、390 无溢出）。
 - 资源版本 `?v=console-redesign-61`。
+
+## 61. 第六十轮（2026-12-29 凌晨）：刷新时同步重载打开的调用日志弹层
+
+- 前端：`refresh()` 末尾在 `isShellVisible('usage-logs')` 为真时调用 `loadUsageLogs()`——自动刷新
+  （`runAutoRefreshTick` → `forceRefreshConsole` → `refresh`）与手动刷新 / 命令面板刷新都会按当前筛选与页码重载调用日志列表；
+  弹层关闭时不发请求，刷新失败（抛错）时不重载。
+- 测试：`tests/test_console_overview.py` 新增 `test_refresh_reloads_open_usage_logs_overlay`（打开时重载 / 失败不重载），
+  `tests/test_scoped_stats.py` 与 `tests/test_console_overview.py` 既有 refresh harness 补 `isShellVisible` / `loadUsageLogs` stub；
+  全量 **Ran 1613 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
+  Playwright 走查预览（关闭时刷新不发日志请求、打开且 result=failed 时 forceRefreshConsole 触发带 result=failed 的新请求、
+  弹层保持打开且行仍在、Esc 关闭后不再请求）。
+- 资源版本 `?v=console-redesign-62`。

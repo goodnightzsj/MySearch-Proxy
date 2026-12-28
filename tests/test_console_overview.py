@@ -420,6 +420,8 @@ const rendered = [];
 const renderDashboardScope = scope => rendered.push(scope);
 const setDashboardError = () => {};
 const showToast = () => {};
+const isShellVisible = () => false;
+const loadUsageLogs = () => {};
 """
         self.run_console(
             ("normalizeRefreshScope", "getRefreshScopeForService", "refresh"),
@@ -444,6 +446,40 @@ requests.length = 0;
 apiImpl = async () => ({social: {service: 'social'}});
 await refresh({scope: {core: false, mysearch: false, social: true, services: []}});
 assert.deepEqual(requests, ['/api/stats?service=social'], 'non-core scope skips overview request');
+""",
+            harness=harness,
+        )
+
+
+    def test_refresh_reloads_open_usage_logs_overlay(self) -> None:
+        harness = HARNESS + r"""
+const requests = [];
+let apiImpl;
+const api = async (method, url) => { requests.push(url); return apiImpl(method, url); };
+let statsRefreshGeneration = 0;
+let statsMetaGeneration = 0;
+let lastStatsRefreshAt = 0;
+const statsSectionRequests = {};
+const renderDashboardScope = () => {};
+const setDashboardError = () => {};
+const showToast = () => {};
+let logsReloads = 0;
+const isShellVisible = id => id === 'usage-logs';
+const loadUsageLogs = () => { logsReloads += 1; };
+"""
+        self.run_console(
+            ("normalizeRefreshScope", "getRefreshScopeForService", "refresh"),
+            r"""
+apiImpl = async (method, url) => (url.startsWith('/api/stats')
+  ? {services: {tavily: {service: 'tavily'}}, meta: {generated_at: 'now'}}
+  : {trend: []});
+await refresh();
+assert.equal(logsReloads, 1, 'open usage logs overlay reloads after dashboard refresh');
+
+logsReloads = 0;
+apiImpl = async () => { throw new Error('boom'); };
+await assert.rejects(refresh(), /boom/);
+assert.equal(logsReloads, 0, 'failed refresh does not reload the logs overlay');
 """,
             harness=harness,
         )
