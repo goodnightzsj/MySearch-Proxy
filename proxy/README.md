@@ -405,6 +405,8 @@ ADMIN_SESSION_MAX_AGE=2592000
   - 当前工作台的请求诊断（逻辑请求 / 物理尝试 / 最近请求与失败原因）。
 - `GET /api/usage/export.csv?days=7&service=`
   - 导出最近 `days`（1–90，UTC 日）usage_logs 明细 CSV（UTF-8 BOM，`Content-Disposition: attachment`）；`service` 取 `all`（默认）/ `tavily` / `firecrawl` / `exa` / `social`（= `mysearch` + `social/search`）/ `mysearch`（= token 属于 mysearch 通用 Token 的记录，与接入台最近调用同口径）。只含 id、时间、service、endpoint、success、latency_ms、failure_reason、upstream_status、token_id、token_name，不含任何凭证与请求内容；公式样式的文本单元格会前置 `'` 防注入。
+- `GET /api/usage/logs?hours=168&service=all&result=all&q=&sort=newest&page=1&page_size=50`
+  - 调用日志分页查询（控制台「调用日志」弹层）：`hours` 1–720、`page_size` 1–100；`service` 与导出同口径（`all` / `tavily` / `firecrawl` / `exa` / `social` / `mysearch`）；`result` 取 `all` / `success` / `failed`；`q` 不区分大小写按字面子串匹配 endpoint 或 failure_reason；`sort` 取 `newest`（id 倒序）或 `slowest`（latency_ms 倒序、无耗时最后）。返回 `{hours, total, page, page_size, pages, rows, service, result, q, sort}`，`page` 越界夹到 `[1, pages]`；rows 字段与最近调用相同，不含凭证与请求内容。
 - `GET /api/settings`
 - `PUT /api/settings/social`
 - `GET /api/keys`

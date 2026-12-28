@@ -1387,6 +1387,107 @@ def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False
 USAGE_BREAKDOWN_ORDER = ("tavily", "firecrawl", "exa", "social", "mysearch")
 
 
+USAGE_LOGS_PAGE_HOURS_MAX = 720
+USAGE_LOGS_PAGE_SIZE_MAX = 100
+USAGE_LOGS_SORT_VALUES = ("newest", "slowest")
+USAGE_LOGS_RESULT_VALUES = ("all", "success", "failed")
+
+
+def _usage_logs_like_pattern(value):
+    """把用户搜索词转成 LIKE 子串模式：转义反斜杠与 % / _，配合 ESCAPE '\\' 使用。"""
+    escaped = str(value).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newest", page=1, page_size=50):
+    """分页浏览 usage_logs 明细（控制台「调用日志」），按时间倒序或耗时倒序。
+
+    过滤语义与 export_usage_logs 对齐：service=None/""/"all" 不过滤；"social" 取
+    service="mysearch" 且 endpoint="social/search"；"mysearch" 取 token 属于 mysearch
+    通用 Token 的记录（含这些 Token 的任意上游 service 行）；tavily / firecrawl / exa
+    按 service 精确过滤。result: None/""/"all" 全部，"success" 只取成功，"failed" 只取
+    失败。q 为可选子串，不区分大小写匹配 endpoint 或 failure_reason（LIKE 通配符按字面
+    匹配）。sort: "newest"（id 倒序）或 "slowest"（latency_ms 倒序，无耗时排最后）。
+    返回 {"hours", "total", "page", "page_size", "pages", "rows"}；page 越界会被夹到
+    [1, pages]，pages 至少为 1；rows 字段与 get_recent_usage_logs 相同，不含凭证与请求内容。
+    """
+    hours = max(1, min(int(hours), USAGE_LOGS_PAGE_HOURS_MAX))
+    page_size = max(1, min(int(page_size), USAGE_LOGS_PAGE_SIZE_MAX))
+    page = max(1, int(page))
+    normalized_service = (service or "").strip().lower()
+    normalized_result = (result or "").strip().lower() or "all"
+    normalized_sort = (sort or "newest").strip().lower()
+    if normalized_service == "all":
+        normalized_service = ""
+    if normalized_service not in ("", "tavily", "firecrawl", "exa", "social", "mysearch"):
+        raise ValueError(f"unsupported service: {service}")
+    if normalized_result not in USAGE_LOGS_RESULT_VALUES:
+        raise ValueError(f"unsupported result: {result}")
+    if normalized_sort not in USAGE_LOGS_SORT_VALUES:
+        raise ValueError(f"unsupported sort: {sort}")
+    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_conn()
+    if normalized_service == "social":
+        where_sql, params = _usage_filter_sql(since, "mysearch", exact_service=True, endpoint="social/search", alias="u")
+    elif normalized_service == "mysearch":
+        # 与 export_usage_logs 同口径：子查询避免 token 数量触到 SQLite 绑定参数上限。
+        where_sql, params = _usage_filter_sql(since, alias="u")
+        where_sql += " AND u.token_id IN (SELECT id FROM tokens WHERE service = 'mysearch')"
+    elif normalized_service:
+        where_sql, params = _usage_filter_sql(since, normalized_service, alias="u")
+    else:
+        where_sql, params = _usage_filter_sql(since, alias="u")
+    filters = [where_sql]
+    if normalized_result == "success":
+        filters.append("u.success = 1")
+    elif normalized_result == "failed":
+        filters.append("u.success = 0")
+    keyword = str(q or "").strip()
+    if keyword:
+        pattern = _usage_logs_like_pattern(keyword)
+        filters.append("(COALESCE(u.failure_reason, '') LIKE ? ESCAPE '\\' OR COALESCE(u.endpoint, '') LIKE ? ESCAPE '\\')")
+        params.extend([pattern, pattern])
+    where = " WHERE " + " AND ".join(filters)
+    total = int(conn.execute("SELECT COUNT(*) FROM usage_logs u" + where, params).fetchone()[0] or 0)
+    pages = max(1, (total + page_size - 1) // page_size)
+    page = min(page, pages)
+    order_by = (
+        " ORDER BY (u.latency_ms IS NULL), u.latency_ms DESC, u.id DESC"
+        if normalized_sort == "slowest" else " ORDER BY u.id DESC"
+    )
+    rows = conn.execute(
+        "SELECT u.id, u.service, u.endpoint, u.success, u.latency_ms,"
+        " strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at,"
+        " u.failure_reason, u.upstream_status, u.token_id, COALESCE(t.name, '') AS token_name"
+        " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id" + where + order_by +
+        " LIMIT ? OFFSET ?",
+        params + [page_size, (page - 1) * page_size],
+    ).fetchall()
+    return {
+        "hours": hours,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "pages": pages,
+        "rows": [
+            {
+                "id": row["id"],
+                "service": row["service"],
+                "endpoint": row["endpoint"] or "",
+                "success": bool(row["success"]),
+                "latency_ms": row["latency_ms"],
+                "created_at": row["created_at"],
+                "failure_reason": row["failure_reason"] or "",
+                "upstream_status": row["upstream_status"],
+                "token_id": row["token_id"],
+                "token_name": row["token_name"],
+            }
+            for row in rows
+        ],
+    }
+
+
+
 def get_usage_breakdown(hours=168, token_ids=None):
     """最近 hours 小时内按上游服务分组的调用量，窗口语义与 get_recent_usage_logs 一致。
 

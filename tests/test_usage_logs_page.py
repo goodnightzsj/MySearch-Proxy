@@ -1,0 +1,268 @@
+"""调用日志分页查询：db.get_usage_logs_page 与 GET /api/usage/logs 的回归测试。"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROXY_ROOT = ROOT / "proxy"
+if str(PROXY_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROXY_ROOT))
+
+
+def _load_database_module(module_name: str):
+    spec = importlib.util.spec_from_file_location(module_name, PROXY_ROOT / "database.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class UsageLogsPageTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self._tmpdir.name) / "proxy.db"
+        self._env = patch.dict(os.environ, {"MYSEARCH_PROXY_DB_PATH": str(self.db_path)})
+        self._env.start()
+        self.db = _load_database_module("test_database_usage_logs_page_module")
+        self.db.init_db()
+        self.now = datetime.now(timezone.utc)
+
+    def tearDown(self) -> None:
+        self._env.stop()
+        self._tmpdir.cleanup()
+
+    def _log(self, service, success, when, endpoint="/x", latency=100, token_id=None,
+             failure_reason="", upstream_status=None):
+        self.db.log_usage(
+            token_id, None, endpoint, success, latency, service=service,
+            failure_reason=failure_reason, upstream_status=upstream_status,
+        )
+        conn = self.db.get_conn()
+        conn.execute("UPDATE usage_logs SET created_at = ? WHERE id = (SELECT MAX(id) FROM usage_logs)",
+                     (when.strftime("%Y-%m-%d %H:%M:%S"),))
+        conn.commit()
+        return conn.execute("SELECT MAX(id) AS id FROM usage_logs").fetchone()["id"]
+
+    def test_pagination_order_and_clamping(self) -> None:
+        ids = [self._log("tavily", 1, self.now - timedelta(hours=hour), endpoint="search")
+               for hour in (5, 4, 3, 2, 1)]
+        first = self.db.get_usage_logs_page(hours=168, page_size=2)
+        self.assertEqual(first["total"], 5)
+        self.assertEqual(first["pages"], 3)
+        self.assertEqual(first["page"], 1)
+        self.assertEqual(first["hours"], 168)
+        self.assertEqual([row["id"] for row in first["rows"]], [ids[4], ids[3]])
+        last = self.db.get_usage_logs_page(hours=168, page_size=2, page=3)
+        self.assertEqual([row["id"] for row in last["rows"]], [ids[0]])
+        clamped = self.db.get_usage_logs_page(hours=168, page_size=2, page=99)
+        self.assertEqual(clamped["page"], 3)
+        self.assertEqual([row["id"] for row in clamped["rows"]], [ids[0]])
+        low_page = self.db.get_usage_logs_page(hours=168, page_size=2, page=0)
+        self.assertEqual(low_page["page"], 1)
+        self.assertEqual(self.db.get_usage_logs_page(hours=168, page_size=0)["page_size"], 1)
+        self.assertEqual(self.db.get_usage_logs_page(hours=168, page_size=500)["page_size"], 100)
+        self.assertEqual(self.db.get_usage_logs_page(hours=0)["hours"], 1)
+        self.assertEqual(self.db.get_usage_logs_page(hours=99999)["hours"], 720)
+        row = first["rows"][0]
+        self.assertEqual(
+            set(row),
+            {"id", "service", "endpoint", "success", "latency_ms", "created_at",
+             "failure_reason", "upstream_status", "token_id", "token_name"},
+        )
+        self.assertRegex(row["created_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+    def test_service_scope_matches_export_semantics(self) -> None:
+        mcp_token = self.db.create_token("mcp-client", service="mysearch")
+        tavily_token = self.db.create_token("web-app", service="tavily")
+        self._log("tavily", 1, self.now - timedelta(hours=5), endpoint="search", token_id=mcp_token["id"])
+        self._log("mysearch", 1, self.now - timedelta(hours=4), endpoint="social/search")
+        self._log("mysearch", 0, self.now - timedelta(hours=3), endpoint="/api/search", failure_reason="upstream_error")
+        self._log("firecrawl", 0, self.now - timedelta(hours=2), endpoint="v2/search", failure_reason="rate_limited")
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="search", token_id=tavily_token["id"])
+
+        self.assertEqual(self.db.get_usage_logs_page(service="all")["total"], 5)
+        self.assertEqual(self.db.get_usage_logs_page(service=None)["total"], 5)
+        self.assertEqual(
+            {row["endpoint"] for row in self.db.get_usage_logs_page(service="firecrawl")["rows"]},
+            {"v2/search"},
+        )
+        self.assertEqual(
+            [(row["service"], row["endpoint"]) for row in self.db.get_usage_logs_page(service="social")["rows"]],
+            [("mysearch", "social/search")],
+        )
+        mysearch_rows = self.db.get_usage_logs_page(service="mysearch")["rows"]
+        self.assertEqual(
+            [(row["service"], row["endpoint"], row["token_id"]) for row in mysearch_rows],
+            [("tavily", "search", mcp_token["id"])],
+            "mysearch scope = rows whose token belongs to mysearch tokens (same as export)",
+        )
+        failed = self.db.get_usage_logs_page(result="failed")
+        self.assertEqual({row["endpoint"] for row in failed["rows"]}, {"/api/search", "v2/search"})
+        success = self.db.get_usage_logs_page(result="success")
+        self.assertEqual(success["total"], 3)
+        combined = self.db.get_usage_logs_page(service="firecrawl", result="success")
+        self.assertEqual(combined["total"], 0)
+        self.assertEqual(combined["rows"], [])
+        self.assertEqual(combined["pages"], 1)
+        with self.assertRaises(ValueError):
+            self.db.get_usage_logs_page(service="nope")
+        with self.assertRaises(ValueError):
+            self.db.get_usage_logs_page(result="weird")
+        with self.assertRaises(ValueError):
+            self.db.get_usage_logs_page(sort="random")
+
+    def test_keyword_search_is_literal_and_case_insensitive(self) -> None:
+        self._log("tavily", 0, self.now - timedelta(hours=3), endpoint="/api/search", failure_reason="rate_limited")
+        self._log("mysearch", 1, self.now - timedelta(hours=2), endpoint="social/search")
+        self._log("tavily", 0, self.now - timedelta(hours=1), endpoint="/api/search", failure_reason="weird%value")
+        self.assertEqual(
+            [row["failure_reason"] for row in self.db.get_usage_logs_page(q="RATE")["rows"]],
+            ["rate_limited"],
+        )
+        self.assertEqual(
+            [row["endpoint"] for row in self.db.get_usage_logs_page(q="social")["rows"]],
+            ["social/search"],
+        )
+        self.assertEqual(
+            [row["failure_reason"] for row in self.db.get_usage_logs_page(q="%")["rows"]],
+            ["weird%value"],
+            "LIKE wildcard in user input is matched literally",
+        )
+        self.assertEqual(
+            [row["failure_reason"] for row in self.db.get_usage_logs_page(q="_")["rows"]],
+            ["rate_limited"],
+            "underscore is matched literally, not as a single-char wildcard",
+        )
+        self.assertEqual(self.db.get_usage_logs_page(q="nomatch")["total"], 0)
+
+    def test_slowest_sort_puts_null_latency_last(self) -> None:
+        self._log("tavily", 1, self.now - timedelta(hours=4), endpoint="a", latency=100)
+        self._log("tavily", 1, self.now - timedelta(hours=3), endpoint="b", latency=900)
+        self._log("tavily", 1, self.now - timedelta(hours=2), endpoint="c", latency=None)
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="d", latency=500)
+        rows = self.db.get_usage_logs_page(sort="slowest")["rows"]
+        self.assertEqual([row["endpoint"] for row in rows], ["b", "d", "a", "c"])
+
+    def test_hours_window_and_empty_mysearch_scope(self) -> None:
+        self._log("tavily", 1, self.now - timedelta(hours=2), endpoint="recent")
+        self._log("tavily", 1, self.now - timedelta(hours=30), endpoint="old")
+        self.assertEqual([row["endpoint"] for row in self.db.get_usage_logs_page(hours=24)["rows"]], ["recent"])
+        self.assertEqual(self.db.get_usage_logs_page(hours=48)["total"], 2)
+        empty = self.db.get_usage_logs_page(service="mysearch")
+        self.assertEqual(empty["total"], 0)
+        self.assertEqual(empty["rows"], [])
+        self.assertEqual(empty["pages"], 1)
+        self.assertEqual(empty["page"], 1)
+
+
+spec = importlib.util.spec_from_file_location("usage_logs_page_test_server", PROXY_ROOT / "server.py")
+server = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(server)
+
+
+class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {"MYSEARCH_PROXY_DB_PATH": str(Path(self.directory.name) / "proxy.db")})
+        self.env.start()
+        server.db.close_conn()
+        server.db.init_db()
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app), base_url="http://test")
+
+    async def asyncTearDown(self):
+        await self.client.aclose()
+        server.db.close_conn()
+        self.env.stop()
+        self.directory.cleanup()
+
+    async def _get(self, path: str, headers=None):
+        with patch.object(server, "get_admin_password", return_value="admin-test"):
+            return await self.client.get(path, headers=headers)
+
+    async def test_requires_admin_and_validates_params(self) -> None:
+        response = await self._get("/api/usage/logs")
+        self.assertEqual(response.status_code, 401)
+        headers = {"X-Admin-Password": "admin-test"}
+        for query in ("service=nope", "result=weird", "sort=random"):
+            response = await self._get(f"/api/usage/logs?{query}", headers)
+            self.assertEqual(response.status_code, 400, query)
+
+    async def test_returns_page_filters_and_clamps(self) -> None:
+        conn = server.db.get_conn()
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('mysearch','tok-m','mcp')")
+        conn.commit()
+        token_id = conn.execute("SELECT id FROM tokens WHERE name = 'mcp'").fetchone()["id"]
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        rows = [
+            ("tavily", token_id, "search", 1, 120, "", None),
+            ("firecrawl", None, "v2/search", 0, 880, "rate_limited", 429),
+            ("mysearch", None, "social/search", 1, 50, "", None),
+            ("mysearch", token_id, "/api/search", 0, 310, "upstream_error", 502),
+        ]
+        for service, tok, endpoint, success, latency, reason, status in rows:
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (service, tok, endpoint, success, latency, now, reason, status),
+            )
+        conn.commit()
+        headers = {"X-Admin-Password": "admin-test"}
+
+        response = await self._get("/api/usage/logs", headers)
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["total"], 4)
+        self.assertEqual(payload["page"], 1)
+        self.assertEqual(payload["page_size"], 50)
+        self.assertEqual(payload["pages"], 1)
+        self.assertEqual(payload["service"], "all")
+        self.assertEqual(payload["result"], "all")
+        self.assertEqual(payload["sort"], "newest")
+        self.assertEqual(
+            set(payload["rows"][0]),
+            {"id", "service", "endpoint", "success", "latency_ms", "created_at",
+             "failure_reason", "upstream_status", "token_id", "token_name"},
+        )
+        self.assertNotIn("tok-m", response.text, "raw token value must never be returned")
+
+        clamped = (await self._get(
+            "/api/usage/logs?hours=9999&page_size=999&page=0&service=all&result=failed&sort=slowest", headers
+        )).json()
+        self.assertEqual(clamped["hours"], 720)
+        self.assertEqual(clamped["page_size"], 100)
+        self.assertEqual(clamped["page"], 1)
+        self.assertEqual(clamped["result"], "failed")
+        self.assertEqual(clamped["sort"], "slowest")
+        self.assertEqual([row["endpoint"] for row in clamped["rows"]], ["v2/search", "/api/search"])
+
+        searched = (await self._get("/api/usage/logs?q=rate", headers)).json()
+        self.assertEqual(searched["q"], "rate")
+        self.assertEqual([row["endpoint"] for row in searched["rows"]], ["v2/search"])
+
+        mysearch = (await self._get("/api/usage/logs?service=mysearch", headers)).json()
+        self.assertEqual(mysearch["service"], "mysearch")
+        self.assertEqual({row["endpoint"] for row in mysearch["rows"]}, {"search", "/api/search"})
+
+        paged = (await self._get("/api/usage/logs?page_size=2&page=2", headers)).json()
+        self.assertEqual(paged["pages"], 2)
+        self.assertEqual(paged["page"], 2)
+        self.assertEqual(len(paged["rows"]), 2)
+
+        minimum = (await self._get("/api/usage/logs?hours=0", headers)).json()
+        self.assertEqual(minimum["hours"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

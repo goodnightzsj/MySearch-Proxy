@@ -2771,6 +2771,51 @@ async def export_usage_csv(days: int = USAGE_EXPORT_DAYS_DEFAULT, service: str =
     )
 
 
+USAGE_LOGS_HOURS_DEFAULT = 168
+USAGE_LOGS_PAGE_SIZE_DEFAULT = 50
+USAGE_LOGS_RESULT_VALUES = ("", "all", "success", "failed")
+USAGE_LOGS_SORT_VALUES = ("newest", "slowest")
+
+
+@app.get("/api/usage/logs")
+async def usage_logs_page(
+    hours: int = USAGE_LOGS_HOURS_DEFAULT,
+    service: str = "",
+    result: str = "",
+    q: str = "",
+    sort: str = "newest",
+    page: int = 1,
+    page_size: int = USAGE_LOGS_PAGE_SIZE_DEFAULT,
+    _=Depends(verify_admin),
+):
+    """分页浏览 usage_logs 明细（控制台「调用日志」）；service 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
+    normalized = (service or "").strip().lower()
+    if normalized not in USAGE_EXPORT_SERVICES:
+        raise HTTPException(status_code=400, detail="unsupported service")
+    normalized_result = (result or "").strip().lower()
+    if normalized_result not in USAGE_LOGS_RESULT_VALUES:
+        raise HTTPException(status_code=400, detail="unsupported result")
+    normalized_sort = (sort or "newest").strip().lower()
+    if normalized_sort not in USAGE_LOGS_SORT_VALUES:
+        raise HTTPException(status_code=400, detail="unsupported sort")
+    payload = db.get_usage_logs_page(
+        hours=max(1, min(int(hours), db.USAGE_LOGS_PAGE_HOURS_MAX)),
+        service=normalized or None,
+        result=normalized_result or None,
+        q=q,
+        sort=normalized_sort,
+        page=max(1, int(page)),
+        page_size=max(1, min(int(page_size), db.USAGE_LOGS_PAGE_SIZE_MAX)),
+    )
+    payload.update({
+        "service": normalized or "all",
+        "result": normalized_result or "all",
+        "q": (q or "").strip(),
+        "sort": normalized_sort,
+    })
+    return payload
+
+
 @app.get("/api/settings")
 async def get_settings(request: Request, _=Depends(verify_admin)):
     return await build_settings_payload()
