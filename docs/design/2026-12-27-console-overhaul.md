@@ -1776,3 +1776,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   **Ran 1622 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查预览
   （打开设置已有 2 个备份行；点「立即备份」后列表首位为新 `proxy-manual-…` 文件、状态行与卡片提示同步更新、列表 ≤5 行）。
 - 资源版本 `?v=console-redesign-70`。
+
+## 75. 第七十四轮（2026-12-29 凌晨）：生产 QA v67（最近调用原因下钻与备份列表）
+
+- 生产 QA（`raw/prod_qa_r74.py`，v67）：188 状态（r68 的 184 态 + `settings-backup-list` 4 态）→ 0 溢出、0 异常文本、
+  0 pageerror、axe 0 违规（含 settings light/dark）。
+- 新增断言：设置「系统与数据」`#settings-backup-list` 存在、行数 ≤5、有行时标题含「最近备份文件」；所有最近调用卡
+  （`[id^=recent-usage-]`）失败行必须带失败原因下钻按钮（若存在失败行则点击并断言弹层打开且 `reason` / `result=failed`
+  与按钮文本一致——本轮生产近 10 条全为成功，断言通过条件分支跳过点击；真实点击路径已在 r72 预览与单测验证）。
+  注：日志弹层行复用 `recent-usage-row` 类，QA 选择器限定在 `[id^=recent-usage-]` 卡内避免命中弹层端点单元格。
+- 无代码改动；资源版本保持 `?v=console-redesign-70`。
