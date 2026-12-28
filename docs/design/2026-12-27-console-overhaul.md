@@ -1645,3 +1645,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   （下拉含 4 档、选 1 小时后请求 `hours=1` 且导出 `days=1`、Meta+K 输入「失败日志」首项为「打开失败日志」、回车打开弹层且
   `result=failed`）。
 - 资源版本 `?v=console-redesign-64`。
+
+## 66. 第六十五轮（2026-12-29 凌晨）：生产 QA v64 与窗口收尾
+
+- 生产 QA（`raw/prod_qa_r65.py`，v64）：156 状态（r63 的 152 态 + 调用日志「近 1 小时」4 态 = 2 宽度 × 2 主题）
+  → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+- 新增断言：调用日志时间范围选项为 `1/24/168/720`；命令面板搜索「失败日志」首项为「打开失败日志」。
+- 本窗口（2026-12-28 23:15–2026-12-29 02:00）共九轮：第五十七至六十五轮全部提交 `main`、推送并部署生产，生产 revision 依次
+  `4c88221 → e77a310 → c346006 → 4bca61e → 2cf03d9 → 492e733 → 7262cb6 → 4d85c9b`（末轮 docs 部署提交见 `raw/deploy-*.md`）。
+  其中 r57 与 r63 两次部署遇 `docker stop` 停滞约 13 分钟，脚本转后台自行完成。
+- 交付：调用构成卡时间范围切换（24 小时 / 7 天 / 30 天，总览与 `/mysearch` 共用偏好，`GET /api/usage/mix` 含 `scope=mysearch`，
+  三个 breakdown hours 上限 720 且端点 / Token breakdown 支持 `token_ids`）、请求诊断关键字筛选（`q`）、
+  刷新（含自动刷新）时同步重载打开的调用日志弹层、失败原因单元格下钻为关键字、调用日志「近 1 小时」范围、
+  命令面板「打开失败日志」。
+- 最终状态：`main` = `4d85c9b` + 本轮 docs，资源版本 `?v=console-redesign-64`，全量 **Ran 1614 tests OK**，
+  `ui_sweep.py` 150/150，axe 0 违规；生产 `mysearch-stack` revision `4d85c9b`、restart0，v64 生产 QA 156 状态 0 问题 0 pageerror。
