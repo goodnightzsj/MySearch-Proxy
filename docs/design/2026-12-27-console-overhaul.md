@@ -1722,3 +1722,20 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `ui_sweep.py` 150/150；Playwright 走查预览（720h 失败日志下拉含 `rate_limited (1)`；选中后请求带 `reason=rate_limited`、
   hash 同步、可见行原因一致；冷深链 `#/logs?hours=720&result=failed&reason=rate_limited` 还原下拉与状态；重置清空下拉与 hash）。
 - 资源版本 `?v=console-redesign-67`。
+
+## 71. 第七十轮（2026-12-29 凌晨）：自动刷新间隔可选（30 秒 / 1 分钟 / 5 分钟）
+
+- 前端：`AUTO_REFRESH_INTERVAL_KEY = 'mysearch_proxy_auto_refresh_interval'`、`AUTO_REFRESH_INTERVAL_OPTIONS = [30, 60, 300]`、
+  `autoRefreshIntervalSeconds`（localStorage 读取，非法回退 30）替代固定 `AUTO_REFRESH_INTERVAL_MS`；`autoRefreshIntervalLabel` /
+  `autoRefreshIntervalMs` / `setAutoRefreshInterval(value)`（写入偏好，开启状态下清旧计时器并按新间隔重启，toast
+  「自动刷新间隔已设为每 …」，非法值忽略）；`autoRefreshButtonHtml` 在按钮旁输出 `select[data-auto-refresh-interval]`
+  （title 与按钮 title 随间隔变化）；`renderAutoRefreshButtons` 同步所有下拉值；`toggleAutoRefresh` 与命令面板
+  `action-auto-refresh` 标签 / 提示使用当前间隔；`resetUiPreferences` 清除间隔偏好；设置弹窗文案补「与间隔」；
+  CSS `.auto-refresh-interval`（紧凑宽度 / 12px）。
+- 测试：`tests/test_console_auto_refresh.py` 新增 `test_interval_change_persists_restarts_timer_and_reports_toast`，按钮 markup
+  与初始化断言更新；`tests/test_console_command_palette.py` 补 `autoRefreshIntervalLabel` 与 1 分钟标签断言；
+  `tests/test_console_ui_prefs_reset.py` 补间隔 key（store.size 11）；全量 **Ran 1621 tests OK**；`ruff check .`、
+  `node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查预览（4 处 Live Status 下拉均含
+  30 秒 / 1 分钟 / 5 分钟；选 1 分钟后全部下拉同步、toast、localStorage；开启后改 5 分钟 toast 与标签更新；命令面板
+  「开启自动刷新（每 5 分钟）」；刷新页面后间隔持久化）。
+- 资源版本 `?v=console-redesign-68`。

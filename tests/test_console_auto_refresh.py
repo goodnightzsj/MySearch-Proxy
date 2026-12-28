@@ -21,7 +21,9 @@ const localStorage = {
   setItem: (key, value) => storage.set(key, value),
 };
 const AUTO_REFRESH_KEY = 'mysearch_proxy_auto_refresh';
-const AUTO_REFRESH_INTERVAL_MS = 30000;
+const AUTO_REFRESH_INTERVAL_KEY = 'mysearch_proxy_auto_refresh_interval';
+const AUTO_REFRESH_INTERVAL_OPTIONS = [30, 60, 300];
+let autoRefreshIntervalSeconds = 30;
 let autoRefreshEnabled = false;
 let autoRefreshTimerId = 0;
 let autoRefreshInFlight = false;
@@ -70,10 +72,13 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 """
 
 FUNCTIONS = (
+    "autoRefreshIntervalLabel",
+    "autoRefreshIntervalMs",
     "autoRefreshButtonHtml",
     "renderAutoRefreshButtons",
     "runAutoRefreshTick",
     "setAutoRefresh",
+    "setAutoRefreshInterval",
     "toggleAutoRefresh",
 )
 
@@ -106,6 +111,38 @@ const on = autoRefreshButtonHtml();
 assert.ok(on.includes('aria-pressed="true"'));
 assert.ok(on.includes('auto-refresh-toggle is-active'));
 assert.ok(on.includes('>自动刷新中</span>'));
+assert.ok(off.includes('data-auto-refresh-interval'));
+assert.ok(off.includes('aria-label="自动刷新间隔"'));
+assert.ok(off.includes('<option value="30" selected>30 秒</option>'));
+assert.ok(off.includes('<option value="60">1 分钟</option>'));
+assert.ok(off.includes('<option value="300">5 分钟</option>'));
+assert.ok(off.includes('title="每 30 秒自动刷新一次；页面不可见时暂停"'));
+autoRefreshIntervalSeconds = 60;
+const custom = autoRefreshButtonHtml();
+assert.ok(custom.includes('<option value="60" selected>1 分钟</option>'));
+assert.ok(custom.includes('title="每 1 分钟自动刷新一次；页面不可见时暂停"'));
+""")
+
+    def test_interval_change_persists_restarts_timer_and_reports_toast(self) -> None:
+        self.run_console(r"""
+setAutoRefresh(true);
+assert.equal(intervals.length, 1);
+assert.equal(intervals[0].ms, 30000);
+setAutoRefreshInterval('60');
+assert.equal(autoRefreshIntervalSeconds, 60);
+assert.equal(storage.get(AUTO_REFRESH_INTERVAL_KEY), '60');
+assert.equal(intervals[0].cleared, true, 'old timer cleared');
+assert.equal(intervals.length, 2);
+assert.equal(intervals[1].ms, 60000, 'new timer uses selected interval');
+assert.deepEqual(toasts[toasts.length - 1], {message: '自动刷新间隔已设为每 1 分钟', type: 'success'});
+setAutoRefreshInterval('999');
+assert.equal(autoRefreshIntervalSeconds, 60, 'unsupported interval ignored');
+setAutoRefresh(false);
+setAutoRefreshInterval('300');
+assert.equal(intervals.length, 2, 'disabled auto-refresh does not start a timer');
+assert.equal(autoRefreshIntervalLabel(), '5 分钟');
+setAutoRefresh(true);
+assert.equal(intervals[intervals.length - 1].ms, 300000);
 """)
 
     def test_set_auto_refresh_persists_and_manages_single_timer(self) -> None:
@@ -184,12 +221,16 @@ assert.equal(refreshCalls, 2, 'disabled skips');
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertEqual(source.count("${autoRefreshButtonHtml()}"), 4, "overview / provider / social / mysearch Live Status boxes")
         self.assertIn("const AUTO_REFRESH_KEY = 'mysearch_proxy_auto_refresh';", source)
-        self.assertIn("const AUTO_REFRESH_INTERVAL_MS = 30000;", source)
+        self.assertIn("const AUTO_REFRESH_INTERVAL_KEY = 'mysearch_proxy_auto_refresh_interval';", source)
+        self.assertIn("const AUTO_REFRESH_INTERVAL_OPTIONS = [30, 60, 300];", source)
+        self.assertIn('data-auto-refresh-interval', source)
+        self.assertIn('onchange="setAutoRefreshInterval(this.value)"', source)
         self.assertIn("renderServiceShells();\nsetAutoRefresh(autoRefreshEnabled);", source)
         css = CSS.read_text(encoding="utf-8")
         self.assertIn(".service-tool-actions {", css)
         self.assertIn(".auto-refresh-toggle.is-active {", css)
         self.assertIn(".auto-refresh-toggle.is-active::before {", css)
+        self.assertIn(".auto-refresh-interval {", css)
 
 
 if __name__ == "__main__":

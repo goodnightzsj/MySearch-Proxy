@@ -1572,6 +1572,12 @@ button.hero-focus-stamp:disabled {
   background: var(--ok);
 }
 
+.auto-refresh-interval {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
 .service-body {
   padding: 20px;
   display: flex;

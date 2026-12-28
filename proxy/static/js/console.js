@@ -185,7 +185,16 @@ let usageTrendMode = (() => {
 })();
 // 自动刷新：每 30 秒强制刷新一次；页面不可见或未登录时跳过本次 tick。
 const AUTO_REFRESH_KEY = 'mysearch_proxy_auto_refresh';
-const AUTO_REFRESH_INTERVAL_MS = 30000;
+const AUTO_REFRESH_INTERVAL_KEY = 'mysearch_proxy_auto_refresh_interval';
+const AUTO_REFRESH_INTERVAL_OPTIONS = [30, 60, 300];
+let autoRefreshIntervalSeconds = (() => {
+  try {
+    const stored = Number(localStorage.getItem(AUTO_REFRESH_INTERVAL_KEY));
+    return AUTO_REFRESH_INTERVAL_OPTIONS.includes(stored) ? stored : 30;
+  } catch (error) {
+    return 30;
+  }
+})();
 let autoRefreshEnabled = (() => {
   try {
     return localStorage.getItem(AUTO_REFRESH_KEY) === '1';
@@ -433,8 +442,8 @@ function getCommandPaletteItems() {
   items.push({
     id: 'action-auto-refresh',
     group: '动作',
-    label: autoRefreshEnabled ? '关闭自动刷新' : '开启自动刷新（每 30 秒）',
-    hint: autoRefreshEnabled ? '当前：每 30 秒刷新一次' : '页面不可见时自动暂停',
+    label: autoRefreshEnabled ? '关闭自动刷新' : `开启自动刷新（每 ${autoRefreshIntervalLabel()}）`,
+    hint: autoRefreshEnabled ? `当前：每 ${autoRefreshIntervalLabel()}刷新一次` : '页面不可见时自动暂停',
     keywords: 'auto refresh live 自动刷新 定时 实时',
     run: () => toggleAutoRefresh(),
   });
@@ -6664,9 +6673,18 @@ function initBackToTop() {
   syncBackToTop();
 }
 
+function autoRefreshIntervalLabel(seconds = autoRefreshIntervalSeconds) {
+  return seconds >= 60 ? `${seconds / 60} 分钟` : `${seconds} 秒`;
+}
+
+function autoRefreshIntervalMs() {
+  return autoRefreshIntervalSeconds * 1000;
+}
+
 function autoRefreshButtonHtml() {
   const active = autoRefreshEnabled;
-  return `<button class="btn btn-soft auto-refresh-toggle${active ? ' is-active' : ''}" type="button" data-auto-refresh-toggle onclick="toggleAutoRefresh()" aria-pressed="${active}" title="每 30 秒自动刷新一次；页面不可见时暂停"><span data-auto-refresh-label>${active ? '自动刷新中' : '自动刷新'}</span></button>`;
+  const intervalOptions = AUTO_REFRESH_INTERVAL_OPTIONS.map((seconds) => `<option value="${seconds}"${seconds === autoRefreshIntervalSeconds ? ' selected' : ''}>${autoRefreshIntervalLabel(seconds)}</option>`).join('');
+  return `<button class="btn btn-soft auto-refresh-toggle${active ? ' is-active' : ''}" type="button" data-auto-refresh-toggle onclick="toggleAutoRefresh()" aria-pressed="${active}" title="每 ${autoRefreshIntervalLabel()}自动刷新一次；页面不可见时暂停"><span data-auto-refresh-label>${active ? '自动刷新中' : '自动刷新'}</span></button><select class="auto-refresh-interval" data-auto-refresh-interval aria-label="自动刷新间隔" onchange="setAutoRefreshInterval(this.value)" title="自动刷新间隔">${intervalOptions}</select>`;
 }
 
 function renderAutoRefreshButtons() {
@@ -6675,6 +6693,9 @@ function renderAutoRefreshButtons() {
     button.classList.toggle('is-active', autoRefreshEnabled);
     const label = button.querySelector('[data-auto-refresh-label]');
     if (label) label.textContent = autoRefreshEnabled ? '自动刷新中' : '自动刷新';
+  });
+  document.querySelectorAll('[data-auto-refresh-interval]').forEach((select) => {
+    select.value = String(autoRefreshIntervalSeconds);
   });
 }
 
@@ -6696,7 +6717,7 @@ function setAutoRefresh(enabled) {
     // localStorage 不可用时只保留本次会话选择。
   }
   if (autoRefreshEnabled && !autoRefreshTimerId) {
-    autoRefreshTimerId = window.setInterval(runAutoRefreshTick, AUTO_REFRESH_INTERVAL_MS);
+    autoRefreshTimerId = window.setInterval(runAutoRefreshTick, autoRefreshIntervalMs());
   } else if (!autoRefreshEnabled && autoRefreshTimerId) {
     window.clearInterval(autoRefreshTimerId);
     autoRefreshTimerId = 0;
@@ -6704,9 +6725,26 @@ function setAutoRefresh(enabled) {
   renderAutoRefreshButtons();
 }
 
+function setAutoRefreshInterval(value) {
+  const seconds = Number(value);
+  if (!AUTO_REFRESH_INTERVAL_OPTIONS.includes(seconds)) return;
+  autoRefreshIntervalSeconds = seconds;
+  try {
+    localStorage.setItem(AUTO_REFRESH_INTERVAL_KEY, String(seconds));
+  } catch (error) {
+    // localStorage 不可用时只保留本次会话选择。
+  }
+  if (autoRefreshEnabled && autoRefreshTimerId) {
+    window.clearInterval(autoRefreshTimerId);
+    autoRefreshTimerId = window.setInterval(runAutoRefreshTick, autoRefreshIntervalMs());
+  }
+  renderAutoRefreshButtons();
+  showToast(`自动刷新间隔已设为每 ${autoRefreshIntervalLabel()}`, 'success');
+}
+
 function toggleAutoRefresh() {
   setAutoRefresh(!autoRefreshEnabled);
-  showToast(autoRefreshEnabled ? '已开启自动刷新（每 30 秒）' : '已关闭自动刷新', 'success');
+  showToast(autoRefreshEnabled ? `已开启自动刷新（每 ${autoRefreshIntervalLabel()}）` : '已关闭自动刷新', 'success');
 }
 
 async function refreshAfterMutation(message, options) {
@@ -6915,7 +6953,7 @@ async function syncUsage(service, force, button) {
 // 重置界面偏好：只清本机浏览器里的界面偏好，不动密码、Token 与 Key；随后重载页面让偏好回到默认。
 function resetUiPreferences(button) {
   const keys = [
-    THEME_KEY, TREND_DAYS_KEY, TREND_MODE_KEY, USAGE_MIX_MODE_KEY, USAGE_MIX_HOURS_KEY, AUTO_REFRESH_KEY, PALETTE_RECENT_KEY, ACTIVE_SERVICE_KEY,
+    THEME_KEY, TREND_DAYS_KEY, TREND_MODE_KEY, USAGE_MIX_MODE_KEY, USAGE_MIX_HOURS_KEY, AUTO_REFRESH_KEY, AUTO_REFRESH_INTERVAL_KEY, PALETTE_RECENT_KEY, ACTIVE_SERVICE_KEY,
   ];
   try {
     keys.forEach((key) => localStorage.removeItem(key));

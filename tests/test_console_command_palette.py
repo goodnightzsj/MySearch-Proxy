@@ -59,6 +59,7 @@ const PALETTE_RECENT_KEY = 'mysearch_proxy_palette_recent';
 const PALETTE_RECENT_LIMIT = 5;
 let PAGE_KIND = 'console';
 let activeTheme = 'light';
+let autoRefreshIntervalSeconds = 30;
 let autoRefreshEnabled = false;
 let usageTrendMode = 'daily';
 const setUsageTrendMode = mode => { calls.push(['setUsageTrendMode', mode]); usageTrendMode = mode; };
@@ -88,6 +89,7 @@ const copyMySearchEnv = button => { calls.push(['copyMySearchEnv', button]); ret
 
 FUNCTIONS = (
     "isShellVisible",
+    "autoRefreshIntervalLabel",
     "getServiceDisplayLabel",
     "getCommandPaletteItems",
     "getRecentPaletteIds",
@@ -201,6 +203,9 @@ const autoItem = getCommandPaletteItems().find(item => item.id === 'action-auto-
 assert.equal(autoItem.label, '关闭自动刷新');
 assert.ok(autoItem.hint.includes('每 30 秒'));
 autoRefreshEnabled = false;
+autoRefreshIntervalSeconds = 60;
+assert.equal(getCommandPaletteItems().find(item => item.id === 'action-auto-refresh').label, '开启自动刷新（每 1 分钟）');
+autoRefreshIntervalSeconds = 30;
 assert.equal(byId['action-trend-mode'].label, '切换用量趋势为 24 小时');
 calls.length = 0;
 byId['action-trend-mode'].run();
