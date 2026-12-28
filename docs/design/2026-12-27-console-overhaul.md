@@ -1926,3 +1926,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `rate_limited` 单元格 → `usageLogsState.reason` 与下拉为 `rate_limited`、`q` 与搜索框保持空、请求与 hash 含
   `reason=rate_limited`、可见行原因一致）。
 - 资源版本 `?v=console-redesign-77`。
+
+## 86. 第八十五轮（2026-12-29 清晨）：生产 QA v71（导出对齐 / Token 最近调用 / 端点 chip / 精确原因下钻）
+
+- 生产 QA（`raw/prod_qa_r85.py`，v71）：200 状态 → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+  新增断言：失败原因单元格下钻后 `usageLogsState.reason` 与 `#usage-logs-reason` 下拉一致、`q` 与搜索框保持空，导出链接含
+  `reason=`；Token 详情抽屉 `#token-recent-calls` 加载完成（≤5 行或空态文案，含 `token-recent-calls` 布局检查）；总览
+  `#recent-usage-overview .recent-usage-endpoint` chip 的 onclick 含 `openUsageLogs({ service: 'all', endpoint:` 与
+  `result: 'all'`，点击后弹层 `endpoint` 等于 chip、`result=all`，随后关闭；其余沿用 v70（每页条数、失败原因下拉与深链、
+  复制链接、自动刷新间隔、备份列表、最近调用行端点/原因下钻、失败原因 chip 下钻）。
+- 无代码改动；资源版本保持 `?v=console-redesign-77`。
