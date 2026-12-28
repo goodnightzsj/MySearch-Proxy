@@ -5459,7 +5459,7 @@ function renderRecentUsage(service, recent) {
       ? recent.top_endpoints.filter((item) => item && item.endpoint)
       : [];
     if (endpoints.length) {
-      endpointHtml = `<div class="recent-usage-endpoints">${endpoints.map((item) => `<span class="recent-usage-endpoint"><span class="mono">${escapeHtml(item.endpoint)}</span><b>×${fmtNum(item.count)}</b></span>`).join('')}</div>`;
+      endpointHtml = `<div class="recent-usage-endpoints">${endpoints.map((item) => `<button type="button" class="recent-usage-endpoint" title="在调用日志中按此端点筛选" onclick="openUsageLogs({ service: '${escapeHtml(exportService)}', endpoint: ${escapeHtml(JSON.stringify(String(item.endpoint)))}, result: 'all' })"><span class="mono">${escapeHtml(item.endpoint)}</span><b>×${fmtNum(item.count)}</b></button>`).join('')}</div>`;
     }
   }
   const summaryHtml = summaryParts.length

@@ -129,8 +129,12 @@ assert.ok(html.includes('p50 <b>420</b> ms'));
 assert.ok(html.includes('p95 <b>1,850</b> ms'));
 assert.ok(html.includes('class="recent-usage-summary"'));
 assert.ok(html.includes('recent-usage-endpoint'));
+assert.equal((html.match(/<button type="button" class="recent-usage-endpoint"/g) || []).length, 2, 'endpoint chips are log drill buttons');
+assert.ok(html.includes("openUsageLogs({ service: 'tavily', endpoint: &quot;/api/search&quot;, result: 'all' })"), 'endpoint chip keeps card service scope');
+assert.ok(html.includes('title="在调用日志中按此端点筛选"'));
 assert.ok(html.includes('×250') && html.includes('×3'));
 assert.ok(!html.includes('<b>x</b>') && html.includes('&lt;b&gt;x&lt;/b&gt;'), 'endpoint labels are escaped');
+assert.ok(html.includes('endpoint: &quot;&lt;b&gt;x&lt;/b&gt;&quot;'), 'endpoint chip value is JSON+HTML escaped');
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
 
 renderRecentUsage('tavily', {hours: 168,

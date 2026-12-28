@@ -1902,3 +1902,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   预览（打开 firecrawl Token #3 抽屉后请求 `token_id=3&sort=newest&page=1&page_size=5`，列表显示 5 行；切换同服务另一
   Token 后请求带新 id 且无 pageerror；390 宽无横向溢出）。
 - 资源版本 `?v=console-redesign-75`。
+
+## 84. 第八十三轮（2026-12-29 清晨）：最近调用端点 chip 点击下钻调用日志
+
+- 前端：`renderRecentUsage` 汇总条端点 chip（`.recent-usage-endpoint`）由 `<span>` 改为
+  `<button type="button" class="recent-usage-endpoint" title="在调用日志中按此端点筛选" onclick="openUsageLogs({ service:
+  <exportService>, endpoint: <端点>, result: 'all' })">`（端点值 `JSON.stringify` + `escapeHtml` 双转义；总览 `all`、provider /
+  social / `/mysearch` 沿用各自范围）；CSS 为按钮 chip 补 `font-family: inherit; cursor: pointer` 与 hover / focus-visible 态。
+- 测试：`tests/test_console_recent_usage.py` 更新端点 chip 断言（按钮数 2、onclick 范围与参数、title、XSS 双转义）；
+  全量 **Ran 1626 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查
+  预览（总览卡 `/api/search` 端点 chip 点击 → 弹层 `service=all` / `endpoint=/api/search` / `result=all`、hash 含
+  `endpoint=%2Fapi%2Fsearch`、可见行端点一致、Esc 恢复 `#/overview`）。
+- 资源版本 `?v=console-redesign-76`。
