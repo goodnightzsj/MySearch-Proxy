@@ -1567,9 +1567,11 @@ async function loadRequestDiagnostics(service) {
   setStatus('diagnostics-status', '正在读取请求诊断...');
   try {
     const hours = document.getElementById('diagnostics-hours').value || '24';
+    const requestedLimit = Number(document.getElementById('diagnostics-limit')?.value);
+    const limit = [20, 50, 100].includes(requestedLimit) ? requestedLimit : 20;
     const outcome = document.getElementById('diagnostics-outcome').value || '';
     const keyword = (document.getElementById('diagnostics-q')?.value || '').trim();
-    const payload = await api('GET', `/api/diagnostics?service=${encodeURIComponent(service)}&hours=${encodeURIComponent(hours)}&limit=20${outcome ? `&outcome=${encodeURIComponent(outcome)}` : ''}${keyword ? `&q=${encodeURIComponent(keyword)}` : ''}`);
+    const payload = await api('GET', `/api/diagnostics?service=${encodeURIComponent(service)}&hours=${encodeURIComponent(hours)}&limit=${limit}${outcome ? `&outcome=${encodeURIComponent(outcome)}` : ''}${keyword ? `&q=${encodeURIComponent(keyword)}` : ''}`);
     if (generation !== diagnosticsLoadGeneration) return;
     content.innerHTML = renderRequestDiagnostics(payload);
     setStatus('diagnostics-status', '诊断已更新。');
@@ -1610,6 +1612,9 @@ async function openRequestDiagnostics() {
       </select></label>
       <label for="diagnostics-outcome">逻辑请求结果<select id="diagnostics-outcome" onchange="loadRequestDiagnostics('${service}')">
         <option value="">全部结果</option><option value="success">成功 · success</option><option value="empty">空结果 · empty</option><option value="degraded">降级 · degraded</option><option value="unavailable">不可用 · unavailable</option><option value="error">失败 · error</option><option value="deadline">超时 · deadline</option><option value="cancelled">取消 · cancelled</option>
+      </select></label>
+      <label for="diagnostics-limit">显示条数<select id="diagnostics-limit" onchange="loadRequestDiagnostics('${service}')">
+        <option value="20" selected>20 条</option><option value="50">50 条</option><option value="100">100 条</option>
       </select></label>
       <label for="diagnostics-q">关键字（tool / request_id / 失败原因）<input id="diagnostics-q" type="search" placeholder="回车筛选，如 search / rate_limited" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadRequestDiagnostics('${service}'); }"></label>
     </div><div id="diagnostics-status" class="settings-status" role="status" aria-live="polite" aria-atomic="true"></div><div id="diagnostics-content" class="drawer-section-body"></div>`,

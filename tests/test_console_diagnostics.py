@@ -164,6 +164,14 @@ const body = node('detail-drawer-body').innerHTML;
 assert.ok(body.includes('id="diagnostics-q"'), 'drawer exposes keyword input');
 assert.ok(body.includes("event.key === 'Enter'"), 'Enter triggers reload');
 assert.ok(body.includes('关键字（tool / request_id / 失败原因）'));
+assert.ok(body.includes('id="diagnostics-limit"'), 'drawer exposes limit select');
+assert.ok(body.includes('<option value="100">100 条</option>'), 'drawer exposes 100-row option');
+node('diagnostics-limit').value = '50';
+await loadRequestDiagnostics('exa');
+assert.ok(calls.at(-1)[1].includes('limit=50'), 'limit select reaches server');
+node('diagnostics-limit').value = '999';
+await loadRequestDiagnostics('exa');
+assert.ok(calls.at(-1)[1].includes('limit=20'), 'unsupported limit falls back to 20');
 assert.ok(body.includes('<option value="720">近 30 天</option>'), 'drawer exposes 30-day range');
 """)
 

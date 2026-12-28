@@ -2058,3 +2058,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   「近 30 天」（`hours=720`：后端校验 `1..720`、前端下拉选项、失败日志透传），测试 **Ran 1630 tests OK**，部署 `9e149fa`
   （见 `raw/deploy-9e149fa.md`）；r94 生产 QA v74（212 状态 0 问题 0 pageerror）与 docs 收尾。最终生产 revision 见
   `raw/deploy-*.md`。
+
+## 97. 第九十五轮（2026-12-29 清晨）：请求诊断显示条数可选（20 / 50 / 100）
+
+- 前端：`loadRequestDiagnostics` 读取 `#diagnostics-limit` 并在 `[20, 50, 100]` 内取值（非法 / 缺失回退 20），请求
+  `/api/diagnostics?...&limit=<n>`；`openRequestDiagnostics` 抽屉表单新增「显示条数」下拉（20 条默认 / 50 条 / 100 条，
+  onchange 重载）。
+- 测试：`tests/test_console_diagnostics.py` 断言抽屉含 `#diagnostics-limit` 与 100 条选项，选 50 时请求 `limit=50`，非法值回退
+  `limit=20`；全量 **Ran 1630 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；
+  Playwright 走查预览与生产（3 个条数选项；选 50 请求 `limit=50` 状态「诊断已更新。」；选 100 请求 `limit=100`；重开抽屉默认 20）。
+- 资源版本 `?v=console-redesign-83`。
