@@ -2043,3 +2043,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   预览（4 个时间选项；选近 30 天请求 `hours=720` 状态「诊断已更新。」；`/api/diagnostics?hours=720` 200 / `721` 400；
   失败日志 → hash `#/logs?hours=720&service=all&result=failed`）。
 - 资源版本 `?v=console-redesign-82`。
+
+## 95. 第九十四轮（2026-12-29 清晨）：生产 QA v74（诊断近 30 天）
+
+- 生产 QA（`raw/prod_qa_r91.py`，v74）：212 状态 → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+  新增断言：诊断抽屉 `#diagnostics-hours` 选项为 `["1", "24", "168", "720"]`；选择 `720` 后请求 `hours=720`、状态
+  「诊断已更新。」、下拉保持 `720`（随后恢复 `24` 再走失败日志断言）；其余沿用 v73（诊断分布标签、失败日志、Token 最近调用
+  端点下钻、每页条数、导出 reason、精确原因下钻、失败原因 chip、备份列表、自动刷新间隔等）。
+- 无代码改动；资源版本保持 `?v=console-redesign-82`。
+
+## 96. 窗口补充（r93–r94）
+
+- 本窗口（2026-12-29 05:04–09:04）实际完成十三轮（r81–r93）另加收尾 docs（r92 §93 与 r94 §95）。r93 请求诊断时间范围新增
+  「近 30 天」（`hours=720`：后端校验 `1..720`、前端下拉选项、失败日志透传），测试 **Ran 1630 tests OK**，部署 `9e149fa`
+  （见 `raw/deploy-9e149fa.md`）；r94 生产 QA v74（212 状态 0 问题 0 pageerror）与 docs 收尾。最终生产 revision 见
+  `raw/deploy-*.md`。
