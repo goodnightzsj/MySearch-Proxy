@@ -1863,3 +1863,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `page_size=100`、摘要「每页 100 条」、100 行、hash 含 `page_size=100`；冷深链 `#/logs?hours=720&result=failed&page_size=100`
   还原下拉与状态；重置回 50 且 hash 去掉 `page_size`）。
 - 资源版本 `?v=console-redesign-73`。
+
+## 81. 第八十轮（2026-12-29 凌晨）：生产 QA v70（每页条数）与窗口补充
+
+- 生产 QA（`raw/prod_qa_r80.py`，v70）：196 状态（v69 的 192 态 + 调用日志每页 100 条 4 态 = 2 宽度 × 2 主题）→ 0 溢出、
+  0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。新增断言：`#usage-logs-page-size` 选项为 `50/100`；选 100
+  后 `usageLogsState.pageSize=100`、下拉值 100、摘要含「每页 100 条」、hash 含 `page_size=100`；重置后 `pageSize=50`、
+  下拉 50、hash 不含 `page_size`。
+- 窗口补充：第七十九轮（`6acb6bd`，调用日志每页条数 50 / 100）在本窗口收尾后追加并部署，生产 revision 序列续为
+  `a7bb641 → 6acb6bd`（窗口合计十三轮 r66–r79，另两轮收尾 docs r78/r80）；资源版本 `?v=console-redesign-73`。
+- 最终状态：`main` = `6acb6bd` + 本轮 docs；全量 **Ran 1622 tests OK**；`ui_sweep.py` 150/150；生产 QA v70 196 状态
+  0 问题 0 pageerror；生产 `mysearch-stack` revision 本轮 docs 提交（见 `raw/deploy-*.md`）、restart0。
