@@ -1888,3 +1888,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（`reason=rate_limited` 时导出链接带 `days=30&service=all&result=failed&reason=rate_limited`，实际 fetch
   CSV 200 且每行均含该原因；再下钻端点后链接追加 `endpoint=%2Fapi%2Fsearch`，CSV 每行同时含端点与原因）。
 - 资源版本 `?v=console-redesign-74`。
+
+## 83. 第八十二轮（2026-12-29 清晨）：Token 详情抽屉「最近调用」区块
+
+- 前端：`openTokenDetail` 新增 `drawerSection('最近调用', '<div id="token-recent-calls">…</div>')`，打开抽屉后调用
+  `loadTokenRecentCalls(token.id)` 异步读取 `GET /api/usage/logs?hours=168&service=all&token_id=<id>&sort=newest&page=1&page_size=5`；
+  `renderTokenRecentCalls` 渲染最多 5 条（时间 / 端点 / 结果徽标 / 耗时 / 失败原因，空字段用 `—` / 未同步占位，空列表显示
+  「近 7 天没有该 Token 的调用记录」）；`tokenRecentGeneration` 代际守卫丢弃过期响应（快速切换 Token 时只保留最新抽屉结果）；
+  失败显示「读取最近调用失败，请重试。」，401 留给登出路径；CSS `.token-recent-list` / `.token-recent-row`（四列 grid +
+  原因整行，端点省略号）。
+- 测试：新增 `tests/test_console_token_recent.py`（3 项：渲染 / 空态 / XSS、请求路径与代际守卫 / 失败与 401、抽屉与样式接线）；
+  全量 **Ran 1626 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查
+  预览（打开 firecrawl Token #3 抽屉后请求 `token_id=3&sort=newest&page=1&page_size=5`，列表显示 5 行；切换同服务另一
+  Token 后请求带新 id 且无 pageerror；390 宽无横向溢出）。
+- 资源版本 `?v=console-redesign-75`。

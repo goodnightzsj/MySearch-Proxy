@@ -2944,6 +2944,34 @@ body.theme-dark .usage-logs-dialog {
   padding: 4px 8px;
   font-size: 12px;
 }
+
+.token-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.token-recent-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.token-recent-endpoint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.token-recent-reason {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
 .usage-logs-pager span { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .usage-logs-pager .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
 

@@ -1,0 +1,120 @@
+"""Token 详情抽屉「最近调用」列表（renderTokenRecentCalls / loadTokenRecentCalls）回归测试。"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CONSOLE = REPO_ROOT / "proxy/static/js/console.js"
+CSS = REPO_ROOT / "proxy/static/css/console.css"
+
+HARNESS = r"""
+const assert = require('node:assert/strict');
+const elements = {};
+function makeEl(id) {
+  return {id, innerHTML: '', textContent: ''};
+}
+elements['token-recent-calls'] = makeEl('token-recent-calls');
+const document = {getElementById: id => elements[id] || null};
+const fmtNum = value => Number(value ?? 0).toLocaleString('en-US');
+const escapeHtml = value => String(value ?? '')
+  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+const formatTime = iso => (iso ? `T(${iso})` : '未同步');
+const apiCalls = [];
+const apiPayloads = [];
+async function api(method, path) {
+  apiCalls.push([method, path]);
+  if (!apiPayloads.length) throw new Error('no payload queued');
+  const next = apiPayloads.shift();
+  if (next instanceof Error) throw next;
+  return next;
+}
+let tokenRecentGeneration = 0;
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+"""
+
+FUNCTIONS = ("renderTokenRecentCalls", "loadTokenRecentCalls")
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
+class ConsoleTokenRecentCallsTests(unittest.TestCase):
+    def run_console(self, scenario: str) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        parts = [HARNESS]
+        for name in FUNCTIONS:
+            match = re.search(rf"^(?:async )?function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            parts.append(source[start:end])
+        parts.append("(async () => {\n" + scenario + "\n})().catch(error => { console.error(error); process.exitCode = 1; });")
+        result = subprocess.run(["node"], input="\n".join(parts), text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_render_rows_and_empty_state(self) -> None:
+        self.run_console(r"""
+renderTokenRecentCalls({rows: [
+  {id: 2, endpoint: '/api/search', success: false, latency_ms: 880, created_at: '2026-12-29T01:00:00Z', failure_reason: 'rate_limited'},
+  {id: 1, endpoint: '/api/extract', success: true, latency_ms: 120, created_at: '2026-12-29T00:00:00Z', failure_reason: ''},
+  {id: 3, endpoint: '<img src=x>', success: true, latency_ms: null, created_at: '', failure_reason: ''},
+]});
+const html = elements['token-recent-calls'].innerHTML;
+assert.ok(html.includes('token-recent-list'));
+assert.equal((html.match(/class="token-recent-row"/g) || []).length, 3);
+assert.ok(html.includes('rate_limited') && html.includes('880 ms'));
+assert.ok(html.includes('recent-usage-status is-fail">失败'));
+assert.ok(html.includes('recent-usage-status is-ok">成功'));
+assert.ok(html.includes('T(2026-12-29T01:00:00Z)'));
+assert.ok(html.includes('—'), 'missing latency uses placeholder');
+assert.ok(html.includes('未同步'), 'missing time uses placeholder');
+assert.ok(!html.includes('<img src=x>') && html.includes('&lt;img src=x&gt;'));
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+assert.equal((html.match(/token-recent-reason/g) || []).length, 1, 'only failed rows render a reason line');
+
+renderTokenRecentCalls({rows: []});
+assert.ok(elements['token-recent-calls'].innerHTML.includes('近 7 天没有该 Token 的调用记录'));
+renderTokenRecentCalls(null);
+assert.ok(elements['token-recent-calls'].innerHTML.includes('近 7 天没有该 Token 的调用记录'));
+""")
+
+    def test_load_fetches_token_scope_and_guards_stale_generation(self) -> None:
+        self.run_console(r"""
+apiPayloads.push({rows: [{id: 1, endpoint: '/old', success: true, latency_ms: 10, created_at: '', failure_reason: ''}]});
+apiPayloads.push({rows: [{id: 2, endpoint: '/new', success: true, latency_ms: 20, created_at: '', failure_reason: ''}]});
+const first = loadTokenRecentCalls(7);
+const second = loadTokenRecentCalls(9);
+await Promise.all([first, second]);
+assert.deepEqual(apiCalls[0], ['GET', '/api/usage/logs?hours=168&service=all&token_id=7&sort=newest&page=1&page_size=5']);
+assert.deepEqual(apiCalls[1], ['GET', '/api/usage/logs?hours=168&service=all&token_id=9&sort=newest&page=1&page_size=5']);
+const html = elements['token-recent-calls'].innerHTML;
+assert.ok(html.includes('/new'), 'latest drawer request wins');
+assert.ok(!html.includes('/old'), 'stale response is discarded');
+
+apiPayloads.push(new Error('boom'));
+await loadTokenRecentCalls(11);
+assert.ok(elements['token-recent-calls'].innerHTML.includes('读取最近调用失败，请重试。'));
+
+apiPayloads.push(new Error('Unauthorized'));
+await loadTokenRecentCalls(12);
+assert.ok(elements['token-recent-calls'].innerHTML.includes('正在读取最近调用'), '401 leaves the loading hint for the logout path');
+""")
+
+    def test_drawer_wiring_and_styles(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        self.assertIn('drawerSection(\'最近调用\', `<div id="token-recent-calls" class="token-recent-calls">', source)
+        self.assertIn("loadTokenRecentCalls(token.id);", source)
+        self.assertIn("/api/usage/logs?hours=168&service=all&token_id=${encodeURIComponent(tokenId)}&sort=newest&page=1&page_size=5", source)
+        css = CSS.read_text(encoding="utf-8")
+        self.assertIn(".token-recent-list {", css)
+        self.assertIn(".token-recent-row {", css)
+        self.assertIn(".token-recent-reason {", css)
+
+
+if __name__ == "__main__":
+    unittest.main()

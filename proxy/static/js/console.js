@@ -6476,6 +6476,7 @@ function openTokenDetail(service, tokenId) {
         </div>
       `),
       drawerSection('配额策略', renderTokenQuota(token)),
+      drawerSection('最近调用', `<div id="token-recent-calls" class="token-recent-calls"><p class="hint">正在读取最近调用…</p></div>`),
       drawerSection('代理统计', `
         <div class="drawer-grid drawer-grid-compact">
           <div class="drawer-inline-card"><span>今日总调用</span><strong>${fmtNum(Number(stats.today_success || 0) + Number(stats.today_failed || 0))}</strong></div>
@@ -6494,6 +6495,46 @@ function openTokenDetail(service, tokenId) {
       `, 'danger'),
     ].join(''),
   });
+  loadTokenRecentCalls(token.id);
+}
+
+let tokenRecentGeneration = 0;
+
+function renderTokenRecentCalls(payload) {
+  const container = document.getElementById('token-recent-calls');
+  if (!container) return;
+  const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+  if (!rows.length) {
+    container.innerHTML = '<p class="hint">近 7 天没有该 Token 的调用记录。</p>';
+    return;
+  }
+  container.innerHTML = `<div class="token-recent-list">${rows.map((row) => {
+    const ok = row.success === true || row.success === 1;
+    const latency = typeof row.latency_ms === 'number' && Number.isFinite(row.latency_ms) ? `${fmtNum(row.latency_ms)} ms` : '—';
+    const reason = row.failure_reason ? `<span class="mono token-recent-reason">${escapeHtml(row.failure_reason)}</span>` : '';
+    return `<div class="token-recent-row">
+      <span class="mono">${escapeHtml(formatTime(row.created_at))}</span>
+      <span class="mono token-recent-endpoint">${escapeHtml(row.endpoint || '—')}</span>
+      <span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span>
+      <span>${latency}</span>
+      ${reason}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+async function loadTokenRecentCalls(tokenId) {
+  const generation = ++tokenRecentGeneration;
+  const container = document.getElementById('token-recent-calls');
+  if (container) container.innerHTML = '<p class="hint">正在读取最近调用…</p>';
+  try {
+    const payload = await api('GET', `/api/usage/logs?hours=168&service=all&token_id=${encodeURIComponent(tokenId)}&sort=newest&page=1&page_size=5`);
+    if (generation !== tokenRecentGeneration) return;
+    renderTokenRecentCalls(payload);
+  } catch (error) {
+    if (generation !== tokenRecentGeneration || error.message === 'Unauthorized') return;
+    const target = document.getElementById('token-recent-calls');
+    if (target) target.innerHTML = '<p class="hint danger">读取最近调用失败，请重试。</p>';
+  }
 }
 
 function openKeyDetail(service, keyId) {
