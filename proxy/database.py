@@ -1799,7 +1799,7 @@ def get_token_breakdown(hours=168, limit=5, token_ids=None):
     }
 
 
-def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None):
+def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, reason=None, token_id=None, endpoint=None):
     """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
 
     只返回对账需要的字段，不含任何凭证、请求内容或上游响应；token 只带名称。
@@ -1807,7 +1807,9 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None):
     endpoint="social/search"；"mysearch" 取 token 属于 mysearch 通用 Token 的记录
     （与接入台最近调用同口径）；None / "all" 不过滤。result: None/""/"all" 全部，
     "success" 只取成功，"failed" 只取失败。q 为可选子串，不区分大小写按字面匹配
-    endpoint 或 failure_reason（与 get_usage_logs_page 同口径）。
+    endpoint 或 failure_reason（与 get_usage_logs_page 同口径）。reason 精确匹配
+    failure_reason；token_id 精确过滤某个 Token；endpoint 精确过滤某个端点
+    （三者可与其余过滤组合，与 get_usage_logs_page 一致）。
     返回 {"days", "since", "rows": [...]}，最多 limit 行。
     """
     days = max(1, min(int(days), 90))
@@ -1837,6 +1839,17 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None):
         pattern = _usage_logs_like_pattern(keyword)
         filters.append("(COALESCE(u.failure_reason, '') LIKE ? ESCAPE '\\' OR COALESCE(u.endpoint, '') LIKE ? ESCAPE '\\')")
         params.extend([pattern, pattern])
+    reason_filter = str(reason or "").strip()
+    if reason_filter:
+        filters.append("u.failure_reason = ?")
+        params.append(reason_filter)
+    if token_id is not None:
+        filters.append("u.token_id = ?")
+        params.append(int(token_id))
+    endpoint_filter = str(endpoint or "").strip()
+    if endpoint_filter:
+        filters.append("u.endpoint = ?")
+        params.append(endpoint_filter)
     conn = get_conn()
     rows = conn.execute(
         "SELECT u.id, strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at, u.service, u.endpoint,"

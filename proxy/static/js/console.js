@@ -5752,7 +5752,10 @@ function renderUsageLogs(payload) {
     exportParams.set('days', String(days));
     exportParams.set('service', payload?.service || 'all');
     if (payload?.result && payload.result !== 'all') exportParams.set('result', payload.result);
+    if (payload?.reason) exportParams.set('reason', payload.reason);
     if (payload?.q) exportParams.set('q', payload.q);
+    if (payload?.token_id !== null && payload?.token_id !== undefined) exportParams.set('token_id', String(payload.token_id));
+    if (payload?.endpoint) exportParams.set('endpoint', payload.endpoint);
     exportLink.href = `/api/usage/export.csv?${exportParams.toString()}`;
   }
   if (!rows.length) {

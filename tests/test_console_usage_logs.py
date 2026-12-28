@@ -504,6 +504,11 @@ assert.equal(elements['usage-logs-page-size'].value, '100');
 assert.ok(apiCalls[apiCalls.length - 1][1].includes('page_size=100'), apiCalls[apiCalls.length - 1][1]);
 assert.equal(window.location.hash, '#/logs?hours=168&service=all&result=all&page_size=100');
 
+apiPayloads.push({hours: 168, total: 3, page: 1, page_size: 50, pages: 1, service: 'all', result: 'failed', reason: 'rate_limited', q: '', sort: 'newest', token_id: 7, endpoint: '/api/search', rows: []});
+openUsageLogs({ result: 'failed', reason: 'rate_limited', tokenId: 7, endpoint: '/api/search' });
+await flush();
+assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=7&service=all&result=failed&reason=rate_limited&token_id=7&endpoint=%2Fapi%2Fsearch', 'export mirrors reason/token/endpoint filters');
+
 apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
 resetUsageLogsFilters();
 await flush();

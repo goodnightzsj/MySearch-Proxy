@@ -124,6 +124,31 @@ class ExportUsageLogsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.export_usage_logs(days=7, result="weird")
 
+    def test_export_reason_token_and_endpoint_filters(self) -> None:
+        token = self.db.create_token("bot", service="tavily")
+        self._log("tavily", 0, self.now - timedelta(hours=4), endpoint="/api/search", latency=100,
+                  failure_reason="rate_limited", token_id=token["id"])
+        self._log("tavily", 0, self.now - timedelta(hours=3), endpoint="/api/search", latency=100,
+                  failure_reason="rate_limited")
+        self._log("tavily", 0, self.now - timedelta(hours=2), endpoint="/api/extract", latency=100,
+                  failure_reason="upstream_error", token_id=token["id"])
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="/api/search", latency=100,
+                  token_id=token["id"])
+
+        by_reason = self.db.export_usage_logs(days=7, reason="rate_limited")
+        self.assertEqual(len(by_reason["rows"]), 2)
+        self.assertEqual({row["failure_reason"] for row in by_reason["rows"]}, {"rate_limited"})
+        self.assertEqual(self.db.export_usage_logs(days=7, reason="rate")["rows"], [], "reason is an exact match")
+        by_token = self.db.export_usage_logs(days=7, token_id=token["id"])
+        self.assertEqual(len(by_token["rows"]), 3)
+        self.assertEqual({row["token_id"] for row in by_token["rows"]}, {token["id"]})
+        by_endpoint = self.db.export_usage_logs(days=7, endpoint="/api/extract")
+        self.assertEqual([row["failure_reason"] for row in by_endpoint["rows"]], ["upstream_error"])
+        combined = self.db.export_usage_logs(days=7, reason="rate_limited", token_id=token["id"], result="failed")
+        self.assertEqual(len(combined["rows"]), 1)
+        self.assertEqual(combined["rows"][0]["token_id"], token["id"])
+        self.assertEqual(self.db.export_usage_logs(days=7, endpoint="/api/search", result="success")["rows"][0]["endpoint"], "/api/search")
+
     def test_export_days_window_includes_whole_days(self) -> None:
         self._log("tavily", 1, self.now, endpoint="search")
         self._log("tavily", 1, self.now - timedelta(days=1), endpoint="extract")
@@ -242,6 +267,15 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         searched = await self._get("/api/usage/export.csv?days=7&q=extract", headers)
         rows = list(csv.reader(io.StringIO(searched.text.lstrip("\ufeff"))))
         self.assertEqual([row[3] for row in rows[1:]], ["extract"])
+        by_reason = await self._get("/api/usage/export.csv?days=7&reason=rate_limited", headers)
+        rows = list(csv.reader(io.StringIO(by_reason.text.lstrip("\ufeff"))))
+        self.assertEqual([row[6] for row in rows[1:]], ["rate_limited"])
+        by_endpoint = await self._get("/api/usage/export.csv?days=7&endpoint=extract", headers)
+        rows = list(csv.reader(io.StringIO(by_endpoint.text.lstrip("\ufeff"))))
+        self.assertEqual([row[3] for row in rows[1:]], ["extract"])
+        by_token = await self._get("/api/usage/export.csv?days=7&token_id=999", headers)
+        rows = list(csv.reader(io.StringIO(by_token.text.lstrip("\ufeff"))))
+        self.assertEqual(len(rows), 1, 'unknown token_id yields header only')
 
     async def test_mysearch_scope_exports_only_mysearch_token_rows(self) -> None:
         conn = server.db.get_conn()

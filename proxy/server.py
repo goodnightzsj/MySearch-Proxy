@@ -2775,9 +2775,12 @@ async def export_usage_csv(
     service: str = "",
     result: str = "",
     q: str = "",
+    reason: str = "",
+    token_id: int | None = None,
+    endpoint: str = "",
     _=Depends(verify_admin),
 ):
-    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q 与调用日志同口径。"""
+    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint 与调用日志同口径。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
@@ -2790,6 +2793,9 @@ async def export_usage_csv(
         limit=USAGE_EXPORT_MAX_ROWS,
         result=normalized_result or None,
         q=q,
+        reason=(reason or "").strip() or None,
+        token_id=token_id,
+        endpoint=(endpoint or "").strip() or None,
     )
     buffer = io.StringIO()
     writer = csv.writer(buffer)

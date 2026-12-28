@@ -1874,3 +1874,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `a7bb641 → 6acb6bd`（窗口合计十三轮 r66–r79，另两轮收尾 docs r78/r80）；资源版本 `?v=console-redesign-73`。
 - 最终状态：`main` = `6acb6bd` + 本轮 docs；全量 **Ran 1622 tests OK**；`ui_sweep.py` 150/150；生产 QA v70 196 状态
   0 问题 0 pageerror；生产 `mysearch-stack` revision 本轮 docs 提交（见 `raw/deploy-*.md`）、restart0。
+
+## 82. 第八十一轮（2026-12-29 清晨）：CSV 导出与调用日志筛选对齐（reason / token_id / endpoint）
+
+- 后端：`export_usage_logs(..., reason=None, token_id=None, endpoint=None)` 新增 `failure_reason` 精确过滤、Token 精确过滤与
+  端点精确过滤（可与 service / result / q 组合，与 `get_usage_logs_page` 同口径）；`GET /api/usage/export.csv` 新增
+  `reason` / `token_id` / `endpoint` 查询参数并透传。
+- 前端：`renderUsageLogs` 更新导出链接时在 `days` / `service` / `result` / `q` 之外追加 `reason`（非空）、`token_id`
+  （非空）与 `endpoint`（非空），日志弹层「导出 CSV」与当前全部筛选条件一致（排序与分页仍不参与）。
+- 测试：`tests/test_usage_export.py` 新增 `test_export_reason_token_and_endpoint_filters`（精确 / 非子串 / 组合）与端点
+  `reason` / `endpoint` / 未知 `token_id` 导出断言；`tests/test_console_usage_logs.py` 导出链接断言含 `reason` / `token_id` /
+  `endpoint`；全量 **Ran 1623 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；
+  Playwright 走查预览（`reason=rate_limited` 时导出链接带 `days=30&service=all&result=failed&reason=rate_limited`，实际 fetch
+  CSV 200 且每行均含该原因；再下钻端点后链接追加 `endpoint=%2Fapi%2Fsearch`，CSV 每行同时含端点与原因）。
+- 资源版本 `?v=console-redesign-74`。
