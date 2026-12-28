@@ -5369,7 +5369,10 @@ function renderUsageFailures(containerId, failureData, options = {}) {
             <span class="overview-failure-reason mono">${escapeHtml(item.reason || 'unknown')}</span>
             <span class="overview-failure-count">×${fmtNum(item.count)}</span>`;
           const titleAttr = item.last_at ? ` title="最近一次：${escapeHtml(formatTime(item.last_at))}"` : '';
-          if (!WORKSPACE_META[target] || target === current) return `<span class="overview-failure-chip"${titleAttr}>${content}</span>`;
+          if (!WORKSPACE_META[target] || target === current) {
+            const reasonValue = escapeHtml(JSON.stringify(String(item.reason || '')));
+            return `<button type="button" class="overview-failure-chip"${titleAttr} onclick="openUsageLogs({ service: '${escapeHtml(logScope)}', result: 'failed', reason: ${reasonValue} })">${content}</button>`;
+          }
           if (options.consoleLinks) return `<a class="overview-failure-chip" href="/#/${escapeHtml(target)}"${titleAttr}>${content}</a>`;
           return `<button type="button" class="overview-failure-chip"${titleAttr} onclick="setActiveService('${target}')">${content}</button>`;
         }).join('')}

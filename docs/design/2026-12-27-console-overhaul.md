@@ -1786,3 +1786,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   与按钮文本一致——本轮生产近 10 条全为成功，断言通过条件分支跳过点击；真实点击路径已在 r72 预览与单测验证）。
   注：日志弹层行复用 `recent-usage-row` 类，QA 选择器限定在 `[id^=recent-usage-]` 卡内避免命中弹层端点单元格。
 - 无代码改动；资源版本保持 `?v=console-redesign-70`。
+
+## 76. 第七十五轮（2026-12-29 凌晨）：当前工作台失败原因 chip 下钻调用日志
+
+- 前端：`renderUsageFailures` 中 `target === current`（当前工作台）或未知工作台的 chip 由只读 `<span>` 改为
+  `<button type="button" class="overview-failure-chip" onclick="openUsageLogs({ service: '<logScope>', result: 'failed',
+  reason: <原因> })">`（原因值 `JSON.stringify` + `escapeHtml` 双转义；空原因传 `""` 等价于不按原因过滤）；`logScope` 沿用
+  `options.current`（provider 页为自身服务、Social 页为 `social`），总览中未知工作台为 `all`；总览里其他服务 chip 仍跳转
+  工作台，`/mysearch` 页仍为控制台工作台链接，均不变。
+- 测试：`tests/test_console_overview.py` 更新当前工作台 / 未知工作台 chip 断言（按钮数 2、`openUsageLogs` 参数、无 `last_at`
+  时无 title）；全量 **Ran 1622 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；
+  Playwright 走查预览（tavily 工作台点击 `rate_limited` chip → 弹层打开、`usageLogsState` 为 `service=tavily` / `result=failed` /
+  `reason=rate_limited`、hash 同步、请求带 reason；Esc 关闭）。
+- 资源版本 `?v=console-redesign-71`。

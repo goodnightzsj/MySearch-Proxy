@@ -310,14 +310,15 @@ const data = {hours: 168, total: 5, reasons: [
 renderUsageFailures('box', data, {current: 'exa'});
 let html = elements.box.innerHTML;
 assert.ok(html.includes('近 7 天失败原因') && html.includes('共 5 次失败'));
-assert.equal((html.match(/<button [^>]*overview-failure-chip/g) || []).length, 1, 'only the other-service chip stays a button');
+assert.equal((html.match(/<button [^>]*overview-failure-chip/g) || []).length, 2, 'both chips are buttons (other service navigates, current service drills into logs)');
 assert.ok(html.includes('class="overview-failures-logs" onclick="openUsageLogs({ service: \'exa\', result: \'failed\' })"'), 'header links to failed logs for current workspace');
 assert.ok(html.includes("setActiveService('social')"));
 assert.ok(!html.includes("setActiveService('exa')"), 'current workspace chip is a plain span');
 assert.ok(html.includes('>Exa</span>') && html.includes('key_pool_empty') && html.includes('×4'));
 assert.ok(html.includes('title="最近一次：04:00"'), 'chip title shows last failure time when last_at is present');
 assert.ok(html.includes('overview-failures-latest">最近一次 04:00'), 'card head shows latest failure time');
-assert.ok(html.includes('<span class="overview-failure-chip">'), 'exa chip without last_at has no title attribute');
+assert.ok(html.includes('onclick="openUsageLogs({ service: \'exa\', result: \'failed\', reason: &quot;key_pool_empty&quot; })"'), 'current workspace chip drills into failed logs for that reason');
+assert.ok(html.includes('<button type="button" class="overview-failure-chip" onclick="openUsageLogs('), 'exa chip without last_at has no title attribute');
 
 renderUsageFailures('box', {hours: 168, total: 6, reasons: [
   {service: 'exa', reason: 'key_pool_empty', count: 4, last_at: '2026-12-27T04:00:00Z'},
@@ -347,7 +348,8 @@ delete WORKSPACE_META.exa;
 renderUsageFailures('box', data);
 html = elements.box.innerHTML;
 assert.ok(html.includes('>Exa</span>'), 'label still comes from USAGE_MIX_META when exa workspace is hidden');
-assert.ok(!html.includes("setActiveService('exa')"), 'hidden workspace chip is a plain span');
+assert.ok(!html.includes("setActiveService('exa')"), 'hidden workspace chip does not navigate');
+assert.ok(html.includes('onclick="openUsageLogs({ service: \'all\', result: \'failed\', reason: &quot;key_pool_empty&quot; })"'), 'hidden workspace chip drills into failed logs across all services');
 assert.ok(html.includes("setActiveService('social')"));
 assert.ok(html.includes('openUsageLogs({ service: \'all\', result: \'failed\' })'), 'overview header links to failed logs across all services');
 """,
