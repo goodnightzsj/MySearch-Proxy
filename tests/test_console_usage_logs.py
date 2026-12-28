@@ -510,9 +510,19 @@ openUsageLogs({ result: 'failed', reason: 'rate_limited', tokenId: 7, endpoint: 
 await flush();
 assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=7&service=all&result=failed&reason=rate_limited&token_id=7&endpoint=%2Fapi%2Fsearch', 'export mirrors reason/token/endpoint filters');
 
+apiPayloads.push({hours: 168, total: 3, page: 1, page_size: 50, pages: 1, service: 'all', result: 'failed', reason: 'rate_limited', q: '', sort: 'oldest', token_id: 7, endpoint: '/api/search', rows: []});
+elements['usage-logs-sort'].value = 'oldest';
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.sort, 'oldest');
+assert.ok(apiCalls[apiCalls.length - 1][1].includes('sort=oldest'), apiCalls[apiCalls.length - 1][1]);
+assert.equal(window.location.hash, '#/logs?hours=168&service=all&result=failed&reason=rate_limited&sort=oldest&token_id=7&endpoint=%2Fapi%2Fsearch', 'sort keeps the other active filters');
+
 apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
 resetUsageLogsFilters();
 await flush();
+assert.equal(usageLogsState.sort, 'newest');
+assert.equal(elements['usage-logs-sort'].value, 'newest');
 assert.equal(usageLogsState.pageSize, 50);
 assert.equal(elements['usage-logs-page-size'].value, '50');
 assert.equal(window.location.hash, '#/logs?hours=168&service=all&result=all', 'reset rewrites the hash');
@@ -542,7 +552,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
             'onclick="closeUsageLogs()"',
             'id="usage-logs-hours"', '<option value="1">近 1 小时</option>', 'id="usage-logs-service"', 'id="usage-logs-result"',
             'id="usage-logs-reason" onchange="applyUsageLogsFilters()"', '<option value="">全部原因</option>',
-            'id="usage-logs-sort"', 'id="usage-logs-q"', 'id="usage-logs-body"',
+            'id="usage-logs-sort"', '<option value="oldest">最早优先</option>', 'id="usage-logs-q"', 'id="usage-logs-body"',
             'id="usage-logs-page-size" onchange="applyUsageLogsFilters()"', '<option value="100">100</option>',
             'id="usage-logs-prev"', 'id="usage-logs-next"', 'id="usage-logs-export"',
             'id="usage-logs-scope" class="usage-logs-scope hidden"',

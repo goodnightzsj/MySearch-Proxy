@@ -1973,3 +1973,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `result: 'all'`，点击后 `usageLogsState` 为 `{tokenId, endpoint, result:'all'}`，关闭后重开抽屉继续后续断言；其余沿用
   v71（每页条数、导出 reason、精确原因下钻、失败原因 chip、最近调用端点 chip/行、备份列表、自动刷新间隔等）。
 - 无代码改动；资源版本保持 `?v=console-redesign-79`。
+
+## 90. 第八十九轮（2026-12-29 清晨）：调用日志排序新增「最早优先」（`sort=oldest`）
+
+- 后端：`USAGE_LOGS_SORT_VALUES` 增 `"oldest"`（database 与 server 同步）；`get_usage_logs_page` 在 `oldest` 时按 `u.id ASC`
+  排序（`newest` 倒序 / `slowest` 耗时倒序不变）。
+- 前端：弹层「排序」下拉新增「最早优先」选项；`parseLogsHash` / `buildLogsHash` 支持 `sort=oldest`（非默认排序写入 hash）；
+  `openUsageLogs` 与 `applyUsageLogsFilters` 接受 `oldest`；重置回 `newest`。
+- 测试：`tests/test_usage_logs_page.py` 新增 `test_oldest_sort_orders_ids_ascending` 与端点 `sort=oldest` 断言；
+  `tests/test_console_usage_logs.py` 排序切换 / hash / 重置断言；`tests/test_console_hash_routing.py` `sort=oldest` 解析 / 构建断言；
+  全量 **Ran 1628 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查
+  预览（排序下拉含 `newest/oldest/slowest`；选「最早优先」后请求 `sort=oldest`、hash 含 `sort=oldest`、首行时间与最新优先
+  不同；冷深链 `#/logs?hours=720&result=failed&sort=oldest` 还原下拉与状态；重置回最新优先并去掉 hash 中 sort）。
+- 资源版本 `?v=console-redesign-80`。

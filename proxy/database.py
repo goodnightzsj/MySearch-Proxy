@@ -1432,7 +1432,7 @@ USAGE_BREAKDOWN_HOURS_MAX = 720
 
 USAGE_LOGS_PAGE_HOURS_MAX = 720
 USAGE_LOGS_PAGE_SIZE_MAX = 100
-USAGE_LOGS_SORT_VALUES = ("newest", "slowest")
+USAGE_LOGS_SORT_VALUES = ("newest", "slowest", "oldest")
 USAGE_LOGS_RESULT_VALUES = ("all", "success", "failed")
 
 
@@ -1455,7 +1455,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     reason 精确过滤某个 failure_reason（可与其余过滤叠加）。reasons 返回当前时间 / 服务 /
     token_id / endpoint 范围内出现过的非空失败原因及次数（按次数倒序，最多 50 个；不受
     result / q / reason 影响，供筛选下拉稳定展示）。
-    sort: "newest"（id 倒序）或 "slowest"（latency_ms 倒序，无耗时排最后）。
+    sort: "newest"（id 倒序）、"slowest"（latency_ms 倒序，无耗时排最后）或 "oldest"（id 正序）。
     返回 {"hours", "total", "page", "page_size", "pages", "rows", "p95_ms", "reasons"}；page 越界会被夹到
     [1, pages]，pages 至少为 1；rows 字段与 get_recent_usage_logs 相同，不含凭证与请求内容；
     p95_ms 是当前过滤条件下全部记录（不受分页截断）的耗时 p95，无耗时数据为 None。
@@ -1523,10 +1523,12 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     p95_ms = _percentile(sorted(int(row["latency_ms"]) for row in latency_rows), 0.95)
     pages = max(1, (total + page_size - 1) // page_size)
     page = min(page, pages)
-    order_by = (
-        " ORDER BY (u.latency_ms IS NULL), u.latency_ms DESC, u.id DESC"
-        if normalized_sort == "slowest" else " ORDER BY u.id DESC"
-    )
+    if normalized_sort == "slowest":
+        order_by = " ORDER BY (u.latency_ms IS NULL), u.latency_ms DESC, u.id DESC"
+    elif normalized_sort == "oldest":
+        order_by = " ORDER BY u.id ASC"
+    else:
+        order_by = " ORDER BY u.id DESC"
     rows = conn.execute(
         "SELECT u.id, u.service, u.endpoint, u.success, u.latency_ms,"
         " strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at,"

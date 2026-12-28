@@ -200,6 +200,8 @@ assert.deepEqual(parseLogsHash('#/logs?result=failed&reason=rate_limited'), {res
 assert.deepEqual(parseLogsHash('#/logs?reason=%20'), {});
 assert.deepEqual(parseLogsHash('#/logs?page_size=100'), {pageSize: 100});
 assert.deepEqual(parseLogsHash('#/logs?page_size=500'), {});
+assert.deepEqual(parseLogsHash('#/logs?sort=oldest'), {sort: 'oldest'});
+assert.deepEqual(parseLogsHash('#/logs?sort=weird'), {});
 assert.equal(parseLogsHash('#/tavily'), null);
 assert.equal(parseLogsHash('#/logs/extra'), null);
 assert.equal(parseLogsHash(''), null);
@@ -212,6 +214,8 @@ globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', s
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&page_size=100');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all');
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'oldest', page: 1, pageSize: 50, tokenId: null, endpoint: ''};
+assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&sort=oldest');
 """)
 
     def test_sync_logs_hash_and_restore_page_hash(self) -> None:

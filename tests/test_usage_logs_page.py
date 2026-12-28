@@ -173,6 +173,14 @@ class UsageLogsPageTests(unittest.TestCase):
         combined = self.db.get_usage_logs_page(service="tavily", reason="upstream_error")
         self.assertEqual(combined["total"], 0)
 
+    def test_oldest_sort_orders_ids_ascending(self) -> None:
+        ids = [self._log("tavily", 1, self.now - timedelta(hours=hour), endpoint="search")
+               for hour in (4, 3, 2, 1)]
+        oldest = self.db.get_usage_logs_page(hours=168, sort="oldest")
+        self.assertEqual([row["id"] for row in oldest["rows"]], ids)
+        paged = self.db.get_usage_logs_page(hours=168, sort="oldest", page_size=2, page=2)
+        self.assertEqual([row["id"] for row in paged["rows"]], ids[2:])
+
     def test_slowest_sort_puts_null_latency_last(self) -> None:
         self._log("tavily", 1, self.now - timedelta(hours=4), endpoint="a", latency=100)
         self._log("tavily", 1, self.now - timedelta(hours=3), endpoint="b", latency=900)
@@ -294,6 +302,10 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
              "failure_reason", "upstream_status", "token_id", "token_name"},
         )
         self.assertNotIn("tok-m", response.text, "raw token value must never be returned")
+
+        oldest = (await self._get("/api/usage/logs?sort=oldest", headers)).json()
+        self.assertEqual(oldest["sort"], "oldest")
+        self.assertEqual(oldest["rows"][-1]["endpoint"], "/api/search", "oldest sorts ascending by id")
 
         clamped = (await self._get(
             "/api/usage/logs?hours=9999&page_size=999&page=0&service=all&result=failed&sort=slowest", headers

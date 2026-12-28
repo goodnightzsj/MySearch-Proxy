@@ -865,7 +865,7 @@ function parseLogsHash(hash) {
   if (reason) options.reason = reason;
   const q = (params.get('q') || '').trim();
   if (q) options.q = q;
-  if (params.get('sort') === 'slowest') options.sort = 'slowest';
+  if (params.get('sort') === 'slowest' || params.get('sort') === 'oldest') options.sort = params.get('sort');
   const page = Number(params.get('page'));
   if (Number.isInteger(page) && page > 1) options.page = page;
   const pageSize = Number(params.get('page_size'));
@@ -884,7 +884,7 @@ function buildLogsHash() {
   params.set('result', usageLogsState.result || 'all');
   if (usageLogsState.reason) params.set('reason', usageLogsState.reason);
   if (usageLogsState.q) params.set('q', usageLogsState.q);
-  if (usageLogsState.sort === 'slowest') params.set('sort', 'slowest');
+  if (usageLogsState.sort === 'slowest' || usageLogsState.sort === 'oldest') params.set('sort', usageLogsState.sort);
   if (usageLogsState.page > 1) params.set('page', String(usageLogsState.page));
   if (usageLogsState.pageSize && usageLogsState.pageSize !== USAGE_LOGS_PAGE_SIZE) {
     params.set('page_size', String(usageLogsState.pageSize));
@@ -5640,7 +5640,7 @@ function openUsageLogs(options = {}) {
     result: options.result === 'failed' || options.result === 'success' ? options.result : 'all',
     reason: String(options.reason || '').trim(),
     q: options.q || '',
-    sort: options.sort === 'slowest' ? 'slowest' : 'newest',
+    sort: options.sort === 'slowest' || options.sort === 'oldest' ? options.sort : 'newest',
     page: Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1,
     pageSize: USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(Number(options.pageSize)) ? Number(options.pageSize) : USAGE_LOGS_PAGE_SIZE,
     tokenId,
@@ -5683,7 +5683,8 @@ function applyUsageLogsFilters() {
   usageLogsState.service = PAGE_KIND === 'mysearch' ? 'mysearch' : read('usage-logs-service', 'all');
   usageLogsState.result = read('usage-logs-result', 'all');
   usageLogsState.reason = String(read('usage-logs-reason', '')).trim();
-  usageLogsState.sort = read('usage-logs-sort', 'newest') === 'slowest' ? 'slowest' : 'newest';
+  const sortValue = read('usage-logs-sort', 'newest');
+  usageLogsState.sort = sortValue === 'slowest' || sortValue === 'oldest' ? sortValue : 'newest';
   usageLogsState.q = String(read('usage-logs-q', '')).trim();
   const pageSize = Number(read('usage-logs-page-size', String(USAGE_LOGS_PAGE_SIZE)));
   usageLogsState.pageSize = USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(pageSize) ? pageSize : USAGE_LOGS_PAGE_SIZE;
