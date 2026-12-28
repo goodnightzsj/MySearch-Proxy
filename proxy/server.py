@@ -2882,7 +2882,7 @@ def _system_table_counts():
 def _system_backups(db_path):
     directory = os.path.join(os.path.dirname(db_path), "backups")
     if not os.path.isdir(directory):
-        return {"available": False, "count": 0, "latest": None}
+        return {"available": False, "count": 0, "latest": None, "items": []}
     entries = []
     for entry in os.scandir(directory):
         try:
@@ -2892,19 +2892,19 @@ def _system_backups(db_path):
         except OSError:
             continue
     entries.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    latest = None
-    if entries:
-        mtime, name, size = entries[0]
-        latest = {
+    items = [
+        {
             "name": name,
             "size_bytes": size,
             "created_at": datetime.fromtimestamp(mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
-    return {"available": True, "count": len(entries), "latest": latest}
+        for mtime, name, size in entries[:5]
+    ]
+    return {"available": True, "count": len(entries), "latest": items[0] if items else None, "items": items}
 
 
 def build_system_payload():
-    """系统与数据概况：DB 文件大小与各表行数、最近备份、运行时信息；不含路径、凭证与请求内容。"""
+    """系统与数据概况：DB 文件大小与各表行数、最近备份（latest + 最近 5 个 items）、运行时信息；不含路径、凭证与请求内容。"""
     db_path = db.get_db_path()
     size_bytes = os.path.getsize(db_path) if os.path.isfile(db_path) else 0
     return {

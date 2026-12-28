@@ -1762,3 +1762,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（总览卡失败行原因按钮点击后弹层打开、`usageLogsState` 为 `result=failed` + 对应 `reason` + `service=all`、
   请求带 `reason=` 与 hash 同步、关闭恢复 `#/overview`）。
 - 资源版本 `?v=console-redesign-69`。
+
+## 74. 第七十三轮（2026-12-29 凌晨）：设置「系统与数据」最近备份文件列表
+
+- 后端：`_system_backups` 返回新增 `items`（按修改时间倒序最近 5 个 `.db` 备份，字段同 `latest`：`name` / `size_bytes` /
+  `created_at`；目录不可用或空时为空数组），`latest` 即 `items[0]`；`count` 仍为目录内全部 `.db` 数量。
+- 前端：`_settings_modal.html` 在 `#settings-system-grid` 下方新增 `#settings-backup-list`；`renderSystemInfo` 渲染
+  「最近备份文件（最多 5 个）」列表（每行名称 + 大小 + 本地时间，`escapeHtml` 转义；无条目时清空，`:empty` 隐藏）；
+  CSS `.settings-backup-list` / `.settings-backup-row`（flex-wrap 兼容窄屏）；`createSystemBackup` 成功后既有 `loadSystemInfo`
+  会同时刷新列表。
+- 测试：`tests/test_system_endpoint.py` 更新 payload 形状断言并新增 `test_backups_items_capped_at_five`（7 个备份取最新 5 个）；
+  `tests/test_console_system_info.py` harness 增 `settings-backup-list`，断言列表内容 / 数量 / 空态清空 / 模板 id；全量
+  **Ran 1622 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查预览
+  （打开设置已有 2 个备份行；点「立即备份」后列表首位为新 `proxy-manual-…` 文件、状态行与卡片提示同步更新、列表 ≤5 行）。
+- 资源版本 `?v=console-redesign-70`。

@@ -33,6 +33,7 @@ function makeEl(id) {
 }
 elements['settings-system-grid'] = makeEl('settings-system-grid');
 elements['settings-system-status'] = makeEl('settings-system-status');
+elements['settings-backup-list'] = makeEl('settings-backup-list');
 const document = {getElementById: id => elements[id] || null};
 const statusCalls = [];
 const setStatus = (id, message, isError = false) => { statusCalls.push([id, message, isError]); };
@@ -97,7 +98,9 @@ assert.equal(formatUptime(undefined), '0 分钟');
         self.run_console(r"""
 renderSystemInfo({
   db: {size_bytes: 4198400, counts: {usage_logs: 123, tool_requests: 10, request_attempts: 20, tokens: 3, api_keys: 5}},
-  backups: {available: true, count: 2, latest: {name: 'proxy-before-bbb.db', size_bytes: 2097152, created_at: '2026-12-28T12:00:00Z'}},
+  backups: {available: true, count: 2, latest: {name: 'proxy-before-bbb.db', size_bytes: 2097152, created_at: '2026-12-28T12:00:00Z'},
+    items: [{name: 'proxy-before-bbb.db', size_bytes: 2097152, created_at: '2026-12-28T12:00:00Z'},
+            {name: 'proxy-before-aaa.db', size_bytes: 1024, created_at: '2026-12-27T12:00:00Z'}]},
   runtime: {python: '3.11.9', platform: 'Linux', started_at: '2026-12-28T10:00:00Z', uptime_seconds: 7500},
 });
 let html = elements['settings-system-grid'].innerHTML;
@@ -110,14 +113,21 @@ assert.ok(html.includes('proxy-before-bbb.db · 2.0 MB · 共 2 个'));
 assert.ok(html.includes('运行时长') && html.includes('2 小时 5 分'));
 assert.ok(html.includes('Python 3.11.9 · Linux · 启动于 T(2026-12-28T10:00:00Z)'));
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+const list = elements['settings-backup-list'].innerHTML;
+assert.ok(list.includes('最近备份文件（最多 5 个）'));
+assert.ok(list.includes('proxy-before-bbb.db') && list.includes('2.0 MB') && list.includes('T(2026-12-28T12:00:00Z)'));
+assert.ok(list.includes('proxy-before-aaa.db') && list.includes('1 KB') && list.includes('T(2026-12-27T12:00:00Z)'));
+assert.equal((list.match(/class="settings-backup-row"/g) || []).length, 2);
 
 renderSystemInfo({db: {}, backups: {available: false, count: 0, latest: null}, runtime: {}});
+assert.equal(elements['settings-backup-list'].innerHTML, '', 'no backup list when unavailable');
 html = elements['settings-system-grid'].innerHTML;
 assert.ok(html.includes('目录不可用') && html.includes('没有 backups 文件夹'));
 assert.ok(html.includes('—') && html.includes('0 分钟'), 'missing size renders placeholder');
 assert.ok(!html.includes('undefined') && !html.includes('NaN'));
 
-renderSystemInfo({db: {size_bytes: 10}, backups: {available: true, count: 0, latest: null}, runtime: {python: '3.12.0', platform: 'Linux'}});
+renderSystemInfo({db: {size_bytes: 10}, backups: {available: true, count: 0, latest: null, items: []}, runtime: {python: '3.12.0', platform: 'Linux'}});
+assert.equal(elements['settings-backup-list'].innerHTML, '', 'empty items clears the backup list');
 html = elements['settings-system-grid'].innerHTML;
 assert.ok(html.includes('暂无备份') && html.includes('暂无 .db 备份'));
 assert.ok(html.includes('Python 3.12.0 · Linux'));
@@ -177,6 +187,7 @@ assert.equal(button.disabled, false);
         for needle in (
             'id="settings-system-info"',
             'id="settings-system-grid"',
+            'id="settings-backup-list" class="settings-backup-list" aria-label="最近备份文件"',
             'id="settings-system-status"',
             'onclick="loadSystemInfo()"',
             'onclick="createSystemBackup(this)"',

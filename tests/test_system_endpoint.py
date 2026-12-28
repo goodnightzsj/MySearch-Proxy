@@ -68,7 +68,7 @@ class SystemEndpointTests(unittest.IsolatedAsyncioTestCase):
             payload["db"]["counts"],
             {"usage_logs": 1, "tool_requests": 0, "request_attempts": 0, "tokens": 1, "api_keys": 0},
         )
-        self.assertEqual(payload["backups"], {"available": False, "count": 0, "latest": None})
+        self.assertEqual(payload["backups"], {"available": False, "count": 0, "latest": None, "items": []})
         runtime = payload["runtime"]
         self.assertEqual(runtime["python"], platform.python_version())
         self.assertEqual(runtime["platform"], platform.system())
@@ -95,11 +95,30 @@ class SystemEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(latest["name"], "proxy-before-bbb.db")
         self.assertEqual(latest["size_bytes"], 20)
         self.assertEqual(latest["created_at"], "2023-11-14T22:21:40Z")
+        items = payload["backups"]["items"]
+        self.assertEqual([item["name"] for item in items], ["proxy-before-bbb.db", "proxy-before-aaa.db"])
+        self.assertEqual(items[0], latest)
+        self.assertEqual(items[1]["size_bytes"], 10)
+
+    async def test_backups_items_capped_at_five(self) -> None:
+        backups = Path(self.directory.name) / "backups"
+        backups.mkdir()
+        for index in range(7):
+            path = backups / f"proxy-before-{index}.db"
+            path.write_bytes(b"x" * (index + 1))
+            os.utime(path, (1_700_000_000 + index, 1_700_000_000 + index))
+        payload = server.build_system_payload()
+        self.assertEqual(payload["backups"]["count"], 7)
+        self.assertEqual(
+            [item["name"] for item in payload["backups"]["items"]],
+            [f"proxy-before-{index}.db" for index in (6, 5, 4, 3, 2)],
+        )
+        self.assertEqual(payload["backups"]["latest"]["name"], "proxy-before-6.db")
 
     async def test_backups_directory_present_but_empty(self) -> None:
         (Path(self.directory.name) / "backups").mkdir()
         payload = server.build_system_payload()
-        self.assertEqual(payload["backups"], {"available": True, "count": 0, "latest": None})
+        self.assertEqual(payload["backups"], {"available": True, "count": 0, "latest": None, "items": []})
 
     async def test_create_backup_requires_admin(self) -> None:
         with patch.object(server, "get_admin_password", return_value="admin-test"):

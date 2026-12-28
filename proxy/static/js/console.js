@@ -7023,6 +7023,13 @@ function renderSystemInfo(payload) {
       `Python ${runtime.python || '?'} · ${runtime.platform || '?'} · 启动于 ${formatTime(runtime.started_at)}`,
     ),
   ].join('');
+  const backupList = document.getElementById('settings-backup-list');
+  if (backupList) {
+    const items = Array.isArray(backups.items) ? backups.items : [];
+    backupList.innerHTML = items.length
+      ? `<div class="settings-backup-title">最近备份文件（最多 5 个）</div><ul class="settings-backup-rows">${items.map((item) => `<li class="settings-backup-row"><span class="mono">${escapeHtml(item.name)}</span><span class="settings-backup-meta">${formatBytes(item.size_bytes)} · ${escapeHtml(formatTime(item.created_at))}</span></li>`).join('')}</ul>`
+      : '';
+  }
 }
 
 async function loadSystemInfo() {
