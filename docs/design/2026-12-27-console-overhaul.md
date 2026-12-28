@@ -167,10 +167,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 调用构成环比（第二十四轮）：`images/console-after-usage-mix-delta-1440.png`
 - 热力图数据表（第二十五轮）：`images/console-after-heatmap-table-1440.png`
 - 延迟可见性（第二十七轮）：`images/console-after-latency-1440.png`
+- 调用构成按端点（第二十八轮）：`images/console-after-mix-endpoint-1440.png`、`images/console-after-mix-endpoint-mobile-390.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,552 项全部通过（第二十七轮后；见
+- `python -m unittest discover -s tests`：1,555 项全部通过（第二十八轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -1016,3 +1017,36 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（构成行 `成功 65 · 失败 5 · p50 407 ms`、最近调用 880 ms 行带「偏慢」胶囊、1440 与 390 宽无溢出）。
 - 截图：`images/console-after-latency-1440.png`。
 - 资源版本 `?v=console-redesign-35`。
+
+
+## 30. 第二十八轮（2026-12-28 下午）：调用构成卡「按服务 / 按端点」维度切换
+
+### 30.1 后端
+
+- 新增 `db.get_endpoint_breakdown(hours=168, limit=5)`：与 `get_usage_breakdown` 同窗口，按 `COALESCE(endpoint, '')` 分组，
+  按调用量倒序（同量按端点名升序）取前 `limit` 个，其余合并为 `other: true` 一行（`endpoint=""`、`p50_ms=None`）；
+  返回 `{"hours", "total", "previous_total", "endpoint_count", "items": [{endpoint, success, failed, total, p50_ms, other}]}`。
+- `GET /api/overview` 新增 `breakdown_endpoints` 字段（顶层键 7 个）。
+
+### 30.2 前端
+
+- 常量 `USAGE_MIX_MODE_KEY='mysearch_proxy_mix_mode'` 与 `usageMixMode`（`service` / `endpoint`，localStorage 持久化）；
+  `setUsageMixMode(mode)` 校验取值、写存储并用 `latestOverview` 重渲染。
+- `renderUsageBreakdown(payload, endpointsPayload)` 重写：卡片头只保留文案，新增 `.usage-mix-toolbar`（摘要左、`按服务 / 按端点`
+  分段控件右，复用 `mini-switch trend-range` 样式，移动端 44px 触控）；端点模式读取 `endpointsPayload`，行标签为端点名
+  （`.usage-mix-name-endpoint` mono 省略 + title 全名），空端点显示「未记录端点」，`other` 行显示「其他」并固定排最后，
+  行不可点击；摘要标签在端点模式为「有调用端点」（取 `endpoint_count`）；列表加 `.is-endpoint` 类使桌面端名称列宽 120–200px，
+  720 块内用同权重选择器覆盖回移动端两列布局。
+- `renderSystemOverview` 调用改为 `renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints)`。
+
+### 30.3 测试与验证
+
+- `tests/test_usage_breakdown.py`：DB 新增 `test_endpoint_breakdown_groups_top_n_and_other`（分组、前 N + other 合并、p50、endpoint_count、
+  全量 limit）与 `test_endpoint_breakdown_empty_window_and_clamp`；Node 新增 `test_endpoint_mode_rows_and_toggle`
+  （端点模式文案/行/不可点/other 排最后/省略类/持久化/非法 mode 忽略/切回服务模式），harness 增加 `USAGE_MIX_MODE_KEY`、`usageMixMode`、`localStorage` stub；
+  `tests/test_console_overview.py` harness 增加 `usageMixMode`；`tests/test_overview_endpoint.py` 键集合加 `breakdown_endpoints` 并断言其内容。
+- 全量 **Ran 1555 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（切到按端点：3 行 `/api/search` 70、`/firecrawl/v2/search` 15、`/exa/search` 8，含 p50；刷新后保持端点模式；
+  1440/390 无溢出；320 宽长端点名省略不溢出）。
+- 截图：`images/console-after-mix-endpoint-1440.png`、`images/console-after-mix-endpoint-mobile-390.png`。
+- 资源版本 `?v=console-redesign-37`（列宽调整后由 36 升到 37）。

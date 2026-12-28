@@ -1459,6 +1459,77 @@ def get_usage_breakdown(hours=168):
     }
 
 
+def get_endpoint_breakdown(hours=168, limit=5):
+    """最近 hours 小时内按端点分组的调用量，窗口语义与 get_usage_breakdown 一致。
+
+    返回 {"hours", "total", "previous_total", "endpoint_count",
+    "items": [{"endpoint", "success", "failed", "total", "p50_ms", "other"}]}：
+    按调用量倒序取前 limit 个端点（同量按端点名升序），其余合并为 other=True 的一行
+    （endpoint 为空字符串、p50_ms 为 None）；endpoint 为空的记录单独成组（前端显示为未记录端点）；
+    endpoint_count 是窗口内不同端点数（含被合并进 other 的）；只包含窗口内有记录的分组。
+    """
+    hours = max(1, min(int(hours), 168))
+    limit = max(1, min(int(limit), 20))
+    since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
+    since = since_dt.strftime("%Y-%m-%d %H:%M:%S")
+    previous_since = (since_dt - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT COALESCE(endpoint, '') AS endpoint,"
+        " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
+        " COUNT(*) AS total"
+        " FROM usage_logs WHERE created_at >= ? GROUP BY COALESCE(endpoint, '')"
+        " ORDER BY total DESC, endpoint",
+        (since,),
+    ).fetchall()
+    previous_total = int(conn.execute(
+        "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND created_at < ?",
+        (previous_since, since),
+    ).fetchone()[0] or 0)
+    latency_rows = conn.execute(
+        "SELECT COALESCE(endpoint, '') AS endpoint, latency_ms FROM usage_logs"
+        " WHERE created_at >= ? AND latency_ms IS NOT NULL",
+        (since,),
+    ).fetchall()
+    latencies = {}
+    for row in latency_rows:
+        latencies.setdefault(row["endpoint"], []).append(int(row["latency_ms"]))
+    items = []
+    other_success = 0
+    other_total = 0
+    for index, row in enumerate(rows):
+        success = int(row["success"] or 0)
+        total = int(row["total"] or 0)
+        if index < limit:
+            items.append({
+                "endpoint": row["endpoint"],
+                "success": success,
+                "failed": total - success,
+                "total": total,
+                "p50_ms": _percentile(sorted(latencies.get(row["endpoint"], [])), 0.5),
+                "other": False,
+            })
+        else:
+            other_success += success
+            other_total += total
+    if other_total:
+        items.append({
+            "endpoint": "",
+            "success": other_success,
+            "failed": other_total - other_success,
+            "total": other_total,
+            "p50_ms": None,
+            "other": True,
+        })
+    return {
+        "hours": hours,
+        "total": sum(item["total"] for item in items),
+        "previous_total": previous_total,
+        "endpoint_count": len(rows),
+        "items": items,
+    }
+
+
 def export_usage_logs(days=7, service=None, limit=50000):
     """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
 

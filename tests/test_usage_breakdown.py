@@ -84,6 +84,41 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self.assertEqual(items["tavily"]["p50_ms"], 200)
         self.assertIsNone(items["firecrawl"]["p50_ms"], "no latency data yields null p50")
 
+    def test_endpoint_breakdown_groups_top_n_and_other(self) -> None:
+        self._log("tavily", 1, self.now, endpoint="search", latency=100)
+        self._log("tavily", 1, self.now, endpoint="search", latency=200)
+        self._log("tavily", 0, self.now, endpoint="search", latency=300)
+        self._log("firecrawl", 1, self.now, endpoint="v2/search", latency=50)
+        self._log("firecrawl", 1, self.now, endpoint="v2/search", latency=70)
+        self._log("firecrawl", 1, self.now, endpoint="v2/scrape", latency=10)
+        self._log("exa", 1, self.now, endpoint=None, latency=20)
+        result = self.db.get_endpoint_breakdown(hours=168, limit=2)
+        self.assertEqual(result["hours"], 168)
+        self.assertEqual(result["total"], 7)
+        self.assertEqual(result["previous_total"], 0)
+        self.assertEqual(result["endpoint_count"], 4)
+        self.assertEqual(result["items"], [
+            {"endpoint": "search", "success": 2, "failed": 1, "total": 3, "p50_ms": 200, "other": False},
+            {"endpoint": "v2/search", "success": 2, "failed": 0, "total": 2, "p50_ms": 50, "other": False},
+            {"endpoint": "", "success": 2, "failed": 0, "total": 2, "p50_ms": None, "other": True},
+        ])
+        full = self.db.get_endpoint_breakdown(hours=168, limit=10)
+        self.assertEqual([item["endpoint"] for item in full["items"]], ["search", "v2/search", "", "v2/scrape"])
+        self.assertTrue(all(not item["other"] for item in full["items"]))
+        self.assertEqual(full["endpoint_count"], 4)
+        self.assertEqual(full["total"], 7)
+
+    def test_endpoint_breakdown_empty_window_and_clamp(self) -> None:
+        empty = self.db.get_endpoint_breakdown(hours=168)
+        self.assertEqual(empty, {"hours": 168, "total": 0, "previous_total": 0, "endpoint_count": 0, "items": []})
+        self.assertEqual(self.db.get_endpoint_breakdown(hours=0)["hours"], 1)
+        self.assertEqual(self.db.get_endpoint_breakdown(hours=999)["hours"], 168)
+        self.assertEqual(self.db.get_endpoint_breakdown(hours=168, limit=999)["items"], [])
+        self._log("tavily", 1, self.now - timedelta(days=8), endpoint="old", latency=10)
+        self._log("tavily", 1, self.now - timedelta(days=15), endpoint="older", latency=10)
+        self.assertEqual(self.db.get_endpoint_breakdown(hours=168)["total"], 0)
+        self.assertEqual(self.db.get_endpoint_breakdown(hours=168)["previous_total"], 1)
+
     def test_unknown_services_follow_known_ones_by_volume(self) -> None:
         self._log("tavily", 1, self.now)
         self._log("legacy-b", 1, self.now)
@@ -127,9 +162,16 @@ const USAGE_MIX_META = {
   mysearch: { label: 'MySearch', target: '' },
 };
 const USAGE_MIX_ORDER = ['tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+const USAGE_MIX_MODE_KEY = 'mysearch_proxy_mix_mode';
+let usageMixMode = 'service';
+const localStorage = {
+  data: {},
+  getItem(key) { return Object.prototype.hasOwnProperty.call(this.data, key) ? this.data[key] : null; },
+  setItem(key, value) { this.data[key] = String(value); },
+};
 """
 
-FUNCTIONS = ("formatUsageWindow", "renderUsageBreakdown")
+FUNCTIONS = ("formatUsageWindow", "renderUsageBreakdown", "setUsageMixMode")
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -241,6 +283,49 @@ assert.ok(html.includes('成功 1 · 失败 0</span>'), 'missing p50 is omitted'
 assert.ok(!html.includes('p50 0 ms') && !html.includes('NaN') && !html.includes('undefined'));
 """)
 
+    def test_endpoint_mode_rows_and_toggle(self) -> None:
+        self.run_console(r"""
+const servicePayload = {hours: 168, previous_total: 0, items: [
+  {service: 'tavily', success: 5, failed: 1, total: 6, p50_ms: 120},
+]};
+const endpointPayload = {hours: 168, previous_total: 0, endpoint_count: 3, items: [
+  {endpoint: 'search', success: 4, failed: 0, total: 4, p50_ms: 110, other: false},
+  {endpoint: 'key_pool_empty', success: 0, failed: 1, total: 1, p50_ms: null, other: false},
+  {endpoint: '', success: 1, failed: 0, total: 1, p50_ms: 50, other: true},
+]};
+let latestOverview = {breakdown: servicePayload, breakdown_endpoints: endpointPayload};
+usageMixMode = 'service';
+renderUsageBreakdown(servicePayload, endpointPayload);
+assert.ok(root.innerHTML.includes('按服务') && root.innerHTML.includes('按端点'));
+assert.ok(root.innerHTML.includes('aria-pressed="true" onclick="setUsageMixMode(\'service\')"'));
+assert.ok(root.innerHTML.includes('有调用工作台 <b>1</b>'));
+assert.ok(!root.innerHTML.includes('key_pool_empty'));
+
+setUsageMixMode('endpoint');
+assert.equal(usageMixMode, 'endpoint');
+assert.equal(localStorage.getItem('mysearch_proxy_mix_mode'), 'endpoint');
+const html = root.innerHTML;
+assert.ok(html.includes('按请求端点汇总本地 usage_logs'));
+assert.ok(html.includes('有调用端点 <b>3</b>'));
+assert.ok(html.includes('aria-pressed="true" onclick="setUsageMixMode(\'endpoint\')"'));
+assert.ok(html.includes('class="usage-mix-name usage-mix-name-endpoint" title="search">search</span>'));
+assert.ok(html.includes('title="key_pool_empty">key_pool_empty</span>'));
+assert.ok(html.includes('title="其他">其他</span>'));
+assert.ok(html.includes('usage-mix-list is-endpoint'));
+assert.ok(html.includes('成功 4 · 失败 0 · p50 110 ms'));
+assert.ok(html.includes('成功 0 · 失败 1</span>'), 'null p50 omitted');
+assert.ok(html.includes('成功 1 · 失败 0 · p50 50 ms'));
+assert.ok(!html.includes("setActiveService("), 'endpoint rows are not workspace links');
+assert.ok(html.indexOf('title="其他"') > html.indexOf('title="search"'), 'other row sorts last');
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+
+setUsageMixMode('nope');
+assert.equal(usageMixMode, 'endpoint', 'invalid mode ignored');
+setUsageMixMode('service');
+assert.ok(root.innerHTML.includes('有调用工作台 <b>1</b>'));
+assert.ok(localStorage.getItem('mysearch_proxy_mix_mode') === 'service');
+""")
+
     def test_previous_period_delta(self) -> None:
         self.run_console(r"""
 const items = [{service: 'tavily', success: 95, failed: 0, total: 95}];
@@ -265,12 +350,14 @@ assert.ok(!root.innerHTML.includes('NaN') && !root.innerHTML.includes('undefined
     def test_markup_and_styles_present(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn('<div id="breakdown-overview" class="usage-mix-shell"></div>', source)
-        self.assertIn("renderUsageBreakdown(latestOverview?.breakdown);", source)
+        self.assertIn("renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints);", source)
         css = CSS.read_text(encoding="utf-8")
         for token in (
             ".usage-mix-card {",
+            ".usage-mix-toolbar {",
             ".usage-mix-track {",
             ".usage-mix-fill {",
+            ".usage-mix-name-endpoint {",
             ".usage-mix-dot[data-service=\"tavily\"]",
             ".usage-mix-dot[data-service=\"social\"]",
             "grid-template-areas: \"name track value detail go\";",

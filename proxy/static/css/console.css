@@ -2167,10 +2167,32 @@ button.hero-focus-stamp:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.usage-mix-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+
 .usage-mix-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.usage-mix-list.is-endpoint .usage-mix-row {
+  grid-template-columns: minmax(120px, 200px) minmax(72px, 1fr) auto auto 18px;
+}
+
+.usage-mix-name-endpoint {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .usage-mix-row {
@@ -5494,7 +5516,8 @@ body.theme-dark .shortcut-help {
     flex-direction: column;
     gap: 8px;
   }
-  .usage-mix-row {
+  .usage-mix-row,
+  .usage-mix-list.is-endpoint .usage-mix-row {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "name value"

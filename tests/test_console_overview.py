@@ -39,6 +39,7 @@ const USAGE_MIX_META = {
   mysearch: {label: 'MySearch', target: ''},
 };
 const USAGE_MIX_ORDER = ['tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+let usageMixMode = 'service';
 const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
 const TREND_MODE_KEY = 'mysearch_proxy_trend_mode';
 let usageTrendMode = 'daily';
