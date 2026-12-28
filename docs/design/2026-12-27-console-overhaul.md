@@ -1633,3 +1633,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   → 0 溢出、0 异常文本、0 pageerror、axe 0 违规。
 - 新增断言：失败日志列表存在 `.usage-logs-cell-link` 失败原因按钮、点击后 `usageLogsState.q` 与 `#usage-logs-q` 同步非空。
 - 无代码改动；资源版本保持 `?v=console-redesign-63`。
+
+## 65. 第六十四轮（2026-12-29 凌晨）：调用日志「近 1 小时」范围与命令面板「打开失败日志」
+
+- 前端：`USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720]`，弹层时间范围下拉新增「近 1 小时」（导出仍按 `days=1`）；
+  命令面板新增 `action-usage-logs-failed`（标签「打开失败日志」，keywords 含 `failed failures 失败 错误 日志 调用日志`，
+  `run: () => openUsageLogs({ result: 'failed' })`，两页通用）。
+- 测试：`tests/test_console_usage_logs.py` harness 更新 options、新增 `test_one_hour_range_option`（请求 `hours=1`、导出 `days=1`）
+  与模板选项断言；`tests/test_console_command_palette.py` 补 `action-usage-logs-failed` 存在 / 运行 / `/mysearch` 可用断言；
+  全量 **Ran 1614 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；Playwright 走查预览
+  （下拉含 4 档、选 1 小时后请求 `hours=1` 且导出 `days=1`、Meta+K 输入「失败日志」首项为「打开失败日志」、回车打开弹层且
+  `result=failed`）。
+- 资源版本 `?v=console-redesign-64`。

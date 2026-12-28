@@ -146,7 +146,7 @@ const ids = items.map(item => item.id);
 for (const expected of [
   'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
-  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-scroll-top', 'action-diagnostics', 'action-usage-logs', 'action-settings', 'action-copy-link', 'action-mysearch',
+  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-scroll-top', 'action-diagnostics', 'action-usage-logs', 'action-usage-logs-failed', 'action-settings', 'action-copy-link', 'action-mysearch',
   'action-settings-tavily', 'action-settings-social', 'action-shortcuts',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
   'key-tavily-11', 'key-tavily-12',
@@ -237,6 +237,9 @@ assert.deepEqual(calls, [['scrollToTop']]);
 calls.length = 0;
 byId['action-usage-logs'].run();
 assert.deepEqual(calls, [['openUsageLogs', undefined]]);
+calls.length = 0;
+byId['action-usage-logs-failed'].run();
+assert.deepEqual(calls, [['openUsageLogs', {result: 'failed'}]]);
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 
@@ -263,6 +266,7 @@ assert.deepEqual(mysearchIds.slice(0, 3), ['quickstart-config', 'quickstart-inst
 assert.ok(mysearchIds.includes('action-console') && mysearchIds.includes('action-copy-env'));
 assert.ok(mysearchIds.includes('action-scroll-top'), 'back-to-top action is available on mysearch too');
 assert.ok(mysearchIds.includes('action-usage-logs'), 'usage logs action is available on mysearch too');
+assert.ok(mysearchIds.includes('action-usage-logs-failed'), 'failed logs action is available on mysearch too');
 assert.ok(!mysearchIds.includes('action-mix-mode'), 'mix dimension toggle is console-only');
 assert.ok(!mysearchIds.some(id => id.startsWith('workspace-') || id.startsWith('token-')));
 calls.length = 0;

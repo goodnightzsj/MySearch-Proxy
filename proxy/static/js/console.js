@@ -493,6 +493,14 @@ function getCommandPaletteItems() {
     run: () => openUsageLogs(),
   });
   items.push({
+    id: 'action-usage-logs-failed',
+    group: '动作',
+    label: '打开失败日志',
+    hint: '只看失败的调用日志',
+    keywords: 'failed failures 失败 错误 日志 调用日志',
+    run: () => openUsageLogs({ result: 'failed' }),
+  });
+  items.push({
     id: 'action-settings',
     group: '动作',
     label: '打开控制台设置',
@@ -5364,7 +5372,7 @@ function renderRecentUsage(service, recent) {
 }
 
 const USAGE_LOGS_PAGE_SIZE = 50;
-const USAGE_LOGS_HOURS_OPTIONS = [24, 168, 720];
+const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
 let usageLogsGeneration = 0;
 

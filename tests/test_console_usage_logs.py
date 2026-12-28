@@ -25,7 +25,7 @@ const USAGE_MIX_META = {
   mysearch: {label: 'MySearch', target: ''},
 };
 const USAGE_LOGS_PAGE_SIZE = 50;
-const USAGE_LOGS_HOURS_OPTIONS = [24, 168, 720];
+const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 let usageLogsState = { hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '' };
 let usageLogsGeneration = 0;
 let latestServices = {};
@@ -420,6 +420,17 @@ assert.equal(usageLogsState.service, 'mysearch', 'mysearch page resets to mysear
 assert.ok(apiCalls[apiCalls.length - 1][1].includes('service=mysearch'));
 """)
 
+    def test_one_hour_range_option(self) -> None:
+        self.run_console(r"""
+apiPayloads.push({hours: 1, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ hours: 1 });
+await flush();
+assert.equal(usageLogsState.hours, 1);
+assert.equal(elements['usage-logs-hours'].value, '1');
+assert.ok(apiCalls[apiCalls.length - 1][1].includes('hours=1&'), apiCalls[apiCalls.length - 1][1]);
+assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=1&service=all');
+""")
+
     def test_markup_and_template_wiring(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn("const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'usage-logs', 'detail-drawer', 'settings-modal'];", source)
@@ -437,7 +448,7 @@ assert.ok(apiCalls[apiCalls.length - 1][1].includes('service=mysearch'));
             'role="dialog" aria-modal="true" aria-labelledby="usage-logs-title"',
             'data-overlay-autofocus="true"',
             'onclick="closeUsageLogs()"',
-            'id="usage-logs-hours"', 'id="usage-logs-service"', 'id="usage-logs-result"',
+            'id="usage-logs-hours"', '<option value="1">近 1 小时</option>', 'id="usage-logs-service"', 'id="usage-logs-result"',
             'id="usage-logs-sort"', 'id="usage-logs-q"', 'id="usage-logs-body"',
             'id="usage-logs-prev"', 'id="usage-logs-next"', 'id="usage-logs-export"',
             'id="usage-logs-scope" class="usage-logs-scope hidden"',
