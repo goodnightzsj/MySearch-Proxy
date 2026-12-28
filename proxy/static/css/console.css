@@ -2978,6 +2978,26 @@ body.theme-dark .usage-logs-dialog {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+  text-align: left;
+}
+
+button.token-recent-endpoint {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+button.token-recent-endpoint:hover {
+  text-decoration: underline;
+}
+
+button.token-recent-endpoint:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .token-recent-reason {

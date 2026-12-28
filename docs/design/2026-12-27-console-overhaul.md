@@ -1936,3 +1936,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `result: 'all'`，点击后弹层 `endpoint` 等于 chip、`result=all`，随后关闭；其余沿用 v70（每页条数、失败原因下拉与深链、
   复制链接、自动刷新间隔、备份列表、最近调用行端点/原因下钻、失败原因 chip 下钻）。
 - 无代码改动；资源版本保持 `?v=console-redesign-77`。
+
+## 87. 第八十六轮（2026-12-29 清晨）：Token 抽屉「最近调用」端点下钻调用日志
+
+- 前端：`loadTokenRecentCalls(tokenId, service)` / `renderTokenRecentCalls(payload, tokenId, service)` 增加 Token 与服务上下文；
+  每行端点渲染为 `button.usage-logs-cell-link.mono.token-recent-endpoint`（`title="在调用日志中按此端点筛选"`，端点值
+  `JSON.stringify` + `escapeHtml` 双转义），点击 `openUsageLogs({ service: <抽屉服务>, tokenId, endpoint: <端点>,
+  result: 'all' })`；无 Token id 时退回纯文本端点；CSS 补 `button.token-recent-endpoint` 重置与 hover / focus-visible 态。
+- 测试：`tests/test_console_token_recent.py` 断言端点按钮数量 / 参数（token + service）/ XSS 双转义 / 缺失 token 占位 /
+  代际守卫使用最新 token 与服务 / 接线与样式；全量 **Ran 1626 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`
+  （31 文件）、`ui_sweep.py` 150/150；Playwright 走查预览（firecrawl Token #3 最近调用点 `/firecrawl/v2/search` → 弹层
+  `service=firecrawl` / `tokenId=3` / `endpoint=/firecrawl/v2/search` / `result=all`，hash 含 `token_id=3&endpoint=…`，
+  可见行端点一致，Esc 关闭日志后抽屉保持打开）。
+- 资源版本 `?v=console-redesign-78`。

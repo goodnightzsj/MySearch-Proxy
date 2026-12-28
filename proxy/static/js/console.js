@@ -6495,12 +6495,12 @@ function openTokenDetail(service, tokenId) {
       `, 'danger'),
     ].join(''),
   });
-  loadTokenRecentCalls(token.id);
+  loadTokenRecentCalls(token.id, service);
 }
 
 let tokenRecentGeneration = 0;
 
-function renderTokenRecentCalls(payload) {
+function renderTokenRecentCalls(payload, tokenId, service = 'all') {
   const container = document.getElementById('token-recent-calls');
   if (!container) return;
   const rows = Array.isArray(payload?.rows) ? payload.rows : [];
@@ -6508,13 +6508,18 @@ function renderTokenRecentCalls(payload) {
     container.innerHTML = '<p class="hint">近 7 天没有该 Token 的调用记录。</p>';
     return;
   }
+  const tokenIdValue = Number(tokenId);
+  const hasToken = tokenId !== null && tokenId !== undefined && Number.isFinite(tokenIdValue);
   container.innerHTML = `<div class="token-recent-list">${rows.map((row) => {
     const ok = row.success === true || row.success === 1;
     const latency = typeof row.latency_ms === 'number' && Number.isFinite(row.latency_ms) ? `${fmtNum(row.latency_ms)} ms` : '—';
     const reason = row.failure_reason ? `<span class="mono token-recent-reason">${escapeHtml(row.failure_reason)}</span>` : '';
+    const endpoint = row.endpoint && hasToken
+      ? `<button type="button" class="usage-logs-cell-link mono token-recent-endpoint" title="在调用日志中按此端点筛选" onclick="openUsageLogs({ service: '${escapeHtml(service || 'all')}', tokenId: ${tokenIdValue}, endpoint: ${escapeHtml(JSON.stringify(String(row.endpoint)))}, result: 'all' })">${escapeHtml(row.endpoint)}</button>`
+      : `<span class="mono token-recent-endpoint">${escapeHtml(row.endpoint || '—')}</span>`;
     return `<div class="token-recent-row">
       <span class="mono">${escapeHtml(formatTime(row.created_at))}</span>
-      <span class="mono token-recent-endpoint">${escapeHtml(row.endpoint || '—')}</span>
+      ${endpoint}
       <span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span>
       <span>${latency}</span>
       ${reason}
@@ -6522,14 +6527,14 @@ function renderTokenRecentCalls(payload) {
   }).join('')}</div>`;
 }
 
-async function loadTokenRecentCalls(tokenId) {
+async function loadTokenRecentCalls(tokenId, service = 'all') {
   const generation = ++tokenRecentGeneration;
   const container = document.getElementById('token-recent-calls');
   if (container) container.innerHTML = '<p class="hint">正在读取最近调用…</p>';
   try {
     const payload = await api('GET', `/api/usage/logs?hours=168&service=all&token_id=${encodeURIComponent(tokenId)}&sort=newest&page=1&page_size=5`);
     if (generation !== tokenRecentGeneration) return;
-    renderTokenRecentCalls(payload);
+    renderTokenRecentCalls(payload, tokenId, service);
   } catch (error) {
     if (generation !== tokenRecentGeneration || error.message === 'Unauthorized') return;
     const target = document.getElementById('token-recent-calls');
