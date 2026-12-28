@@ -172,10 +172,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 接入台上游分布（第三十轮）：`images/console-after-mysearch-upstream-1440.png`、`images/console-after-mysearch-upstream-mobile-390.png`
 - 工作台失败原因（第三十二轮）：`images/console-after-workspace-failures-1440.png`、`images/console-after-mysearch-failures-1440.png`
 - 回到顶部（第三十五轮）：`images/console-after-back-to-top-1440.png`、`images/console-after-back-to-top-mobile-390.png`
+- 界面偏好重置（第三十六轮）：`images/console-after-prefs-reset-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,568 项全部通过（第三十五轮后；见
+- `python -m unittest discover -s tests`：1,571 项全部通过（第三十六轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -1215,4 +1216,23 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（顶部隐藏、滚动 900 显示于右下、弹层打开 dashboard/按钮 inert、点击回到 0 并隐藏、390 宽无溢出）。
 - 截图：`images/console-after-back-to-top-1440.png`、`images/console-after-back-to-top-mobile-390.png`。
 - 资源版本 `?v=console-redesign-44`。
+
+## 38. 第三十六轮（2026-12-28 傍晚）：设置弹窗「重置界面偏好」
+
+### 38.1 前端
+
+- `_settings_modal.html` 控制台 tab 表单之后新增 `.settings-footer#settings-prefs-reset`（复用 `.settings-footer` 样式）：
+  「界面偏好」说明 + 「重置界面偏好」按钮 `onclick="resetUiPreferences(this)"`。
+- `console.js` 新增 `resetUiPreferences(button)`：清除 `THEME_KEY` / `TREND_DAYS_KEY` / `TREND_MODE_KEY` / `USAGE_MIX_MODE_KEY` /
+  `AUTO_REFRESH_KEY` / `PALETTE_RECENT_KEY` / `ACTIVE_SERVICE_KEY`（不动密码 `STORAGE_KEY` 与其他 key）；成功后 toast「已重置界面偏好，正在重新加载…」、
+  禁用按钮并 350ms 后 `window.location.reload()`；存储异常时只 toast 错误、不重载、按钮保持可用。
+
+### 38.2 测试与验证
+
+- 新增 `tests/test_console_ui_prefs_reset.py`（3 项）：只清界面偏好并重载（密码与无关 key 保留、350ms、toast 类型）、
+  存储抛错时不重载且按钮可用、模板/函数断言（按钮位于控制台 tab 与 Tavily tab 之间、7 个 key 均在函数内）。
+- 全量 **Ran 1571 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；axe 0 违规（设置弹窗控制台 tab × light/dark）；
+  Playwright 走查预览（写入 5 个偏好 → 点击重置 → 重载后 days/mix/recent 为空、主题回浅色、会话保持登录、无 page error）。
+- 截图：`images/console-after-prefs-reset-1440.png`。
+- 资源版本 `?v=console-redesign-45`。
 

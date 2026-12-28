@@ -6342,6 +6342,22 @@ async function syncUsage(service, force, button) {
   await refreshAfterMutation(`${SERVICE_META[service].label} 额度同步已完成`, { force: true, scope: getRefreshScopeForService(service) });
 }
 
+// 重置界面偏好：只清本机浏览器里的界面偏好，不动密码、Token 与 Key；随后重载页面让偏好回到默认。
+function resetUiPreferences(button) {
+  const keys = [
+    THEME_KEY, TREND_DAYS_KEY, TREND_MODE_KEY, USAGE_MIX_MODE_KEY, AUTO_REFRESH_KEY, PALETTE_RECENT_KEY, ACTIVE_SERVICE_KEY,
+  ];
+  try {
+    keys.forEach((key) => localStorage.removeItem(key));
+  } catch (error) {
+    showToast(`重置界面偏好失败：${error.message}`, 'error');
+    return;
+  }
+  showToast('已重置界面偏好，正在重新加载…', 'success');
+  if (button) button.disabled = true;
+  window.setTimeout(() => window.location.reload(), 350);
+}
+
 async function changePwd(event) {
   event?.preventDefault?.();
   const button = event?.submitter;
