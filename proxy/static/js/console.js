@@ -1606,7 +1606,7 @@ async function openRequestDiagnostics() {
     subtitle: '区分工具调用与上游尝试；不展示搜索词、页面地址或凭证。',
     bodyHtml: `<div class="drawer-grid drawer-grid-compact">
       <label for="diagnostics-hours">时间范围<select id="diagnostics-hours" onchange="loadRequestDiagnostics('${service}')">
-        <option value="1">近 1 小时</option><option value="24" selected>近 24 小时</option><option value="168">近 7 天</option>
+        <option value="1">近 1 小时</option><option value="24" selected>近 24 小时</option><option value="168">近 7 天</option><option value="720">近 30 天</option>
       </select></label>
       <label for="diagnostics-outcome">逻辑请求结果<select id="diagnostics-outcome" onchange="loadRequestDiagnostics('${service}')">
         <option value="">全部结果</option><option value="success">成功 · success</option><option value="empty">空结果 · empty</option><option value="degraded">降级 · degraded</option><option value="unavailable">不可用 · unavailable</option><option value="error">失败 · error</option><option value="deadline">超时 · deadline</option><option value="cancelled">取消 · cancelled</option>

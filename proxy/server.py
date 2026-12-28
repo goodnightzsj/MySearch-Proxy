@@ -2627,7 +2627,7 @@ async def request_diagnostics(request: Request):
     try:
         limit = int(request.query_params.get("limit", "20"))
         hours = int(request.query_params.get("hours", "24"))
-        if service not in diagnostics.PROVIDERS | {""} or outcome not in diagnostics.OUTCOMES | {""} or not 1 <= limit <= 100 or not 1 <= hours <= 168:
+        if service not in diagnostics.PROVIDERS | {""} or outcome not in diagnostics.OUTCOMES | {""} or not 1 <= limit <= 100 or not 1 <= hours <= 720:
             raise ValueError("Invalid diagnostic window")
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid diagnostic query")

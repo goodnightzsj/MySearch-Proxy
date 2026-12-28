@@ -164,6 +164,7 @@ const body = node('detail-drawer-body').innerHTML;
 assert.ok(body.includes('id="diagnostics-q"'), 'drawer exposes keyword input');
 assert.ok(body.includes("event.key === 'Enter'"), 'Enter triggers reload');
 assert.ok(body.includes('关键字（tool / request_id / 失败原因）'));
+assert.ok(body.includes('<option value="720">近 30 天</option>'), 'drawer exposes 30-day range');
 """)
 
     def test_open_reads_only_diagnostics_and_restores_focus(self) -> None:
@@ -206,6 +207,9 @@ assert.ok(actions.includes("openDiagnosticsFailedLogs('all')"), 'overview drawer
 openDiagnosticsFailedLogs('all');
 assert.deepEqual(usageLogCalls.at(-1), {service: 'all', result: 'failed', hours: 168});
 
+node('diagnostics-hours').value = '720';
+openDiagnosticsFailedLogs('exa');
+assert.deepEqual(usageLogCalls.at(-1), {service: 'exa', result: 'failed', hours: 720});
 node('diagnostics-hours').value = '999';
 openDiagnosticsFailedLogs('exa');
 assert.deepEqual(usageLogCalls.at(-1), {service: 'exa', result: 'failed'}, 'unsupported hours are omitted');

@@ -2030,3 +2030,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
     0 pageerror、axe 0 违规。
 - 最终状态：`main` = `15a90e1` + 本轮 docs，资源版本 `?v=console-redesign-81`；生产 `mysearch-stack` 运行 `:latest`
   （revision 本轮 docs 提交，见 `raw/deploy-*.md`）、restart0。
+
+## 94. 第九十三轮（2026-12-29 清晨）：请求诊断时间范围新增「近 30 天」（`hours=720`）
+
+- 后端：`/api/diagnostics` 校验窗口由 `1..168` 放宽为 `1..720`（与调用日志 `USAGE_LOGS_PAGE_HOURS_MAX=720` 对齐）；
+  `get_diagnostics` 不变（按 `timedelta(hours=hours)` 计算起点）。
+- 前端：诊断抽屉「时间范围」下拉新增 `<option value="720">近 30 天</option>`；「失败日志」按钮沿用该范围
+  （`USAGE_LOGS_HOURS_OPTIONS` 已含 720）。
+- 测试：`tests/test_proxy_diagnostics.py` 新增 `test_hours_window_accepts_30_days_and_rejects_beyond`（720 → 200 回显
+  `hours=720`；721 → 400）；`tests/test_console_diagnostics.py` 断言抽屉含 30 天选项与 720 透传到失败日志；全量
+  **Ran 1630 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查
+  预览（4 个时间选项；选近 30 天请求 `hours=720` 状态「诊断已更新。」；`/api/diagnostics?hours=720` 200 / `721` 400；
+  失败日志 → hash `#/logs?hours=720&service=all&result=failed`）。
+- 资源版本 `?v=console-redesign-82`。
