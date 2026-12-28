@@ -2705,7 +2705,7 @@ async def stats(request: Request, _=Depends(verify_admin)):
 
 @app.get("/api/overview")
 async def overview(_=Depends(verify_admin)):
-    """全站每日 / 近 24 小时用量趋势、近 28 天活跃度热力图、近 7 天工作台与端点调用构成、跨工作台最近调用与近 7 天失败原因分布（全部 service，含记在 mysearch 下的 Social 搜索）。
+    """全站每日 / 近 24 小时用量趋势、近 28 天活跃度热力图、近 7 天工作台 / 端点 / Token 调用构成、跨工作台最近调用与近 7 天失败原因分布（全部 service，含记在 mysearch 下的 Social 搜索）。
 
     独立于 /api/stats：/api/stats 的顶层键集合是既有契约（见 tests/test_scoped_stats.py）。
     """
@@ -2715,6 +2715,7 @@ async def overview(_=Depends(verify_admin)):
         "heatmap": db.get_usage_heatmap(days=USAGE_HEATMAP_DAYS),
         "breakdown": db.get_usage_breakdown(hours=RECENT_USAGE_HOURS),
         "breakdown_endpoints": db.get_endpoint_breakdown(hours=RECENT_USAGE_HOURS),
+        "breakdown_tokens": db.get_token_breakdown(hours=RECENT_USAGE_HOURS),
         "recent_usage": db.get_recent_usage_logs(limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS),
         "failures": db.get_usage_failures(hours=USAGE_FAILURE_HOURS, limit=USAGE_FAILURE_LIMIT),
     }

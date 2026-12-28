@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -44,12 +45,12 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self._env.stop()
         self._tmpdir.cleanup()
 
-    def _log(self, service, success, when, endpoint="/x", latency=10):
+    def _log(self, service, success, when, endpoint="/x", latency=10, token_id=None):
         conn = self.db.get_conn()
         conn.execute(
             "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at)"
             " VALUES (?,?,?,?,?,?)",
-            (service, None, endpoint, success, latency, when.strftime("%Y-%m-%d %H:%M:%S")),
+            (service, token_id, endpoint, success, latency, when.strftime("%Y-%m-%d %H:%M:%S")),
         )
         conn.commit()
 
@@ -118,6 +119,49 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self._log("tavily", 1, self.now - timedelta(days=15), endpoint="older", latency=10)
         self.assertEqual(self.db.get_endpoint_breakdown(hours=168)["total"], 0)
         self.assertEqual(self.db.get_endpoint_breakdown(hours=168)["previous_total"], 1)
+
+    def test_token_breakdown_groups_named_unnamed_and_other(self) -> None:
+        named = self.db.create_token("docker-mysearch", service="mysearch")
+        unnamed = self.db.create_token("", service="mysearch")
+        extra = self.db.create_token("nightly", service="firecrawl")
+        self._log("tavily", 1, self.now, latency=100, token_id=named["id"])
+        self._log("tavily", 1, self.now, latency=200, token_id=named["id"])
+        self._log("tavily", 0, self.now, latency=300, token_id=named["id"])
+        self._log("firecrawl", 1, self.now, latency=50, token_id=unnamed["id"])
+        self._log("firecrawl", 1, self.now, latency=70, token_id=unnamed["id"])
+        self._log("exa", 1, self.now, latency=20)  # token_id NULL -> 未归属
+        self._log("exa", 1, self.now, latency=30, token_id=999)  # 已删除 token -> #999
+        self._log("firecrawl", 1, self.now, latency=40, token_id=extra["id"])
+        result = self.db.get_token_breakdown(hours=168, limit=2)
+        self.assertEqual(result["hours"], 168)
+        self.assertEqual(result["total"], 8)
+        self.assertEqual(result["previous_total"], 0)
+        self.assertEqual(result["token_count"], 5)
+        self.assertEqual(result["items"], [
+            {"token_id": named["id"], "token": "docker-mysearch", "service": "mysearch",
+             "success": 2, "failed": 1, "total": 3, "p50_ms": 200, "other": False},
+            {"token_id": unnamed["id"], "token": f"#{unnamed['id']}", "service": "mysearch",
+             "success": 2, "failed": 0, "total": 2, "p50_ms": 50, "other": False},
+            {"token_id": None, "token": "", "service": "",
+             "success": 3, "failed": 0, "total": 3, "p50_ms": None, "other": True},
+        ])
+        full = self.db.get_token_breakdown(hours=168, limit=10)
+        self.assertEqual([item["token"] for item in full["items"]], [
+            "docker-mysearch", f"#{unnamed['id']}", "nightly", "#999", "",
+        ])
+        self.assertTrue(all(not item["other"] for item in full["items"]))
+        self.assertEqual(full["token_count"], 5)
+        self.assertEqual(full["total"], 8)
+
+    def test_token_breakdown_empty_window_and_clamp(self) -> None:
+        empty = self.db.get_token_breakdown(hours=168)
+        self.assertEqual(empty, {"hours": 168, "total": 0, "previous_total": 0, "token_count": 0, "items": []})
+        self.assertEqual(self.db.get_token_breakdown(hours=0)["hours"], 1)
+        self.assertEqual(self.db.get_token_breakdown(hours=999)["hours"], 168)
+        self.assertEqual(self.db.get_token_breakdown(hours=168, limit=999)["items"], [])
+        self._log("tavily", 1, self.now - timedelta(days=8), token_id=None)
+        self.assertEqual(self.db.get_token_breakdown(hours=168)["total"], 0)
+        self.assertEqual(self.db.get_token_breakdown(hours=168)["previous_total"], 1)
 
     def test_unknown_services_follow_known_ones_by_volume(self) -> None:
         self._log("tavily", 1, self.now)
@@ -326,6 +370,53 @@ assert.ok(root.innerHTML.includes('有调用工作台 <b>1</b>'));
 assert.ok(localStorage.getItem('mysearch_proxy_mix_mode') === 'service');
 """)
 
+    def test_token_mode_rows_and_summary(self) -> None:
+        self.run_console(r"""
+const servicePayload = {hours: 168, previous_total: 0, items: [
+  {service: 'tavily', success: 5, failed: 1, total: 6, p50_ms: 120},
+]};
+const tokenPayload = {hours: 168, previous_total: 0, token_count: 3, items: [
+  {token_id: 1, token: 'docker-mysearch', service: 'mysearch', success: 5, failed: 1, total: 6, p50_ms: 120, other: false},
+  {token_id: null, token: '', service: '', success: 1, failed: 0, total: 1, p50_ms: null, other: false},
+  {token_id: null, token: '', service: '', success: 2, failed: 0, total: 2, p50_ms: null, other: true},
+]};
+let latestOverview = {breakdown: servicePayload, breakdown_endpoints: {}, breakdown_tokens: tokenPayload};
+usageMixMode = 'service';
+setUsageMixMode('token');
+const html = root.innerHTML;
+assert.ok(html.includes('按调用 Token 汇总本地 usage_logs'));
+assert.ok(html.includes('有调用 Token <b>3</b>'));
+assert.ok(html.includes('aria-pressed="true" onclick="setUsageMixMode(\'token\')"'));
+assert.ok(html.includes('usage-mix-list is-token'));
+const names = [...html.matchAll(/class="usage-mix-name usage-mix-name-token" title="(.*?)">(.*?)<\/span>/g)].map(m => [m[1], m[2]]);
+assert.deepEqual(names, [
+  ['docker-mysearch · mysearch', 'docker-mysearch'],
+  ['未归属 Token', '未归属 Token'],
+  ['其他', '其他'],
+]);
+assert.ok(html.includes('成功 5 · 失败 1 · p50 120 ms'));
+assert.ok(!html.includes("setActiveService("), 'token rows are not workspace links');
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+""")
+
+    def test_initializer_restores_saved_mix_mode(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        match = re.search(r"let usageMixMode = \(\(\) => \{.*?\}\)\(\);", source, re.DOTALL)
+        self.assertIsNotNone(match)
+        script = f"""
+const assert = require('node:assert/strict');
+const build = getItem => new Function('localStorage', 'USAGE_MIX_MODE_KEY', {json.dumps(match.group(0))} + '\\nreturn usageMixMode;')(
+  {{ getItem }}, 'mysearch_proxy_mix_mode');
+assert.equal(build(() => 'token'), 'token');
+assert.equal(build(() => 'endpoint'), 'endpoint');
+assert.equal(build(() => 'service'), 'service');
+assert.equal(build(() => 'bogus'), 'service');
+assert.equal(build(() => null), 'service');
+assert.equal(build(() => {{ throw new Error('denied'); }}), 'service');
+"""
+        result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_previous_period_delta(self) -> None:
         self.run_console(r"""
 const items = [{service: 'tavily', success: 95, failed: 0, total: 95}];
@@ -350,14 +441,14 @@ assert.ok(!root.innerHTML.includes('NaN') && !root.innerHTML.includes('undefined
     def test_markup_and_styles_present(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn('<div id="breakdown-overview" class="usage-mix-shell"></div>', source)
-        self.assertIn("renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints);", source)
+        self.assertIn("renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens);", source)
         css = CSS.read_text(encoding="utf-8")
         for token in (
             ".usage-mix-card {",
             ".usage-mix-toolbar {",
             ".usage-mix-track {",
             ".usage-mix-fill {",
-            ".usage-mix-name-endpoint {",
+            ".usage-mix-name-endpoint,\n.usage-mix-name-token {",
             ".usage-mix-dot[data-service=\"tavily\"]",
             ".usage-mix-dot[data-service=\"social\"]",
             "grid-template-areas: \"name track value detail go\";",

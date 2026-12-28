@@ -1530,6 +1530,88 @@ def get_endpoint_breakdown(hours=168, limit=5):
     }
 
 
+def get_token_breakdown(hours=168, limit=5):
+    """最近 hours 小时内按调用 Token 分组的调用量，窗口语义与 get_usage_breakdown 一致。
+
+    token_id 关联 tokens 表：有名称用名称、无名称用 "#<id>"，未关联 token 的记录归入
+    token=""（前端显示为未归属 Token）。返回 {"hours", "total", "previous_total",
+    "token_count", "items": [{"token_id", "token", "service", "success", "failed",
+    "total", "p50_ms", "other"}]}：按调用量倒序取前 limit 个 Token（同量按 token_id 升序，
+    未归属排最后），其余合并为 other=True 一行（token=""、p50_ms=None）；token_count 是
+    窗口内不同 Token 分组数（含未归属与并入 other 的）。
+    """
+    hours = max(1, min(int(hours), 168))
+    limit = max(1, min(int(limit), 20))
+    since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
+    since = since_dt.strftime("%Y-%m-%d %H:%M:%S")
+    previous_since = (since_dt - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT u.token_id AS token_id, COALESCE(t.name, '') AS token_name,"
+        " COALESCE(t.service, '') AS token_service,"
+        " SUM(CASE WHEN u.success = 1 THEN 1 ELSE 0 END) AS success,"
+        " COUNT(*) AS total"
+        " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id"
+        " WHERE u.created_at >= ? GROUP BY u.token_id",
+        (since,),
+    ).fetchall()
+    previous_total = int(conn.execute(
+        "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND created_at < ?",
+        (previous_since, since),
+    ).fetchone()[0] or 0)
+    latency_rows = conn.execute(
+        "SELECT token_id, latency_ms FROM usage_logs"
+        " WHERE created_at >= ? AND latency_ms IS NOT NULL",
+        (since,),
+    ).fetchall()
+    latencies = {}
+    for row in latency_rows:
+        latencies.setdefault(row["token_id"], []).append(int(row["latency_ms"]))
+    ordered = sorted(
+        rows,
+        key=lambda row: (-int(row["total"] or 0), row["token_id"] is None, int(row["token_id"] or 0)),
+    )
+    items = []
+    other_success = 0
+    other_total = 0
+    for index, row in enumerate(ordered):
+        success = int(row["success"] or 0)
+        total = int(row["total"] or 0)
+        token_id = row["token_id"]
+        if index < limit:
+            items.append({
+                "token_id": token_id,
+                "token": row["token_name"] or (f"#{token_id}" if token_id is not None else ""),
+                "service": row["token_service"],
+                "success": success,
+                "failed": total - success,
+                "total": total,
+                "p50_ms": _percentile(sorted(latencies.get(token_id, [])), 0.5),
+                "other": False,
+            })
+        else:
+            other_success += success
+            other_total += total
+    if other_total:
+        items.append({
+            "token_id": None,
+            "token": "",
+            "service": "",
+            "success": other_success,
+            "failed": other_total - other_success,
+            "total": other_total,
+            "p50_ms": None,
+            "other": True,
+        })
+    return {
+        "hours": hours,
+        "total": sum(item["total"] for item in items),
+        "previous_total": previous_total,
+        "token_count": len(rows),
+        "items": items,
+    }
+
+
 def export_usage_logs(days=7, service=None, limit=50000):
     """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
 

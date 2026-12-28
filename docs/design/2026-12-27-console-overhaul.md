@@ -168,10 +168,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 热力图数据表（第二十五轮）：`images/console-after-heatmap-table-1440.png`
 - 延迟可见性（第二十七轮）：`images/console-after-latency-1440.png`
 - 调用构成按端点（第二十八轮）：`images/console-after-mix-endpoint-1440.png`、`images/console-after-mix-endpoint-mobile-390.png`
+- 调用构成按 Token（第二十九轮）：`images/console-after-mix-token-1440.png`、`images/console-after-mix-token-mobile-390.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,555 项全部通过（第二十八轮后；见
+- `python -m unittest discover -s tests`：1,559 项全部通过（第二十九轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -1050,3 +1051,33 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   1440/390 无溢出；320 宽长端点名省略不溢出）。
 - 截图：`images/console-after-mix-endpoint-1440.png`、`images/console-after-mix-endpoint-mobile-390.png`。
 - 资源版本 `?v=console-redesign-37`（列宽调整后由 36 升到 37）。
+
+
+## 31. 第二十九轮（2026-12-28 下午）：调用构成卡「按 Token」第三维度
+
+### 31.1 后端
+
+- 新增 `db.get_token_breakdown(hours=168, limit=5)`：与 `get_usage_breakdown` 同窗口，`LEFT JOIN tokens` 按 `u.token_id` 分组；
+  有名称用名称、无名称用 `#<id>`、未关联 token 的 `token=""`；按调用量倒序取前 `limit`（同量按 token_id 升序、未归属排最后），
+  其余合并为 `other: true` 一行；返回 `{"hours", "total", "previous_total", "token_count",
+  "items": [{token_id, token, service, success, failed, total, p50_ms, other}]}`。
+- `GET /api/overview` 新增 `breakdown_tokens` 字段（顶层键 8 个）。
+
+### 31.2 前端
+
+- `renderUsageBreakdown(payload, endpointsPayload, tokensPayload)` 支持第三维度 `token`（`usageMixMode` / `setUsageMixMode` 取值
+  `service | endpoint | token`）；分段控件 `按服务 / 按端点 / 按 Token`；Token 模式行标签 `.usage-mix-name-token`（mono 省略，
+  title 为 `token · service`）、无名称 `#id`、未关联「未归属 Token」、`其他` 排最后且行不可点；摘要标签「有调用 Token」取 `token_count`；
+  `renderSystemOverview` 传入 `latestOverview?.breakdown_tokens`。`usageMixMode` 初始化只接受已存的 `endpoint` / `token`，其余回落 `service`，
+  刷新后保持所选维度。
+
+### 31.3 测试与验证
+
+- `tests/test_usage_breakdown.py`：DB 新增 `test_token_breakdown_groups_named_unnamed_and_other`（命名/无名称 `#id`/已删除 token `#999`/未归属/other 合并/排序/`token_count`）
+  与 `test_token_breakdown_empty_window_and_clamp`；Node 新增 `test_token_mode_rows_and_summary`（三按钮、摘要、行名与 title、不可点、p50）
+  与 `test_initializer_restores_saved_mix_mode`（刷新后恢复 `token`/`endpoint`，未知值与异常回落 `service`）；
+  `tests/test_overview_endpoint.py` 键集合加 `breakdown_tokens` 并断言内容（未归属 6 行在前、token A 1 行）。
+- 全量 **Ran 1559 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（按 Token：未归属 71、demo-docs-bot 13、`#2` 6、demo-nightly 2，含 p50；刷新后保持 token 维度；1440 与 390 宽无溢出）。
+- 截图：`images/console-after-mix-token-1440.png`、`images/console-after-mix-token-mobile-390.png`。
+- 资源版本 `?v=console-redesign-39`。

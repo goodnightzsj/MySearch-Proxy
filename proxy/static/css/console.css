@@ -2185,7 +2185,8 @@ button.hero-focus-stamp:disabled {
   grid-template-columns: minmax(120px, 200px) minmax(72px, 1fr) auto auto 18px;
 }
 
-.usage-mix-name-endpoint {
+.usage-mix-name-endpoint,
+.usage-mix-name-token {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;

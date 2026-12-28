@@ -207,7 +207,8 @@ const USAGE_MIX_ORDER = ['tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
 const USAGE_MIX_MODE_KEY = 'mysearch_proxy_mix_mode';
 let usageMixMode = (() => {
   try {
-    return localStorage.getItem(USAGE_MIX_MODE_KEY) === 'endpoint' ? 'endpoint' : 'service';
+    const stored = localStorage.getItem(USAGE_MIX_MODE_KEY);
+    return stored === 'endpoint' || stored === 'token' ? stored : 'service';
   } catch (error) {
     return 'service';
   }
@@ -4113,7 +4114,7 @@ function renderSystemOverview(services = latestServices, social = latestSocial, 
 
   renderUsageTrend('overview', latestOverview);
   renderUsageHeatmap('overview', latestOverview);
-  renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints);
+  renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens);
   renderRecentUsage('overview', latestOverview?.recent_usage);
 
   const live = document.getElementById('overview-live-meta');
@@ -4862,38 +4863,49 @@ function formatUsageWindow(hours) {
   return `${value} 小时`;
 }
 
-function renderUsageBreakdown(payload, endpointsPayload) {
+function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
   const container = document.getElementById('breakdown-overview');
   if (!container) return;
   const endpointMode = usageMixMode === 'endpoint';
-  const source = endpointMode ? endpointsPayload : payload;
+  const tokenMode = usageMixMode === 'token';
+  const source = endpointMode ? endpointsPayload : (tokenMode ? tokensPayload : payload);
   const windowLabel = formatUsageWindow(source?.hours || payload?.hours || 168);
   const rawItems = Array.isArray(source?.items) ? source.items : [];
   const items = rawItems
-    .filter((item) => item && (endpointMode || item.service))
+    .filter((item) => item && (endpointMode || tokenMode || item.service))
     .map((item) => {
       const total = Math.max(0, Number(item.total) || 0);
       const success = Math.min(total, Math.max(0, Number(item.success) || 0));
       const p50 = Number(item.p50_ms);
       const p50Value = Number.isFinite(p50) && p50 > 0 ? p50 : null;
-      if (endpointMode) {
+      if (endpointMode || tokenMode) {
         const other = Boolean(item.other);
-        const key = other ? '其他' : (String(item.endpoint ?? '').trim() || '未记录端点');
-        return { key, other, total, success, failed: total - success, p50: p50Value };
+        let key = '其他';
+        if (!other && endpointMode) key = String(item.endpoint ?? '').trim() || '未记录端点';
+        if (!other && tokenMode) {
+          key = String(item.token ?? '').trim()
+            || (item.token_id !== null && item.token_id !== undefined ? `#${item.token_id}` : '未归属 Token');
+        }
+        return {
+          key, other, serviceName: String(item.service || ''),
+          total, success, failed: total - success, p50: p50Value,
+        };
       }
       const service = String(item.service);
       return { key: service, service, other: false, total, success, failed: total - success, p50: p50Value };
     })
     .filter((item) => item.total > 0);
   const total = items.reduce((sum, item) => sum + item.total, 0);
-  const modeButtons = [['service', '按服务'], ['endpoint', '按端点']].map(([value, label]) => {
+  const modeButtons = [['service', '按服务'], ['endpoint', '按端点'], ['token', '按 Token']].map(([value, label]) => {
     const active = usageMixMode === value;
     return `<button type="button" class="mini-switch-btn${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setUsageMixMode('${value}')">${label}</button>`;
   }).join('');
   const toolbarHtml = `<div class="mini-switch trend-range usage-mix-range" role="group" aria-label="调用构成维度">${modeButtons}</div>`;
   const descText = endpointMode
     ? '按请求端点汇总本地 usage_logs，与下方最近调用使用同一时间窗口。'
-    : '按上游服务汇总本地 usage_logs，与下方最近调用使用同一时间窗口。';
+    : (tokenMode
+      ? '按调用 Token 汇总本地 usage_logs，与下方最近调用使用同一时间窗口。'
+      : '按上游服务汇总本地 usage_logs，与下方最近调用使用同一时间窗口。');
   if (!total) {
     container.innerHTML = `
       <section class="subcard usage-mix-card">
@@ -4901,7 +4913,7 @@ function renderUsageBreakdown(payload, endpointsPayload) {
           <div class="usage-mix-copy">
             <div class="service-brief-note">Usage Mix</div>
             <h3>近 ${windowLabel}调用构成</h3>
-            <p class="desc">${endpointMode ? '按请求端点汇总本地 usage_logs；有代理调用后会在这里显示各端点占比。' : '按上游服务汇总本地 usage_logs；有代理调用后会在这里显示各工作台占比。'}</p>
+            <p class="desc">${endpointMode ? '按请求端点汇总本地 usage_logs；有代理调用后会在这里显示各端点占比。' : (tokenMode ? '按调用 Token 汇总本地 usage_logs；有代理调用后会在这里显示各 Token 占比。' : '按上游服务汇总本地 usage_logs；有代理调用后会在这里显示各工作台占比。')}</p>
           </div>
         </div>
         <div class="trend-empty">近 ${windowLabel}暂无调用记录。</div>
@@ -4912,9 +4924,9 @@ function renderUsageBreakdown(payload, endpointsPayload) {
     const index = USAGE_MIX_ORDER.indexOf(service);
     return index === -1 ? USAGE_MIX_ORDER.length : index;
   };
-  // 服务模式按调用量倒序（同量按固定工作台顺序）；端点模式「其他」固定排最后。
+  // 服务模式按调用量倒序（同量按固定工作台顺序）；端点 / Token 模式「其他」固定排最后。
   const sorted = [...items].sort((a, b) => {
-    if (endpointMode) return (Number(a.other) - Number(b.other)) || (b.total - a.total) || a.key.localeCompare(b.key);
+    if (endpointMode || tokenMode) return (Number(a.other) - Number(b.other)) || (b.total - a.total) || a.key.localeCompare(b.key);
     return (b.total - a.total) || (orderOf(a.service) - orderOf(b.service)) || a.key.localeCompare(b.key);
   });
   const successTotal = items.reduce((sum, item) => sum + item.success, 0);
@@ -4931,10 +4943,12 @@ function renderUsageBreakdown(payload, endpointsPayload) {
     const detailParts = [`成功 ${fmtNum(item.success)}`, `失败 ${fmtNum(item.failed)}`];
     if (item.p50) detailParts.push(`p50 ${fmtNum(item.p50)} ms`);
     const detailHtml = detailParts.join(' · ');
-    if (endpointMode) {
+    if (endpointMode || tokenMode) {
       const label = escapeHtml(item.key);
+      const nameClass = endpointMode ? 'usage-mix-name usage-mix-name-endpoint' : 'usage-mix-name usage-mix-name-token';
+      const titleText = endpointMode ? item.key : (item.serviceName ? `${item.key} · ${item.serviceName}` : item.key);
       return `<div class="usage-mix-row">
-          <span class="usage-mix-name usage-mix-name-endpoint" title="${label}">${label}</span>
+          <span class="${nameClass}" title="${escapeHtml(titleText)}">${label}</span>
           <span class="usage-mix-track" aria-hidden="true"><i class="usage-mix-fill" style="width: ${Math.max(share, 1)}%"></i></span>
           <span class="usage-mix-value"><b>${fmtNum(item.total)}</b> 次 · ${share}%</span>
           <span class="usage-mix-detail">${detailHtml}</span>
@@ -4953,10 +4967,12 @@ function renderUsageBreakdown(payload, endpointsPayload) {
     }
     return `<button type="button" class="usage-mix-row is-link" onclick="setActiveService('${target}')" title="打开 ${escapeHtml(meta.label)} 工作台">${inner}<span class="usage-mix-go" aria-hidden="true">→</span></button>`;
   }).join('');
-  const countLabel = endpointMode ? '有调用端点' : '有调用工作台';
+  const countLabel = endpointMode ? '有调用端点' : (tokenMode ? '有调用 Token' : '有调用工作台');
   const countValue = endpointMode
     ? Math.max(0, Number(source?.endpoint_count) || items.filter((item) => !item.other).length)
-    : items.length;
+    : (tokenMode
+      ? Math.max(0, Number(source?.token_count) || items.filter((item) => !item.other).length)
+      : items.length);
   container.innerHTML = `
     <section class="subcard usage-mix-card">
       <div class="usage-mix-head">
@@ -4975,20 +4991,20 @@ function renderUsageBreakdown(payload, endpointsPayload) {
         </div>
         ${toolbarHtml}
       </div>
-      <div class="usage-mix-list${endpointMode ? ' is-endpoint' : ''}">${rows}</div>
+      <div class="usage-mix-list${endpointMode ? ' is-endpoint' : (tokenMode ? ' is-token' : '')}">${rows}</div>
     </section>`;
 }
 
 function setUsageMixMode(mode) {
-  if (!['service', 'endpoint'].includes(mode)) return;
+  if (!['service', 'endpoint', 'token'].includes(mode)) return;
   usageMixMode = mode;
   try {
     localStorage.setItem(USAGE_MIX_MODE_KEY, mode);
   } catch (error) {
     // localStorage 不可用时只保留本次会话选择。
   }
-  if (latestOverview && (latestOverview.breakdown || latestOverview.breakdown_endpoints)) {
-    renderUsageBreakdown(latestOverview.breakdown, latestOverview.breakdown_endpoints);
+  if (latestOverview && (latestOverview.breakdown || latestOverview.breakdown_endpoints || latestOverview.breakdown_tokens)) {
+    renderUsageBreakdown(latestOverview.breakdown, latestOverview.breakdown_endpoints, latestOverview.breakdown_tokens);
   }
 }
 
