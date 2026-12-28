@@ -1290,6 +1290,7 @@ async def build_service_dashboard(service, auto_sync=False):
         "hourly": db.get_usage_hourly(hours=USAGE_HOURLY_HOURS, service=service),
         "heatmap": db.get_usage_heatmap(days=USAGE_HEATMAP_DAYS, service=service),
         "recent_usage": db.get_recent_usage_logs(service=service, limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS),
+        "failures": db.get_usage_failures(hours=USAGE_FAILURE_HOURS, limit=USAGE_FAILURE_LIMIT, service=service),
         "tokens": tokens,
         "keys": keys,
         "keys_total": len(keys),
@@ -1331,6 +1332,9 @@ async def build_mysearch_dashboard():
         "breakdown": db.get_usage_breakdown(hours=RECENT_USAGE_HOURS, token_ids=token_ids),
         "recent_usage": db.get_recent_usage_logs(
             limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS, token_ids=token_ids,
+        ),
+        "failures": db.get_usage_failures(
+            hours=USAGE_FAILURE_HOURS, limit=USAGE_FAILURE_LIMIT, token_ids=token_ids,
         ),
     }
 
@@ -1388,6 +1392,10 @@ async def build_social_dashboard():
         "recent_usage": db.get_recent_usage_logs(
             service="mysearch", limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS,
             exact_service=True, endpoint="social/search",
+        ),
+        "failures": db.get_usage_failures(
+            hours=USAGE_FAILURE_HOURS, limit=USAGE_FAILURE_LIMIT,
+            service="mysearch", exact_service=True, endpoint="social/search",
         ),
     }
 

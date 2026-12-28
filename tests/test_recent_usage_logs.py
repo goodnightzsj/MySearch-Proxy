@@ -198,6 +198,35 @@ class RecentUsageLogsTests(unittest.TestCase):
         self.assertEqual(self.db.get_usage_failures(hours=0)["hours"], 1)
         self.assertEqual(self.db.get_usage_failures(hours=500)["hours"], 168)
 
+    def test_usage_failures_filters_by_service_endpoint_and_tokens(self) -> None:
+        token = self.db.create_token("mcp", service="mysearch")
+        other = self.db.create_token("tav", service="tavily")
+        self._log("exa", 0, self.now - timedelta(hours=1), failure_reason="key_pool_empty", token_id=token["id"])
+        self._log("mysearch", 0, self.now - timedelta(hours=2), endpoint="social/search",
+                  failure_reason="upstream_error", token_id=token["id"])
+        self._log("mysearch", 0, self.now - timedelta(hours=3), endpoint="/api/search",
+                  failure_reason="rate_limited", token_id=token["id"])
+        self._log("tavily", 0, self.now - timedelta(hours=4), failure_reason="rate_limited", token_id=other["id"])
+        self._log("tavily", 0, self.now - timedelta(days=10), failure_reason="old_failure", token_id=token["id"])
+
+        tavily_only = self.db.get_usage_failures(hours=168, service="tavily")
+        self.assertEqual(tavily_only["total"], 1)
+        self.assertEqual(tavily_only["reasons"], [{"service": "tavily", "reason": "rate_limited", "count": 1}])
+
+        social_only = self.db.get_usage_failures(hours=168, service="mysearch", exact_service=True, endpoint="social/search")
+        self.assertEqual(social_only["total"], 1)
+        self.assertEqual(social_only["reasons"], [{"service": "mysearch", "reason": "upstream_error", "count": 1}])
+
+        mine = self.db.get_usage_failures(hours=168, token_ids=[token["id"]])
+        self.assertEqual(mine["total"], 3)
+        self.assertEqual(mine["reasons"], [
+            {"service": "exa", "reason": "key_pool_empty", "count": 1},
+            {"service": "mysearch", "reason": "rate_limited", "count": 1},
+            {"service": "mysearch", "reason": "upstream_error", "count": 1},
+        ])
+        self.assertEqual(self.db.get_usage_failures(hours=168, token_ids=[]), {"hours": 168, "total": 0, "reasons": []})
+        self.assertEqual(self.db.get_usage_failures(hours=0, token_ids=[])["hours"], 1)
+
 
 if str(PROXY_ROOT) not in sys.path:
     sys.path.insert(0, str(PROXY_ROOT))
@@ -296,6 +325,43 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
         heatmap = payload["heatmap"]
         self.assertEqual(len(heatmap), 168)
         self.assertEqual(sum(item["total"] for item in heatmap), 1)
+
+    async def test_dashboards_carry_filtered_failures(self):
+        mysearch_token = server.db.create_token("mcp", service="mysearch")
+        server.db.log_usage(mysearch_token["id"], None, "search", 0, 120, service="tavily", failure_reason="rate_limited")
+        server.db.log_usage(mysearch_token["id"], None, "social/search", 0, 80, service="mysearch", failure_reason="upstream_error")
+        server.db.log_usage(None, None, "key_pool_empty", 0, 0, service="exa", failure_reason="key_pool_empty")
+        server.db.log_usage(None, None, "v2/search", 0, 90, service="firecrawl", failure_reason="upstream_error")
+
+        firecrawl = await server.build_service_dashboard("firecrawl", auto_sync=False)
+        self.assertEqual(firecrawl["failures"], {
+            "hours": server.USAGE_FAILURE_HOURS,
+            "total": 1,
+            "reasons": [{"service": "firecrawl", "reason": "upstream_error", "count": 1}],
+        })
+        mysearch = await server.build_mysearch_dashboard()
+        self.assertEqual(mysearch["failures"]["total"], 2)
+        self.assertEqual(mysearch["failures"]["reasons"], [
+            {"service": "mysearch", "reason": "upstream_error", "count": 1},
+            {"service": "tavily", "reason": "rate_limited", "count": 1},
+        ])
+        state = {
+            "mode": "local", "mode_source": "configured", "model": "model-a", "fallback_model": "",
+            "fallback_min_results": 3, "token_source": "not_configured", "upstream_base_url": "http://example.invalid",
+            "upstream_responses_path": "/responses", "admin_base_url": "", "admin_configured": False,
+            "admin_connected": False, "admin_auth_mode": "", "admin_api_version": "", "resolved_upstream_api_key": "",
+            "accepted_tokens": [], "upstream_api_keys": [], "default_client_token": "", "stats": {}, "error": "",
+        }
+        visibility = {
+            "upstream_available_key_count": 0, "upstream_unavailable_key_count": 0, "upstream_unavailable_reasons": [],
+        }
+        with patch.object(server, "resolve_social_gateway_state", AsyncMock(return_value=state)), \
+                patch.object(server, "build_social_upstream_visibility", return_value=visibility):
+            social = await server.build_social_dashboard()
+        self.assertEqual(social["failures"]["total"], 1)
+        self.assertEqual(social["failures"]["reasons"], [
+            {"service": "mysearch", "reason": "upstream_error", "count": 1},
+        ])
 
 
 if __name__ == "__main__":

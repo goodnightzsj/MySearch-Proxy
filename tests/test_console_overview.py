@@ -162,7 +162,7 @@ latestOverview = {
         self.run_console(
             SIGNAL_FUNCTIONS + (
                 "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "renderUsageBreakdown", "formatTrendDate", "niceTrendMax",
-                "renderRecentUsage", "formatUsageWindow", "getWorkspaceSparkline", "renderOverviewSparkline",
+                "renderUsageFailures", "renderRecentUsage", "formatUsageWindow", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""
 const services = healthyServices();
@@ -270,7 +270,7 @@ latestOverview = {
         self.run_console(
             SIGNAL_FUNCTIONS + (
                 "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "renderUsageBreakdown", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
-                "renderRecentUsage", "getWorkspaceSparkline", "renderOverviewSparkline",
+                "renderUsageFailures", "renderRecentUsage", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""
 renderSystemOverview(healthyServices(), healthySocial(), {token_count: 1, overview: {}});
@@ -282,6 +282,40 @@ assert.ok(html.includes('>Exa</span>') && html.includes('key_pool_empty') && htm
 assert.ok(html.includes("setActiveService('exa')"));
 assert.ok(html.includes('>Social / X</span>') && html.includes('unknown') && html.includes('×1'));
 assert.ok(html.includes("setActiveService('social')"), 'mysearch failure chips navigate to Social');
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+""",
+            harness=harness,
+        )
+
+    def test_failures_renderer_modes_for_workspace_and_mysearch(self) -> None:
+        harness = HARNESS + r"""
+const elements = {box: {innerHTML: ''}};
+const document = {getElementById: id => elements[id] || null};
+"""
+        self.run_console(
+            ("formatUsageWindow", "renderUsageFailures"),
+            r"""
+const data = {hours: 168, total: 5, reasons: [
+  {service: 'exa', reason: 'key_pool_empty', count: 4},
+  {service: 'mysearch', reason: '', count: 1},
+]};
+renderUsageFailures('box', data, {current: 'exa'});
+let html = elements.box.innerHTML;
+assert.ok(html.includes('近 7 天失败原因') && html.includes('共 5 次失败'));
+assert.equal((html.match(/<button /g) || []).length, 1, 'only the other-service chip stays a button');
+assert.ok(html.includes("setActiveService('social')"));
+assert.ok(!html.includes("setActiveService('exa')"), 'current workspace chip is a plain span');
+assert.ok(html.includes('>Exa</span>') && html.includes('key_pool_empty') && html.includes('×4'));
+
+renderUsageFailures('box', data, {consoleLinks: true});
+html = elements.box.innerHTML;
+assert.equal((html.match(/<button /g) || []).length, 0, 'mysearch page chips are links, not buttons');
+assert.ok(html.includes('<a class="overview-failure-chip" href="/#/exa">'));
+assert.ok(html.includes('<a class="overview-failure-chip" href="/#/social">'), 'mysearch failure maps to social');
+assert.ok(html.includes('>Social / X</span>') && html.includes('unknown'));
+
+renderUsageFailures('box', {hours: 168, total: 0, reasons: []});
+assert.equal(elements.box.innerHTML, '', 'empty reasons clears the container');
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
 """,
             harness=harness,

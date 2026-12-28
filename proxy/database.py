@@ -1676,25 +1676,42 @@ def export_usage_logs(days=7, service=None, limit=50000):
     }
 
 
-def get_usage_failures(hours=168, limit=5):
+def get_usage_failures(hours=168, limit=5, service=None, exact_service=False, endpoint=None, token_ids=None):
     """最近 hours 小时内失败调用按 (service, failure_reason) 聚合，按次数倒序。
 
+    过滤语义与 get_recent_usage_logs / get_usage_trend 一致：service="mysearch" 默认不按
+    service 过滤，exact_service=True 时严格按 service 过滤，endpoint 可选再按端点精确过滤
+    （Social 失败取 service="mysearch" 且 endpoint="social/search"），传入 token_ids 时
+    只统计这些 token 的记录（空列表返回空结果，不查库）。
     返回 {"hours", "total", "reasons": [{"service", "reason", "count"}]}；
     failure_reason 为空时归入 ""（前端显示为 unknown）。
     """
     hours = max(1, min(int(hours), 168))
     limit = max(1, min(int(limit), 20))
+    ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
+    if ids == []:
+        return {"hours": hours, "total": 0, "reasons": []}
     since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    filters = ["created_at >= ?", "success = 0"]
+    params = [since]
+    if ids is not None:
+        filters.append("token_id IN (" + ",".join("?" * len(ids)) + ")")
+        params.extend(ids)
+    elif service and (exact_service or service != "mysearch"):
+        filters.append("service = ?")
+        params.append(normalize_token_service(service) if exact_service else normalize_service(service))
+    if endpoint:
+        filters.append("endpoint = ?")
+        params.append(endpoint)
+    where = " WHERE " + " AND ".join(filters)
     conn = get_conn()
-    total = conn.execute(
-        "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND success = 0", (since,)
-    ).fetchone()[0]
+    total = conn.execute("SELECT COUNT(*) FROM usage_logs" + where, params).fetchone()[0]
     rows = conn.execute(
         "SELECT service, COALESCE(failure_reason, '') AS failure_reason, COUNT(*) AS count"
-        " FROM usage_logs WHERE created_at >= ? AND success = 0"
+        " FROM usage_logs" + where +
         " GROUP BY service, COALESCE(failure_reason, '')"
         " ORDER BY count DESC, service, failure_reason LIMIT ?",
-        (since, limit),
+        params + [limit],
     ).fetchall()
     return {
         "hours": hours,

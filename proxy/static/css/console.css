@@ -2384,9 +2384,10 @@ button.hero-focus-stamp:disabled {
   font-size: 12px;
   line-height: 1.4;
 }
-button.overview-failure-chip { cursor: pointer; }
-button.overview-failure-chip:hover { border-color: var(--danger); }
-button.overview-failure-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.overview-failure-chip, a.overview-failure-chip { cursor: pointer; }
+a.overview-failure-chip { text-decoration: none; }
+button.overview-failure-chip:hover, a.overview-failure-chip:hover { border-color: var(--danger); }
+button.overview-failure-chip:focus-visible, a.overview-failure-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .overview-failure-service { font-weight: 600; }
 .overview-failure-reason { color: var(--text-soft); }
 .overview-failure-count {

@@ -2883,6 +2883,7 @@ function renderMySearchQuickstart(mysearch, social) {
           <div id="trend-mysearch" class="usage-trend-shell"></div>
           <div id="heatmap-mysearch" class="usage-heatmap-shell"></div>
           <div id="breakdown-mysearch" class="usage-mix-shell"></div>
+          <div id="failures-mysearch" class="overview-failures"></div>
           <div id="recent-usage-mysearch" class="recent-usage-shell"></div>
         </section>
         <section class="subcard api-shell quickstart-card hidden" id="quickstart-panel-install" role="tabpanel" aria-labelledby="quickstart-tab-install" aria-hidden="true" data-quickstart-panel="install">
@@ -2984,6 +2985,7 @@ function renderMySearchQuickstart(mysearch, social) {
   renderUsageTrend('mysearch', mysearch || {});
   renderUsageHeatmap('mysearch', mysearch || {});
   renderMysearchBreakdown(mysearch?.breakdown);
+  renderUsageFailures('failures-mysearch', mysearch?.failures, { consoleLinks: true });
   renderRecentUsage('mysearch', mysearch?.recent_usage);
   setQuickstartTab(activeQuickstartTab, false);
 }
@@ -3651,6 +3653,7 @@ function renderServiceShells() {
             <div class="stats-grid" id="overview-${service}"></div>
             <div id="trend-${service}" class="usage-trend-shell"></div>
             <div id="heatmap-${service}" class="usage-heatmap-shell"></div>
+            <div id="failures-${service}" class="overview-failures"></div>
             <div id="recent-usage-${service}" class="recent-usage-shell"></div>
 
             <div class="section-grid service-intake-grid">
@@ -3852,6 +3855,7 @@ function renderServiceShells() {
           <div class="subcard social-board" id="social-board"></div>
           <div id="trend-social" class="usage-trend-shell"></div>
           <div id="heatmap-social" class="usage-heatmap-shell"></div>
+          <div id="failures-social" class="overview-failures"></div>
           <div id="recent-usage-social" class="recent-usage-shell"></div>
         </section>
         <section class="workspace-tab-panel hidden" id="workspace-social-integration" role="tabpanel" aria-labelledby="workspace-social-tab-integration" aria-hidden="true" data-workspace-panel="integration">
@@ -4060,38 +4064,7 @@ function renderSystemOverview(services = latestServices, social = latestSocial, 
       </div>
     </div>`).join('');
 
-  const failures = document.getElementById('overview-failures');
-  if (failures) {
-    const failureData = latestOverview?.failures || {};
-    const reasons = Array.isArray(failureData.reasons) ? failureData.reasons : [];
-    if (!reasons.length) {
-      failures.innerHTML = '';
-    } else {
-      const windowLabel = formatUsageWindow(failureData.hours || 168);
-      failures.innerHTML = `
-        <section class="subcard overview-failures-card">
-          <div class="overview-failures-head">
-            <div>
-              <div class="service-brief-note">Recent Failures</div>
-              <h3>近 ${windowLabel}失败原因</h3>
-            </div>
-            <span class="overview-failures-total">共 ${fmtNum(failureData.total || 0)} 次失败</span>
-          </div>
-          <div class="overview-failures-list">
-            ${reasons.map((item) => {
-              const service = String(item.service || '');
-              const target = service === 'mysearch' ? 'social' : service;
-              const label = service === 'mysearch' ? 'Social / X' : (WORKSPACE_META[service]?.label || service || '未知');
-              const content = `<span class="overview-failure-service">${escapeHtml(label)}</span>
-                <span class="overview-failure-reason mono">${escapeHtml(item.reason || 'unknown')}</span>
-                <span class="overview-failure-count">×${fmtNum(item.count)}</span>`;
-              if (!WORKSPACE_META[target]) return `<span class="overview-failure-chip">${content}</span>`;
-              return `<button type="button" class="overview-failure-chip" onclick="setActiveService('${target}')">${content}</button>`;
-            }).join('')}
-          </div>
-        </section>`;
-    }
-  }
+  renderUsageFailures('overview-failures', latestOverview?.failures);
 
   const grid = document.getElementById('overview-grid');
   if (grid) {
@@ -5105,6 +5078,41 @@ function renderMysearchBreakdown(payload) {
     </section>`;
 }
 
+function renderUsageFailures(containerId, failureData, options = {}) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const reasons = Array.isArray(failureData?.reasons) ? failureData.reasons : [];
+  if (!reasons.length) {
+    container.innerHTML = '';
+    return;
+  }
+  const windowLabel = formatUsageWindow(failureData.hours || 168);
+  const current = options.current || '';
+  container.innerHTML = `
+    <section class="subcard overview-failures-card">
+      <div class="overview-failures-head">
+        <div>
+          <div class="service-brief-note">Recent Failures</div>
+          <h3>近 ${windowLabel}失败原因</h3>
+        </div>
+        <span class="overview-failures-total">共 ${fmtNum(failureData.total || 0)} 次失败</span>
+      </div>
+      <div class="overview-failures-list">
+        ${reasons.map((item) => {
+          const service = String(item.service || '');
+          const target = service === 'mysearch' ? 'social' : service;
+          const label = service === 'mysearch' ? 'Social / X' : (WORKSPACE_META[service]?.label || service || '未知');
+          const content = `<span class="overview-failure-service">${escapeHtml(label)}</span>
+            <span class="overview-failure-reason mono">${escapeHtml(item.reason || 'unknown')}</span>
+            <span class="overview-failure-count">×${fmtNum(item.count)}</span>`;
+          if (!WORKSPACE_META[target] || target === current) return `<span class="overview-failure-chip">${content}</span>`;
+          if (options.consoleLinks) return `<a class="overview-failure-chip" href="/#/${escapeHtml(target)}">${content}</a>`;
+          return `<button type="button" class="overview-failure-chip" onclick="setActiveService('${target}')">${content}</button>`;
+        }).join('')}
+      </div>
+    </section>`;
+}
+
 function renderRecentUsage(service, recent) {
   const container = document.getElementById(`recent-usage-${service}`);
   if (!container) return;
@@ -5344,6 +5352,7 @@ function renderOverview(service, payload) {
 function renderSocialWorkspace(social) {
   renderUsageTrend('social', social);
   renderUsageHeatmap('social', social);
+  renderUsageFailures('failures-social', social?.failures, { current: 'social' });
   renderRecentUsage('social', social?.recent_usage);
   const stats = social?.stats || {};
   const isV3Admin = social?.admin_api_version === 'v3' || stats.schema === 'grok2api_v3_accounts';
@@ -5939,6 +5948,7 @@ function renderProviderWorkspace(service, servicePayload) {
   renderSyncMeta(service, payload);
   renderOverview(service, payload);
   renderUsageHeatmap(service, payload);
+  renderUsageFailures(`failures-${service}`, payload.failures, { current: service });
   renderRecentUsage(service, payload.recent_usage);
   renderApiExample(service);
   renderTokens(service, payload.tokens || []);

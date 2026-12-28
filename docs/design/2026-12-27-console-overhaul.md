@@ -170,10 +170,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 调用构成按端点（第二十八轮）：`images/console-after-mix-endpoint-1440.png`、`images/console-after-mix-endpoint-mobile-390.png`
 - 调用构成按 Token（第二十九轮）：`images/console-after-mix-token-1440.png`、`images/console-after-mix-token-mobile-390.png`
 - 接入台上游分布（第三十轮）：`images/console-after-mysearch-upstream-1440.png`、`images/console-after-mysearch-upstream-mobile-390.png`
+- 工作台失败原因（第三十二轮）：`images/console-after-workspace-failures-1440.png`、`images/console-after-mysearch-failures-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,561 项全部通过（第三十轮后；见
+- `python -m unittest discover -s tests`：1,564 项全部通过（第三十二轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -1126,4 +1127,35 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（命令面板搜「构成」→ 唯一项 `切换调用构成为按端点` / `当前：按服务`，Enter 后 usageMixMode=endpoint、
   localStorage=endpoint、构成卡切到端点列表、面板关闭）。
 - 资源版本 `?v=console-redesign-41`。
+
+## 34. 第三十二轮（2026-12-28 傍晚）：Provider / Social / 接入台「近 7 天失败原因」卡
+
+### 34.1 后端
+
+- `db.get_usage_failures(hours=168, limit=5, service=None, exact_service=False, endpoint=None, token_ids=None)`：过滤语义与
+  `get_recent_usage_logs` / `get_usage_trend` 一致（`service="mysearch"` 默认不过滤、`exact_service` 严格过滤、`endpoint` 精确过滤、
+  `token_ids` 只统计这些 token 且空列表直接空结果不查库）；主查询与 total 共用同一 WHERE。
+- `build_service_dashboard` / `build_social_dashboard` / `build_mysearch_dashboard` payload 新增 `failures`
+  （`USAGE_FAILURE_HOURS` / `USAGE_FAILURE_LIMIT`，分别按 service、`mysearch+social/search`、mysearch 通用 Token 的 `token_ids` 过滤）。
+
+### 34.2 前端
+
+- 从 `renderSystemOverview` 抽出共享 `renderUsageFailures(containerId, failureData, options = {})`：无失败清空容器（`.overview-failures:empty` 隐藏）；
+  `options.current` 让指向当前工作台的 chip 渲染为只读 span；`options.consoleLinks` 让 chip 渲染为 `<a href="/#/<workspace>">`；
+  其余仍为 `setActiveService` 按钮（总览行为不变）。CSS 补 `a.overview-failure-chip` 的 cursor / hover / focus-visible 与去下划线。
+- 容器：provider 工作台 `#failures-${service}`、Social `#failures-social`（均在热力图与最近调用之间）、`/mysearch` `#failures-mysearch`
+  （上游分布与最近调用之间）；调用点分别在 `renderProviderWorkspace`（`{current: service}`）、`renderSocialWorkspace`（`{current: 'social'}`）、
+  `renderMySearchQuickstart`（`{consoleLinks: true}`）。
+
+### 34.3 测试与验证
+
+- `tests/test_recent_usage_logs.py`：DB 新增 `test_usage_failures_filters_by_service_endpoint_and_tokens`（service / exact+endpoint / token_ids / 空列表 / hours 钳制）；
+  dashboard 新增 `test_dashboards_carry_filtered_failures`（firecrawl / mysearch / social 三处 payload 过滤）。
+- `tests/test_console_overview.py`：两处函数元组补 `renderUsageFailures`；新增 `test_failures_renderer_modes_for_workspace_and_mysearch`
+  （current 只读 span、consoleLinks 链接、空态清空）。`tests/test_console_sync_button.py` harness 补 `renderUsageFailures` stub。
+- 全量 **Ran 1564 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  axe 0 违规（`/mysearch`、Tavily 工作台 × light/dark）；Playwright 走查预览（总览 3 按钮不变、Tavily 2 个只读 chip、Firecrawl 1 个、
+  Social 空态隐藏、`/mysearch` 1 个 `/#/tavily` 链接，均无溢出无 page error）。
+- 截图：`images/console-after-workspace-failures-1440.png`、`images/console-after-mysearch-failures-1440.png`。
+- 资源版本 `?v=console-redesign-42`。
 

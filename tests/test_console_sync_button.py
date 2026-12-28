@@ -36,6 +36,7 @@ const getBlankServicePayload = () => ({});
 const renderSyncMeta = () => {};
 const renderOverview = () => {};
 const renderUsageHeatmap = () => {};
+const renderUsageFailures = () => {};
 const renderRecentUsage = () => {};
 const renderApiExample = () => {};
 const renderTokens = () => {};
