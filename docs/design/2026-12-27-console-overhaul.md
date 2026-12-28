@@ -1986,3 +1986,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   预览（排序下拉含 `newest/oldest/slowest`；选「最早优先」后请求 `sort=oldest`、hash 含 `sort=oldest`、首行时间与最新优先
   不同；冷深链 `#/logs?hours=720&result=failed&sort=oldest` 还原下拉与状态；重置回最新优先并去掉 hash 中 sort）。
 - 资源版本 `?v=console-redesign-80`。
+
+## 91. 第九十轮（2026-12-29 清晨）：请求诊断结果分布 / 失败原因标签点击筛选
+
+- 前端：`renderDiagnosticDistribution(values, emptyText, options)` 支持 `kind: 'outcome' | 'reason'`，把分布项渲染为
+  `button.tag.tag-button`（`title="按此结果筛选逻辑请求"` / `"按此失败原因筛选逻辑请求"`，值 `JSON.stringify` + `escapeHtml`
+  双转义，onclick 分别调用 `applyDiagnosticOutcome` / `applyDiagnosticReason`）；`renderDiagnosticSummary` 的结果分布与失败原因
+  传入对应 kind；`diagnosticsService` 记录最近一次 `loadRequestDiagnostics` 的 service，两个 apply 函数回填
+  `#diagnostics-outcome` 下拉 / `#diagnostics-q` 输入框后以当前 service 重新加载诊断；CSS `button.tag-button`（边框 / 背景 /
+  hover / focus-visible）。
+- 测试：`tests/test_console_diagnostics.py` HARNESS 增 `diagnosticsService` 与 `flush`，新增
+  `test_distribution_chips_apply_filters_and_reload`（按钮 onclick / title、点击回填下拉与关键字并带对应参数重载）；全量
+  **Ran 1629 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查
+  预览（当前预览库无诊断样本，使用合成 payload 验证生产加载的 `renderRequestDiagnostics` 输出 outcome / reason 按钮及 onclick）。
+- 资源版本 `?v=console-redesign-81`。

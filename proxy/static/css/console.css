@@ -3567,6 +3567,22 @@ tr:last-child td {
   text-transform: uppercase;
 }
 
+button.tag-button {
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.tag-button:hover {
+  border-color: var(--accent);
+}
+
+button.tag-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .tag-ok {
   color: var(--ok);
   background: rgba(28, 122, 77, 0.12);

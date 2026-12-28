@@ -15,7 +15,7 @@ FUNCTIONS = (
     "escapeHtml", "fmtNum", "formatTime", "drawerMetric", "drawerSection", "setStatus",
     "diagnosticDuration", "renderDiagnosticDistribution", "renderDiagnosticSummary",
     "renderDiagnosticUsage", "renderDiagnosticAttempt", "renderDiagnosticRequest",
-    "renderRequestDiagnostics", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openRequestDiagnostics",
+    "renderRequestDiagnostics", "applyDiagnosticOutcome", "applyDiagnosticReason", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openRequestDiagnostics",
     "openDetailDrawer", "closeDetailDrawer",
 )
 
@@ -46,6 +46,8 @@ const restoreOverlayFocus = id => focusMemory[id]?.focus();
 const syncOverlayState = () => {};
 const focusOverlay = () => {};
 let diagnosticsLoadGeneration = 0;
+let diagnosticsService = 'mysearch';
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const usageLogCalls = [];
 const openUsageLogs = options => usageLogCalls.push(options);
@@ -215,6 +217,34 @@ activeService = 'overview';
 await openRequestDiagnostics();
 actions = node('detail-drawer-actions').innerHTML;
 assert.ok(actions.includes("openDiagnosticsFailedLogs('mysearch')"), 'mysearch drawer keeps mysearch scope');
+""")
+
+    def test_distribution_chips_apply_filters_and_reload(self) -> None:
+        self.run_console(r"""
+const data = payload();
+data.logical_requests = summary(3, 100, 200);
+data.logical_requests.outcomes = {success: 2, error: 1};
+data.logical_requests.failure_reasons = {rate_limited: 1};
+const html = renderRequestDiagnostics(data);
+assert.ok(html.includes('onclick="applyDiagnosticOutcome(&quot;error&quot;)"'), 'outcome chips drill into outcome filter');
+assert.ok(html.includes('onclick="applyDiagnosticReason(&quot;rate_limited&quot;)"'), 'failure reason chips drill into keyword filter');
+assert.ok(html.includes('title="按此结果筛选逻辑请求"') && html.includes('title="按此失败原因筛选逻辑请求"'));
+const calls = [];
+api = async (...args) => { calls.push(args); return payload(); };
+node('diagnostics-outcome').value = '';
+node('diagnostics-q').value = '';
+await openRequestDiagnostics();
+assert.equal(diagnosticsService, 'tavily');
+node('diagnostics-outcome').value = '';
+applyDiagnosticOutcome('error');
+await flush();
+assert.equal(node('diagnostics-outcome').value, 'error');
+assert.ok(calls.at(-1)[1].includes('outcome=error'), calls.at(-1)[1]);
+node('diagnostics-q').value = '';
+applyDiagnosticReason('rate_limited');
+await flush();
+assert.equal(node('diagnostics-q').value, 'rate_limited');
+assert.ok(calls.at(-1)[1].includes('q=rate_limited'), calls.at(-1)[1]);
 """)
 
     def test_load_error_retry_and_old_generation_do_not_replace_new_content(self) -> None:

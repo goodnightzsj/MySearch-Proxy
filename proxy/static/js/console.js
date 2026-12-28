@@ -1453,11 +1453,19 @@ function diagnosticDuration(value) {
   return typeof value === 'number' && Number.isFinite(value) ? `${fmtNum(value)} ms` : '未知';
 }
 
-function renderDiagnosticDistribution(values, emptyText) {
+function renderDiagnosticDistribution(values, emptyText, options = {}) {
   const entries = Object.entries(values || {});
-  return entries.length
-    ? entries.map(([name, count]) => `<span class="tag">${escapeHtml(name)} · ${escapeHtml(fmtNum(count))}</span>`).join(' ')
-    : `<span class="hint">${escapeHtml(emptyText)}</span>`;
+  if (!entries.length) return `<span class="hint">${escapeHtml(emptyText)}</span>`;
+  return entries.map(([name, count]) => {
+    const content = `${escapeHtml(name)} · ${escapeHtml(fmtNum(count))}`;
+    if (options.kind === 'outcome') {
+      return `<button type="button" class="tag tag-button" title="按此结果筛选逻辑请求" onclick="applyDiagnosticOutcome(${escapeHtml(JSON.stringify(String(name)))})">${content}</button>`;
+    }
+    if (options.kind === 'reason') {
+      return `<button type="button" class="tag tag-button" title="按此失败原因筛选逻辑请求" onclick="applyDiagnosticReason(${escapeHtml(JSON.stringify(String(name)))})">${content}</button>`;
+    }
+    return `<span class="tag">${content}</span>`;
+  }).join(' ');
 }
 
 function renderDiagnosticSummary(title, summary, hint) {
@@ -1469,8 +1477,8 @@ function renderDiagnosticSummary(title, summary, hint) {
       ${drawerMetric('p50', diagnosticDuration(summary.p50_ms))}
       ${drawerMetric('p95', diagnosticDuration(summary.p95_ms))}
     </div>
-    <div><strong>结果分布</strong><p>${renderDiagnosticDistribution(summary.outcomes, '暂无样本')}</p></div>
-    <div><strong>失败原因</strong><p>${renderDiagnosticDistribution(summary.failure_reasons, '暂无已记录的失败原因')}</p></div>
+    <div><strong>结果分布</strong><p>${renderDiagnosticDistribution(summary.outcomes, '暂无样本', {kind: 'outcome'})}</p></div>
+    <div><strong>失败原因</strong><p>${renderDiagnosticDistribution(summary.failure_reasons, '暂无已记录的失败原因', {kind: 'reason'})}</p></div>
   `);
 }
 
@@ -1533,7 +1541,24 @@ function renderRequestDiagnostics(payload) {
   ].join('');
 }
 
+let diagnosticsService = 'mysearch';
+
+function applyDiagnosticOutcome(outcome) {
+  const select = document.getElementById('diagnostics-outcome');
+  if (!select) return;
+  select.value = String(outcome || '');
+  loadRequestDiagnostics(diagnosticsService);
+}
+
+function applyDiagnosticReason(reason) {
+  const input = document.getElementById('diagnostics-q');
+  if (!input) return;
+  input.value = String(reason || '');
+  loadRequestDiagnostics(diagnosticsService);
+}
+
 async function loadRequestDiagnostics(service) {
+  diagnosticsService = service;
   const generation = ++diagnosticsLoadGeneration;
   const content = document.getElementById('diagnostics-content');
   const button = document.getElementById('diagnostics-refresh');
