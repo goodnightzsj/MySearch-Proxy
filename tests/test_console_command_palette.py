@@ -80,6 +80,7 @@ const openShortcutHelp = () => { calls.push(['openShortcutHelp']); };
 const toggleTheme = () => { calls.push(['toggleTheme']); };
 const forceRefreshConsole = () => { calls.push(['forceRefreshConsole']); return Promise.resolve(true); };
 const toggleAutoRefresh = () => { calls.push(['toggleAutoRefresh']); };
+const scrollToTop = () => { calls.push(['scrollToTop']); };
 const copyCurrentViewLink = () => { calls.push(['copyCurrentViewLink']); return Promise.resolve(); };
 const copyMySearchEnv = button => { calls.push(['copyMySearchEnv', button]); return Promise.resolve(); };
 """
@@ -144,7 +145,7 @@ const ids = items.map(item => item.id);
 for (const expected of [
   'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
-  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
+  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-scroll-top', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
   'action-settings-tavily', 'action-settings-social', 'action-shortcuts',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
   'key-tavily-11', 'key-tavily-12',
@@ -229,6 +230,9 @@ calls.length = 0;
 mixItem2.run();
 assert.deepEqual(calls, [['setUsageMixMode', 'service']]);
 usageMixMode = 'service';
+calls.length = 0;
+byId['action-scroll-top'].run();
+assert.deepEqual(calls, [['scrollToTop']]);
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 
@@ -253,6 +257,7 @@ const mysearchItems = getCommandPaletteItems();
 const mysearchIds = mysearchItems.map(item => item.id);
 assert.deepEqual(mysearchIds.slice(0, 3), ['quickstart-config', 'quickstart-install', 'quickstart-tokens']);
 assert.ok(mysearchIds.includes('action-console') && mysearchIds.includes('action-copy-env'));
+assert.ok(mysearchIds.includes('action-scroll-top'), 'back-to-top action is available on mysearch too');
 assert.ok(!mysearchIds.includes('action-mix-mode'), 'mix dimension toggle is console-only');
 assert.ok(!mysearchIds.some(id => id.startsWith('workspace-') || id.startsWith('token-')));
 calls.length = 0;

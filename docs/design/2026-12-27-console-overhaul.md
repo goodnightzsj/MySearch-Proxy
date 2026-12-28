@@ -1248,3 +1248,19 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `/mysearch` 上游分布卡、命令面板切换构成维度、provider / social / `/mysearch` 失败原因卡、失败 chip 服务名兜底、usage_logs 过滤语义收口、
   悬浮回到顶部按钮、设置弹窗重置界面偏好、112 状态生产 QA；生产 revision 依次 7b4e2a6 → c108bfe → 605383a → a542dba → 49071ae → d646e09 → ed53f2b → a0a6a74 → 339db7e → 9e9021b → 本轮。
 
+## 40. 第三十八轮（2026-12-28 晚上）：命令面板「回到页面顶部」动作
+
+### 40.1 前端
+
+- `getCommandPaletteItems` 在「动作」组新增 `action-scroll-top`（两页通用，不按 `PAGE_KIND` 限制）：
+  label「回到页面顶部」、hint「滚动到当前页面顶部」、keywords `top scroll 回到顶部 顶部 返回顶部`，run 调 `scrollToTop()`
+  （复用第三十五轮的 smooth / reduced-motion 实现）。
+- README 总览要点同步为当前调用构成卡（三维度 + p50 + 环比）。
+
+### 40.2 测试与验证
+
+- `tests/test_console_command_palette.py`：HARNESS 增加 `scrollToTop` stub；期望 id 列表加 `action-scroll-top`；断言 run 调用与 `/mysearch` 页面同样出现该动作。
+- 全量 **Ran 1571 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（滚动 1200 后命令面板搜「顶部」→ 唯一项 `回到页面顶部` / `滚动到当前页面顶部`，Enter 后 scrollY 0 且面板关闭）。
+- 资源版本 `?v=console-redesign-46`。
+

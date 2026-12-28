@@ -447,6 +447,14 @@ function getCommandPaletteItems() {
     });
   }
   items.push({
+    id: 'action-scroll-top',
+    group: '动作',
+    label: '回到页面顶部',
+    hint: '滚动到当前页面顶部',
+    keywords: 'top scroll 回到顶部 顶部 返回顶部',
+    run: () => scrollToTop(),
+  });
+  items.push({
     id: 'action-theme',
     group: '动作',
     label: '切换主题',
