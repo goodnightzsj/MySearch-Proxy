@@ -44,12 +44,12 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self._env.stop()
         self._tmpdir.cleanup()
 
-    def _log(self, service, success, when, endpoint="/x"):
+    def _log(self, service, success, when, endpoint="/x", latency=10):
         conn = self.db.get_conn()
         conn.execute(
             "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at)"
             " VALUES (?,?,?,?,?,?)",
-            (service, None, endpoint, success, 10, when.strftime("%Y-%m-%d %H:%M:%S")),
+            (service, None, endpoint, success, latency, when.strftime("%Y-%m-%d %H:%M:%S")),
         )
         conn.commit()
 
@@ -68,12 +68,21 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self.assertEqual(result["total"], 7)
         self.assertEqual(result["previous_total"], 1)
         self.assertEqual(result["items"], [
-            {"service": "tavily", "success": 1, "failed": 1, "total": 2},
-            {"service": "firecrawl", "success": 1, "failed": 0, "total": 1},
-            {"service": "exa", "success": 0, "failed": 1, "total": 1},
-            {"service": "social", "success": 2, "failed": 0, "total": 2},
-            {"service": "mysearch", "success": 1, "failed": 0, "total": 1},
+            {"service": "tavily", "success": 1, "failed": 1, "total": 2, "p50_ms": 10},
+            {"service": "firecrawl", "success": 1, "failed": 0, "total": 1, "p50_ms": 10},
+            {"service": "exa", "success": 0, "failed": 1, "total": 1, "p50_ms": 10},
+            {"service": "social", "success": 2, "failed": 0, "total": 2, "p50_ms": 10},
+            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 10},
         ])
+
+    def test_breakdown_p50_is_per_bucket_median(self) -> None:
+        self._log("tavily", 1, self.now, latency=100)
+        self._log("tavily", 1, self.now, latency=200)
+        self._log("tavily", 0, self.now, latency=900)
+        self._log("firecrawl", 1, self.now, latency=None)
+        items = {item["service"]: item for item in self.db.get_usage_breakdown(hours=168)["items"]}
+        self.assertEqual(items["tavily"]["p50_ms"], 200)
+        self.assertIsNone(items["firecrawl"]["p50_ms"], "no latency data yields null p50")
 
     def test_unknown_services_follow_known_ones_by_volume(self) -> None:
         self._log("tavily", 1, self.now)
@@ -216,6 +225,20 @@ assert.ok(root.innerHTML.includes('Usage Mix'));
 
 renderUsageBreakdown(null);
 assert.ok(root.innerHTML.includes('近 7 天暂无调用记录'));
+""")
+
+    def test_mix_rows_show_p50_only_when_positive(self) -> None:
+        self.run_console(r"""
+renderUsageBreakdown({hours: 168, items: [
+  {service: 'tavily', success: 2, failed: 0, total: 2, p50_ms: 1174},
+  {service: 'exa', success: 0, failed: 1, total: 1, p50_ms: 0},
+  {service: 'firecrawl', success: 1, failed: 0, total: 1},
+]});
+const html = root.innerHTML;
+assert.ok(html.includes('成功 2 · 失败 0 · p50 1,174 ms'));
+assert.ok(html.includes('成功 0 · 失败 1</span>'), 'zero p50 is omitted');
+assert.ok(html.includes('成功 1 · 失败 0</span>'), 'missing p50 is omitted');
+assert.ok(!html.includes('p50 0 ms') && !html.includes('NaN') && !html.includes('undefined'));
 """)
 
     def test_previous_period_delta(self) -> None:

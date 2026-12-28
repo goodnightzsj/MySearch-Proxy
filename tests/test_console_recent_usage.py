@@ -127,6 +127,32 @@ renderRecentUsage('tavily', {hours: 168, rows: [{id: 3, endpoint: '/x', success:
 assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-summary'), 'missing summary renders no strip');
 """)
 
+    def test_slow_rows_marked_above_p95(self) -> None:
+        self.run_console(("formatUsageWindow", "renderRecentUsage"), r"""
+renderRecentUsage('tavily', {hours: 168,
+  summary: {total: 10, success: 9, failed: 1, p50_ms: 200, p95_ms: 900},
+  rows: [
+    {id: 2, endpoint: '/api/search', success: true, latency_ms: 1200,
+     created_at: '2026-12-22T00:00:00Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''},
+    {id: 1, endpoint: '/api/search', success: true, latency_ms: 900,
+     created_at: '2026-12-22T00:00:00Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''},
+  ]});
+const html = containers['recent-usage-tavily'].innerHTML;
+assert.equal((html.match(/class="recent-usage-slow"/g) || []).length, 1, 'only strictly above p95 is marked');
+assert.ok(html.includes('1,200 ms <span class="recent-usage-slow" title="高于窗口 p95（900 ms）">偏慢</span>'));
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+
+renderRecentUsage('tavily', {hours: 168,
+  summary: {total: 1, success: 1, failed: 0, p50_ms: 0, p95_ms: 0},
+  rows: [{id: 3, endpoint: '/x', success: true, latency_ms: 50,
+    created_at: '2026-12-22T00:00:00Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''}]});
+assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-slow'), 'zero p95 marks nothing');
+
+renderRecentUsage('tavily', {hours: 168, rows: [{id: 4, endpoint: '/x', success: true, latency_ms: 50,
+  created_at: '2026-12-22T00:00:00Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''}]});
+assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-slow'), 'missing summary marks nothing');
+""")
+
     def test_empty_and_missing_states(self) -> None:
         self.run_console(("formatUsageWindow", "renderRecentUsage"), r"""
 renderRecentUsage('tavily', {hours: 24, rows: []});

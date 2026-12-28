@@ -2657,6 +2657,19 @@ button.overview-failure-chip:focus-visible { outline: 2px solid var(--accent); o
   color: var(--muted);
   font-size: 11px;
 }
+.recent-usage-slow {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--warn) 34%, var(--border));
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--warn);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
 
 .quickstart-grid {
   display: flex;

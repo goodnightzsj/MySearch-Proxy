@@ -109,10 +109,10 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(breakdown["total"], 7, "same 7-day window as recent_usage summary")
         self.assertEqual(breakdown["previous_total"], 1, "10-day-old row falls into the previous 7-day window")
         self.assertEqual(breakdown["items"], [
-            {"service": "tavily", "success": 2, "failed": 0, "total": 2},
-            {"service": "firecrawl", "success": 1, "failed": 1, "total": 2},
-            {"service": "exa", "success": 0, "failed": 2, "total": 2},
-            {"service": "mysearch", "success": 1, "failed": 0, "total": 1},
+            {"service": "tavily", "success": 2, "failed": 0, "total": 2, "p50_ms": 10},
+            {"service": "firecrawl", "success": 1, "failed": 1, "total": 2, "p50_ms": 10},
+            {"service": "exa", "success": 0, "failed": 2, "total": 2, "p50_ms": 10},
+            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 10},
         ])
         recent = payload["recent_usage"]
         self.assertEqual(recent["hours"], server.RECENT_USAGE_HOURS)

@@ -4864,7 +4864,11 @@ function renderUsageBreakdown(payload) {
     .map((item) => {
       const total = Math.max(0, Number(item.total) || 0);
       const success = Math.min(total, Math.max(0, Number(item.success) || 0));
-      return { service: String(item.service), total, success, failed: total - success };
+      const p50 = Number(item.p50_ms);
+      return {
+        service: String(item.service), total, success, failed: total - success,
+        p50: Number.isFinite(p50) && p50 > 0 ? p50 : null,
+      };
     })
     .filter((item) => item.total > 0);
   const total = items.reduce((sum, item) => sum + item.total, 0);
@@ -4903,11 +4907,13 @@ function renderUsageBreakdown(payload) {
     const meta = USAGE_MIX_META[item.service] || { label: item.service, target: '' };
     const share = Math.round((item.total / total) * 100);
     const target = meta.target && WORKSPACE_META[meta.target] ? meta.target : '';
+    const detailParts = [`成功 ${fmtNum(item.success)}`, `失败 ${fmtNum(item.failed)}`];
+    if (item.p50) detailParts.push(`p50 ${fmtNum(item.p50)} ms`);
     const inner = `
           <span class="usage-mix-name"><i class="usage-mix-dot" data-service="${escapeHtml(item.service)}" aria-hidden="true"></i>${escapeHtml(meta.label)}</span>
           <span class="usage-mix-track" aria-hidden="true"><i class="usage-mix-fill" style="width: ${Math.max(share, 1)}%"></i></span>
           <span class="usage-mix-value"><b>${fmtNum(item.total)}</b> 次 · ${share}%</span>
-          <span class="usage-mix-detail">成功 ${fmtNum(item.success)} · 失败 ${fmtNum(item.failed)}</span>`;
+          <span class="usage-mix-detail">${detailParts.join(' · ')}</span>`;
     if (!target) {
       return `<div class="usage-mix-row">${inner}<span class="usage-mix-go" aria-hidden="true"></span></div>`;
     }
@@ -4957,15 +4963,21 @@ function renderRecentUsage(service, recent) {
       </section>`;
     return;
   }
+  // 窗口聚合（后端 summary）：总数/成功率与耗时 p50/p95 覆盖整个窗口，不受 rows 截断影响。
+  const summary = recent?.summary && typeof recent.summary === 'object' ? recent.summary : null;
+  const p95 = summary && typeof summary.p95_ms === 'number' && Number.isFinite(summary.p95_ms) ? summary.p95_ms : null;
   const body = rows.map((row) => {
     const ok = row.success === true || row.success === 1;
     const reason = row.failure_reason ? escapeHtml(row.failure_reason) : '—';
     const status = !ok && row.upstream_status !== null && row.upstream_status !== undefined
       ? `<span class="recent-usage-http">HTTP ${escapeHtml(row.upstream_status)}</span>`
       : '';
-    const latency = typeof row.latency_ms === 'number' && Number.isFinite(row.latency_ms)
-      ? `${fmtNum(row.latency_ms)} ms`
-      : '—';
+    const latencyValue = typeof row.latency_ms === 'number' && Number.isFinite(row.latency_ms) ? row.latency_ms : null;
+    const latency = latencyValue !== null ? `${fmtNum(latencyValue)} ms` : '—';
+    const slow = latencyValue !== null && p95 !== null && p95 > 0 && latencyValue > p95;
+    const slowBadge = slow
+      ? ` <span class="recent-usage-slow" title="高于窗口 p95（${fmtNum(p95)} ms）">偏慢</span>`
+      : '';
     const token = row.token_name
       ? escapeHtml(row.token_name)
       : (row.token_id !== null && row.token_id !== undefined ? `#${escapeHtml(row.token_id)}` : '—');
@@ -4973,13 +4985,11 @@ function renderRecentUsage(service, recent) {
       <td data-label="时间">${escapeHtml(formatTime(row.created_at))}</td>
       <td data-label="端点" class="mono">${escapeHtml(row.endpoint || '—')}</td>
       <td data-label="结果"><span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span></td>
-      <td data-label="耗时">${latency}</td>
+      <td data-label="耗时">${latency}${slowBadge}</td>
       <td data-label="失败原因">${reason}${status}</td>
       <td data-label="Token">${token}</td>
     </tr>`;
   }).join('');
-  // 窗口聚合（后端 summary）：总数/成功率与耗时 p50/p95 覆盖整个窗口，不受 rows 截断影响。
-  const summary = recent?.summary && typeof recent.summary === 'object' ? recent.summary : null;
   const summaryParts = [];
   let endpointHtml = '';
   if (summary) {

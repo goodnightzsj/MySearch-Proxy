@@ -166,10 +166,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 导出范围与同步按钮去死控件（第二十三轮）：`images/console-after-sync-button-1440.png`
 - 调用构成环比（第二十四轮）：`images/console-after-usage-mix-delta-1440.png`
 - 热力图数据表（第二十五轮）：`images/console-after-heatmap-table-1440.png`
+- 延迟可见性（第二十七轮）：`images/console-after-latency-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,549 项全部通过（第二十五轮后；见
+- `python -m unittest discover -s tests`：1,552 项全部通过（第二十七轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -991,3 +992,27 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 ### 28.3 结论
 
 - 无新增缺陷，无需改代码；资源版本保持 `console-redesign-34`，生产 revision 与 `main` 同步。
+
+
+## 29. 第二十七轮（2026-12-28 下午）：延迟可见性（构成卡 p50 + 慢调用标记）
+
+### 29.1 后端
+
+- `db.get_usage_breakdown(hours=168)` 每个分组新增 `p50_ms`：该分组窗口内全部记录（含失败）的耗时中位数
+  （复用 `_percentile` 最近秩分位；无耗时数据为 `None`），`/api/overview` 的 `breakdown.items` 随之带出。
+
+### 29.2 前端
+
+- `renderUsageBreakdown`：行明细追加 `· p50 N ms`（仅 `p50_ms > 0` 时显示，0/缺省不显示）。
+- `renderRecentUsage`：把 `summary` 计算提前到行渲染之前；行耗时严格大于窗口 `summary.p95_ms`（且 p95 > 0）时，
+  耗时单元格追加琥珀色「偏慢」胶囊 `.recent-usage-slow`（`title="高于窗口 p95（N ms）"`）。
+
+### 29.3 测试与验证
+
+- `tests/test_usage_breakdown.py`：DB 断言各分组 `p50_ms`，新增 `test_breakdown_p50_is_per_bucket_median`（100/200/900 → 200；无耗时 → null）
+  与 `test_mix_rows_show_p50_only_when_positive`；`tests/test_console_recent_usage.py` 新增 `test_slow_rows_marked_above_p95`
+  （仅严格大于 p95 才标记、p95 为 0 或缺 summary 不标记）；`tests/test_overview_endpoint.py` 期望补 `p50_ms`。
+- 全量 **Ran 1552 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（构成行 `成功 65 · 失败 5 · p50 407 ms`、最近调用 880 ms 行带「偏慢」胶囊、1440 与 390 宽无溢出）。
+- 截图：`images/console-after-latency-1440.png`。
+- 资源版本 `?v=console-redesign-35`。

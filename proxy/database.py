@@ -1400,9 +1400,10 @@ def get_usage_breakdown(hours=168):
 
     Social 搜索记在 service="mysearch" 且 endpoint="social/search"，归入 "social"；
     service="mysearch" 的其他端点归入 "mysearch"。返回
-    {"hours", "total", "previous_total", "items": [{"service", "success", "failed", "total"}]}：
+    {"hours", "total", "previous_total", "items": [{"service", "success", "failed", "total", "p50_ms"}]}：
     已知工作台按 USAGE_BREAKDOWN_ORDER 固定顺序排列，未知 service 按调用量倒序追加，
-    只包含窗口内有记录的分组；previous_total 是紧邻前一个等长窗口的调用总数（无基线为 0）。
+    只包含窗口内有记录的分组；previous_total 是紧邻前一个等长窗口的调用总数（无基线为 0）；
+    p50_ms 是该分组窗口内全部记录（含失败）的耗时中位数，无耗时数据为 None。
     """
     hours = max(1, min(int(hours), 168))
     since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
@@ -1421,6 +1422,15 @@ def get_usage_breakdown(hours=168):
         "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND created_at < ?",
         (previous_since, since),
     ).fetchone()[0] or 0)
+    latency_rows = conn.execute(
+        "SELECT CASE WHEN service = 'mysearch' AND endpoint = 'social/search' THEN 'social'"
+        " ELSE service END AS bucket, latency_ms"
+        " FROM usage_logs WHERE created_at >= ? AND latency_ms IS NOT NULL",
+        (since,),
+    ).fetchall()
+    latencies_by_bucket = {}
+    for row in latency_rows:
+        latencies_by_bucket.setdefault(row["bucket"], []).append(int(row["latency_ms"]))
     buckets = {}
     for row in rows:
         success = int(row["success"] or 0)
@@ -1434,7 +1444,13 @@ def get_usage_breakdown(hours=168):
     items = []
     for name in known + unknown:
         success, failed = buckets[name]
-        items.append({"service": name, "success": success, "failed": failed, "total": success + failed})
+        items.append({
+            "service": name,
+            "success": success,
+            "failed": failed,
+            "total": success + failed,
+            "p50_ms": _percentile(sorted(latencies_by_bucket.get(name, [])), 0.5),
+        })
     return {
         "hours": hours,
         "total": sum(item["total"] for item in items),
