@@ -155,6 +155,27 @@ class RecentUsageLogsTests(unittest.TestCase):
         ])
         self.assertEqual(len(result["rows"]), 2, "rows stay truncated while summary is not")
 
+    def test_token_ids_filter_and_empty_list(self) -> None:
+        token_a = self.db.create_token("mcp", service="mysearch")
+        token_b = self.db.create_token("other", service="mysearch")
+        self._log("mysearch", 1, self.now - timedelta(hours=2), endpoint="/api/search", latency=60, token_id=token_a["id"])
+        self._log("mysearch", 0, self.now - timedelta(hours=1), endpoint="social/search", latency=90, token_id=token_a["id"])
+        self._log("mysearch", 1, self.now - timedelta(hours=1), endpoint="/api/search", latency=50, token_id=token_b["id"])
+        filtered = self.db.get_recent_usage_logs(token_ids=[token_a["id"]])
+        self.assertEqual(len(filtered["rows"]), 2)
+        self.assertEqual({row["endpoint"] for row in filtered["rows"]}, {"/api/search", "social/search"})
+        self.assertEqual(filtered["summary"]["total"], 2)
+        self.assertEqual(filtered["summary"]["success"], 1)
+        self.assertEqual(filtered["summary"]["failed"], 1)
+        self.assertEqual(filtered["top_endpoints"], [
+            {"endpoint": "/api/search", "count": 1},
+            {"endpoint": "social/search", "count": 1},
+        ])
+        empty = self.db.get_recent_usage_logs(token_ids=[])
+        self.assertEqual(empty["rows"], [])
+        self.assertEqual(empty["summary"], {"total": 0, "success": 0, "failed": 0, "p50_ms": None, "p95_ms": None})
+        self.assertEqual(empty["top_endpoints"], [])
+
     def test_usage_failures_group_by_service_and_reason(self) -> None:
         self._log("exa", 0, self.now - timedelta(hours=1), failure_reason="key_pool_empty")
         self._log("exa", 0, self.now - timedelta(hours=2), failure_reason="key_pool_empty")
@@ -218,6 +239,22 @@ class DashboardRecentUsageTests(unittest.IsolatedAsyncioTestCase):
         heatmap = payload["heatmap"]
         self.assertEqual(len(heatmap), 168)
         self.assertEqual(sum(item["total"] for item in heatmap), 1)
+
+    async def test_mysearch_dashboard_payload_carries_token_recent_usage(self):
+        token = server.db.create_token("mcp", service="mysearch")
+        other = server.db.create_token("tav", service="tavily")
+        server.db.log_usage(token["id"], None, "/api/search", 1, 70, service="mysearch")
+        server.db.log_usage(token["id"], None, "social/search", 1, 80, service="mysearch")
+        server.db.log_usage(other["id"], None, "search", 1, 50, service="tavily")
+        payload = await server.build_mysearch_dashboard()
+        recent = payload["recent_usage"]
+        self.assertEqual(recent["hours"], server.RECENT_USAGE_HOURS)
+        self.assertEqual(len(recent["rows"]), 2)
+        self.assertEqual({row["endpoint"] for row in recent["rows"]}, {"/api/search", "social/search"})
+        self.assertEqual(recent["summary"]["total"], 2)
+        self.assertEqual(recent["summary"]["success"], 2)
+        self.assertEqual(len(payload["heatmap"]), 168)
+        self.assertEqual(sum(item["total"] for item in payload["heatmap"]), 2)
 
     async def test_social_dashboard_payload_carries_mysearch_recent_usage(self):
         server.db.log_usage(None, None, "social/search", 1, 90, service="mysearch")

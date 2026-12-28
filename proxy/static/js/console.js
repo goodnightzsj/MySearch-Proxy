@@ -2850,6 +2850,7 @@ function renderMySearchQuickstart(mysearch, social) {
           </div>
           <div id="trend-mysearch" class="usage-trend-shell"></div>
           <div id="heatmap-mysearch" class="usage-heatmap-shell"></div>
+          <div id="recent-usage-mysearch" class="recent-usage-shell"></div>
         </section>
         <section class="subcard api-shell quickstart-card hidden" id="quickstart-panel-install" role="tabpanel" aria-labelledby="quickstart-tab-install" aria-hidden="true" data-quickstart-panel="install">
           <div class="quickstart-card-head">
@@ -2949,6 +2950,7 @@ function renderMySearchQuickstart(mysearch, social) {
   renderPoolGlance('mysearch', mysearch || {});
   renderUsageTrend('mysearch', mysearch || {});
   renderUsageHeatmap('mysearch', mysearch || {});
+  renderRecentUsage('mysearch', mysearch?.recent_usage);
   setQuickstartTab(activeQuickstartTab, false);
 }
 
@@ -4831,7 +4833,7 @@ function renderRecentUsage(service, recent) {
   if (!container) return;
   const rows = Array.isArray(recent?.rows) ? recent.rows : [];
   const windowLabel = formatUsageWindow(recent?.hours || 168);
-  const exportService = service === 'overview' ? 'all' : service;
+  const exportService = service === 'overview' || service === 'mysearch' ? 'all' : service;
   const exportHref = `/api/usage/export.csv?days=7&service=${encodeURIComponent(exportService)}`;
   const headerActions = `<div class="recent-usage-actions">
             <a class="btn btn-soft btn-sm" href="${exportHref}" download title="导出近 7 天 usage_logs 明细（CSV，不含凭证）">导出 CSV</a>

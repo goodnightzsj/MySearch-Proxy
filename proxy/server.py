@@ -1327,6 +1327,9 @@ async def build_mysearch_dashboard():
         "trend": db.get_usage_trend(days=USAGE_TREND_DAYS, token_ids=[token["id"] for token in tokens]),
         "hourly": db.get_usage_hourly(hours=USAGE_HOURLY_HOURS, token_ids=[token["id"] for token in tokens]),
         "heatmap": db.get_usage_heatmap(days=USAGE_HEATMAP_DAYS, token_ids=[token["id"] for token in tokens]),
+        "recent_usage": db.get_recent_usage_logs(
+            limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS, token_ids=[token["id"] for token in tokens],
+        ),
     }
 
 

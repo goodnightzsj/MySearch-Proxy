@@ -348,7 +348,7 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - 总览告警条：Tavily / Social 未接通时提供「去配置」直达设置弹窗对应 tab
 - URL 深链：控制台地址栏 hash 与当前工作台 / 分区同步（如 `#/firecrawl/keys`、`#/social/integration`、`#/overview`），刷新、收藏或浏览器前进后退可还原；`/mysearch` 同步分区（`#/config`、`#/install`、`#/tokens`）
 - 趋势图支持键盘逐日浏览：Tab 进入图表后用方向键 / Home / End 在柱间移动并显示当日 tooltip
-- MySearch 接入台（`/mysearch`）：统一接入配置、安装命令与通用 Token
+- MySearch 接入台（`/mysearch`）：统一接入配置、安装命令与通用 Token；另有按通用 Token 聚合的用量趋势、近 28 天活跃度热力图与「最近调用」卡（导出链接映射为 `service=all`）
 
 这样做的目的是：
 
@@ -394,7 +394,7 @@ ADMIN_SESSION_MAX_AGE=2592000
 - `POST /api/session/login`
 - `POST /api/session/logout`
 - `GET /api/stats`
-  - 顶层键固定为 `services` / `social` / `mysearch` / `meta`；各工作台 payload 含 `trend`（60 天 UTC 日用量）、`hourly`（近 48 个 UTC 小时桶，每桶 `{hour, success, failed, total}`；前端显示最近 24 小时并用紧邻前 24 小时算「较前 24 小时」环比）、`heatmap`（近 28 天 168 格 `{weekday, hour, success, failed, total}`）与 `recent_usage`（近 7 天汇总 + 最近 10 条，不含凭证）。
+  - 顶层键固定为 `services` / `social` / `mysearch` / `meta`；各工作台 payload 含 `trend`（60 天 UTC 日用量）、`hourly`（近 48 个 UTC 小时桶，每桶 `{hour, success, failed, total}`；前端显示最近 24 小时并用紧邻前 24 小时算「较前 24 小时」环比）、`heatmap`（近 28 天 168 格 `{weekday, hour, success, failed, total}`）与 `recent_usage`（近 7 天汇总 + 最近 10 条，不含凭证；`mysearch` 的 `recent_usage` 按通用 Token 的 `token_ids` 过滤）。
 - `GET /api/overview`
   - 总览专用：全站 `trend`（60 天，含所有 service）、`hourly`（近 48 个 UTC 小时桶，前端取最近 24 小时）、`heatmap`（近 28 天 7×24 UTC 星期×小时桶，168 项 `{weekday, hour, success, failed, total}`，前端按本地时区重排）、跨工作台 `recent_usage`（近 7 天窗口聚合 + 最近 10 条）与近 7 天失败原因聚合 `failures`（`{hours, total, reasons: [{service, reason, count}]}`）。
 - `GET /api/diagnostics`

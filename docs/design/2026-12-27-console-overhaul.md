@@ -160,10 +160,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 近 28 天活跃度热力图（第十九轮）：`images/console-after-heatmap-1440.png`、`images/console-after-heatmap-dark.png`、
   `images/console-after-heatmap-mobile-390.png`
 - 工作台级热力图（第二十轮）：`images/console-after-heatmap-workspace-1440.png`
+- MySearch 接入台最近调用（第二十一轮）：`images/console-after-mysearch-recent-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,533 项全部通过（第二十轮后；见
+- `python -m unittest discover -s tests`：1,536 项全部通过（第二十一轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -827,3 +828,30 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览：Tavily 219 次 / Firecrawl 32 次 / mysearch 18 次热力图、Social 空态、命令面板「趋势」动作切换模式。
 - 截图：`images/console-after-heatmap-workspace-1440.png`。
 - 资源版本 `?v=console-redesign-26`。
+
+
+## 23. 第二十一轮（2026-12-28 下午）：`/mysearch` 接入台最近调用（token_ids 过滤）
+
+### 23.1 后端
+
+- `db.get_recent_usage_logs(..., token_ids=None)`：新增 `token_ids` 过滤（`u.token_id IN (...)`；空列表直接返回空 rows / 全零 summary /
+  空 top_endpoints，不查库）；`service` 过滤与 `token_ids` 互斥（传 `token_ids` 时忽略 service）。
+- `build_mysearch_dashboard()` 新增 `recent_usage = db.get_recent_usage_logs(limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS,
+  token_ids=[token["id"] for token in tokens])`，按 mysearch 通用 Token 聚合最近 7 天调用。
+
+### 23.2 前端
+
+- `/mysearch` 接入台 `#recent-usage-mysearch` 容器（位于热力图之后）与 `renderRecentUsage('mysearch', mysearch?.recent_usage)`，
+  复用最近调用卡（窗口聚合、端点 chip、最近 10 条、空态、导出 CSV、请求诊断）。
+- `renderRecentUsage` 的导出链接：`mysearch` 与 `overview` 一样映射为 `service=all`
+  （`/api/usage/export.csv` 的合法 service 集合不含 `mysearch`，避免 400）。
+
+### 23.3 测试与验证
+
+- `tests/test_recent_usage_logs.py` 新增 `test_token_ids_filter_and_empty_list` 与
+  `test_mysearch_dashboard_payload_carries_token_recent_usage`（mysearch token 的调用进入 recent_usage，tavily token 不计入；heatmap 同步为 2）；
+  `tests/test_console_recent_usage.py` 补 `recent-usage-mysearch` 容器、导出链接映射与接入台接线断言。
+- 全量 **Ran 1536 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；axe-core 0 违规；
+  Playwright 走查预览 `/mysearch`（6 条 mysearch token 调用、摘要、`service=all` 导出链接、请求诊断按钮、无溢出）。
+- 截图：`images/console-after-mysearch-recent-1440.png`。
+- 资源版本 `?v=console-redesign-27`。
