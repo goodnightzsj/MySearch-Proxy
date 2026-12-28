@@ -1317,6 +1317,7 @@ async def build_mysearch_dashboard():
         "month_count": sum(int((token.get("stats") or {}).get("month_count") or 0) for token in tokens),
         "month_success": sum(int((token.get("stats") or {}).get("month_success") or 0) for token in tokens),
     }
+    token_ids = [token["id"] for token in tokens]
     return {
         "service": "mysearch",
         "label": SERVICE_LABELS["mysearch"],
@@ -1324,11 +1325,12 @@ async def build_mysearch_dashboard():
         "tokens": tokens,
         "token_count": len(tokens),
         "overview": overview,
-        "trend": db.get_usage_trend(days=USAGE_TREND_DAYS, token_ids=[token["id"] for token in tokens]),
-        "hourly": db.get_usage_hourly(hours=USAGE_HOURLY_HOURS, token_ids=[token["id"] for token in tokens]),
-        "heatmap": db.get_usage_heatmap(days=USAGE_HEATMAP_DAYS, token_ids=[token["id"] for token in tokens]),
+        "trend": db.get_usage_trend(days=USAGE_TREND_DAYS, token_ids=token_ids),
+        "hourly": db.get_usage_hourly(hours=USAGE_HOURLY_HOURS, token_ids=token_ids),
+        "heatmap": db.get_usage_heatmap(days=USAGE_HEATMAP_DAYS, token_ids=token_ids),
+        "breakdown": db.get_usage_breakdown(hours=RECENT_USAGE_HOURS, token_ids=token_ids),
         "recent_usage": db.get_recent_usage_logs(
-            limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS, token_ids=[token["id"] for token in tokens],
+            limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS, token_ids=token_ids,
         ),
     }
 

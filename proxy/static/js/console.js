@@ -2868,6 +2868,7 @@ function renderMySearchQuickstart(mysearch, social) {
           </div>
           <div id="trend-mysearch" class="usage-trend-shell"></div>
           <div id="heatmap-mysearch" class="usage-heatmap-shell"></div>
+          <div id="breakdown-mysearch" class="usage-mix-shell"></div>
           <div id="recent-usage-mysearch" class="recent-usage-shell"></div>
         </section>
         <section class="subcard api-shell quickstart-card hidden" id="quickstart-panel-install" role="tabpanel" aria-labelledby="quickstart-tab-install" aria-hidden="true" data-quickstart-panel="install">
@@ -2968,6 +2969,7 @@ function renderMySearchQuickstart(mysearch, social) {
   renderPoolGlance('mysearch', mysearch || {});
   renderUsageTrend('mysearch', mysearch || {});
   renderUsageHeatmap('mysearch', mysearch || {});
+  renderMysearchBreakdown(mysearch?.breakdown);
   renderRecentUsage('mysearch', mysearch?.recent_usage);
   setQuickstartTab(activeQuickstartTab, false);
 }
@@ -5006,6 +5008,87 @@ function setUsageMixMode(mode) {
   if (latestOverview && (latestOverview.breakdown || latestOverview.breakdown_endpoints || latestOverview.breakdown_tokens)) {
     renderUsageBreakdown(latestOverview.breakdown, latestOverview.breakdown_endpoints, latestOverview.breakdown_tokens);
   }
+}
+
+function renderMysearchBreakdown(payload) {
+  const container = document.getElementById('breakdown-mysearch');
+  if (!container) return;
+  const windowLabel = formatUsageWindow(payload?.hours || 168);
+  const rawItems = Array.isArray(payload?.items) ? payload.items : [];
+  const items = rawItems
+    .filter((item) => item && item.service)
+    .map((item) => {
+      const total = Math.max(0, Number(item.total) || 0);
+      const success = Math.min(total, Math.max(0, Number(item.success) || 0));
+      const p50 = Number(item.p50_ms);
+      return {
+        service: String(item.service),
+        total, success, failed: total - success,
+        p50: Number.isFinite(p50) && p50 > 0 ? p50 : null,
+      };
+    })
+    .filter((item) => item.total > 0);
+  const total = items.reduce((sum, item) => sum + item.total, 0);
+  if (!total) {
+    container.innerHTML = `
+      <section class="subcard usage-mix-card">
+        <div class="usage-mix-head">
+          <div class="usage-mix-copy">
+            <div class="service-brief-note">Upstream Mix</div>
+            <h3>近 ${windowLabel}上游分布</h3>
+            <p class="desc">按上游服务汇总接入台通用 Token 的调用；有 MCP 调用后会在这里显示各工作台占比。</p>
+          </div>
+        </div>
+        <div class="trend-empty">近 ${windowLabel}暂无调用记录。</div>
+      </section>`;
+    return;
+  }
+  const orderOf = (service) => {
+    const index = USAGE_MIX_ORDER.indexOf(service);
+    return index === -1 ? USAGE_MIX_ORDER.length : index;
+  };
+  const sorted = [...items].sort((a, b) => (b.total - a.total) || (orderOf(a.service) - orderOf(b.service)) || a.service.localeCompare(b.service));
+  const successTotal = items.reduce((sum, item) => sum + item.success, 0);
+  const rate = Math.round((successTotal / total) * 100);
+  const previousTotal = Math.max(0, Number(payload?.previous_total) || 0);
+  let deltaHtml = '';
+  if (previousTotal > 0) {
+    const change = Math.round(((total - previousTotal) / previousTotal) * 100);
+    const label = change === 0 ? '→ 持平' : `${change > 0 ? '↑' : '↓'} ${Math.abs(change)}%`;
+    deltaHtml = `<span title="前 ${windowLabel}共 ${fmtNum(previousTotal)} 次">较前 ${windowLabel} <b>${label}</b></span>`;
+  }
+  const rows = sorted.map((item) => {
+    const share = Math.round((item.total / total) * 100);
+    const detailParts = [`成功 ${fmtNum(item.success)}`, `失败 ${fmtNum(item.failed)}`];
+    if (item.p50) detailParts.push(`p50 ${fmtNum(item.p50)} ms`);
+    const meta = USAGE_MIX_META[item.service] || { label: item.service };
+    return `<div class="usage-mix-row">
+        <span class="usage-mix-name"><i class="usage-mix-dot" data-service="${escapeHtml(item.service)}" aria-hidden="true"></i>${escapeHtml(meta.label)}</span>
+        <span class="usage-mix-track" aria-hidden="true"><i class="usage-mix-fill" style="width: ${Math.max(share, 1)}%"></i></span>
+        <span class="usage-mix-value"><b>${fmtNum(item.total)}</b> 次 · ${share}%</span>
+        <span class="usage-mix-detail">${detailParts.join(' · ')}</span>
+        <span class="usage-mix-go" aria-hidden="true"></span>
+      </div>`;
+  }).join('');
+  container.innerHTML = `
+    <section class="subcard usage-mix-card">
+      <div class="usage-mix-head">
+        <div class="usage-mix-copy">
+          <div class="service-brief-note">Upstream Mix</div>
+          <h3>近 ${windowLabel}上游分布</h3>
+          <p class="desc">按上游服务汇总接入台通用 Token 的调用，与下方最近调用使用同一时间窗口。</p>
+        </div>
+      </div>
+      <div class="usage-mix-toolbar">
+        <div class="usage-mix-summary">
+          <span>近 ${windowLabel}共 <b>${fmtNum(total)}</b> 次</span>
+          ${deltaHtml}
+          <span>有调用上游 <b>${fmtNum(items.length)}</b></span>
+          <span>成功率 <b>${rate}%</b></span>
+        </div>
+      </div>
+      <div class="usage-mix-list">${rows}</div>
+    </section>`;
 }
 
 function renderRecentUsage(service, recent) {

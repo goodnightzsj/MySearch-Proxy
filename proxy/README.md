@@ -349,7 +349,7 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - 总览告警条：Tavily / Social 未接通时提供「去配置」直达设置弹窗对应 tab
 - URL 深链：控制台地址栏 hash 与当前工作台 / 分区同步（如 `#/firecrawl/keys`、`#/social/integration`、`#/overview`），刷新、收藏或浏览器前进后退可还原；`/mysearch` 同步分区（`#/config`、`#/install`、`#/tokens`）
 - 趋势图支持键盘逐日浏览：Tab 进入图表后用方向键 / Home / End 在柱间移动并显示当日 tooltip
-- MySearch 接入台（`/mysearch`）：统一接入配置、安装命令与通用 Token；另有按通用 Token 聚合的用量趋势、近 28 天活跃度热力图与「最近调用」卡（导出链接为 `service=mysearch`，只导出属于 mysearch 通用 Token 的记录，与卡片同口径）
+- MySearch 接入台（`/mysearch`）：统一接入配置、安装命令与通用 Token；另有按通用 Token 聚合的用量趋势、近 28 天活跃度热力图、「近 7 天上游分布」卡（按上游服务分组，含占比、成功/失败、p50 与较前 7 天环比）与「最近调用」卡（导出链接为 `service=mysearch`，只导出属于 mysearch 通用 Token 的记录，与卡片同口径）
 
 这样做的目的是：
 
@@ -395,9 +395,9 @@ ADMIN_SESSION_MAX_AGE=2592000
 - `POST /api/session/login`
 - `POST /api/session/logout`
 - `GET /api/stats`
-  - 顶层键固定为 `services` / `social` / `mysearch` / `meta`；各工作台 payload 含 `trend`（60 天 UTC 日用量）、`hourly`（近 48 个 UTC 小时桶，每桶 `{hour, success, failed, total}`；前端显示最近 24 小时并用紧邻前 24 小时算「较前 24 小时」环比）、`heatmap`（近 28 天 168 格 `{weekday, hour, success, failed, total}`）与 `recent_usage`（近 7 天汇总 + 最近 10 条，不含凭证；`mysearch` 的 `recent_usage` 按通用 Token 的 `token_ids` 过滤）。
+  - 顶层键固定为 `services` / `social` / `mysearch` / `meta`；各工作台 payload 含 `trend`（60 天 UTC 日用量）、`hourly`（近 48 个 UTC 小时桶，每桶 `{hour, success, failed, total}`；前端显示最近 24 小时并用紧邻前 24 小时算「较前 24 小时」环比）、`heatmap`（近 28 天 168 格 `{weekday, hour, success, failed, total}`）与 `recent_usage`（近 7 天汇总 + 最近 10 条，不含凭证；`mysearch` 的 `recent_usage` 按通用 Token 的 `token_ids` 过滤）；`mysearch` payload 另有 `breakdown`（同 `get_usage_breakdown` 结构，按 mysearch 通用 Token 的 `token_ids` 过滤）。
 - `GET /api/overview`
-  - 总览专用：全站 `trend`（60 天，含所有 service）、`hourly`（近 48 个 UTC 小时桶，前端取最近 24 小时）、`heatmap`（近 28 天 7×24 UTC 星期×小时桶，168 项 `{weekday, hour, success, failed, total}`，前端按本地时区重排）、`breakdown`（近 7 天按上游服务分组 `{hours, total, previous_total, items: [{service, success, failed, total, p50_ms}]}`，`social/search` 归 `social`，已知工作台固定顺序、未知 service 按调用量倒序，`previous_total` 为紧邻前 7 天调用总数，`p50_ms` 为该分组耗时中位数）、`breakdown_endpoints`（近 7 天按端点分组 `{hours, total, previous_total, endpoint_count, items: [{endpoint, success, failed, total, p50_ms, other}]}`，按调用量倒序取前 5，其余合并为 `other: true` 一行）、`breakdown_tokens`（近 7 天按调用 Token 分组 `{hours, total, previous_total, token_count, items: [{token_id, token, service, success, failed, total, p50_ms, other}]}`，无名称显示 `#id`、未关联 token 为 `token=`）、跨工作台 `recent_usage`（近 7 天窗口聚合 + 最近 10 条）与近 7 天失败原因聚合 `failures`（`{hours, total, reasons: [{service, reason, count}]}`）。
+  - 总览专用：全站 `trend`（60 天，含所有 service）、`hourly`（近 48 个 UTC 小时桶，前端取最近 24 小时）、`heatmap`（近 28 天 7×24 UTC 星期×小时桶，168 项 `{weekday, hour, success, failed, total}`，前端按本地时区重排）、`breakdown`（近 7 天按上游服务分组 `{hours, total, previous_total, items: [{service, success, failed, total, p50_ms}]}`，`social/search` 归 `social`，已知工作台固定顺序、未知 service 按调用量倒序，`previous_total` 为紧邻前 7 天调用总数，`p50_ms` 为该分组耗时中位数；`get_usage_breakdown(hours, token_ids=None)` 支持按 Token 过滤，空列表返回空结果）、`breakdown_endpoints`（近 7 天按端点分组 `{hours, total, previous_total, endpoint_count, items: [{endpoint, success, failed, total, p50_ms, other}]}`，按调用量倒序取前 5，其余合并为 `other: true` 一行）、`breakdown_tokens`（近 7 天按调用 Token 分组 `{hours, total, previous_total, token_count, items: [{token_id, token, service, success, failed, total, p50_ms, other}]}`，无名称显示 `#id`、未关联 token 为 `token=`）、跨工作台 `recent_usage`（近 7 天窗口聚合 + 最近 10 条）与近 7 天失败原因聚合 `failures`（`{hours, total, reasons: [{service, reason, count}]}`）。
 - `GET /api/diagnostics`
   - 当前工作台的请求诊断（逻辑请求 / 物理尝试 / 最近请求与失败原因）。
 - `GET /api/usage/export.csv?days=7&service=`

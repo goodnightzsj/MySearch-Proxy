@@ -169,10 +169,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 延迟可见性（第二十七轮）：`images/console-after-latency-1440.png`
 - 调用构成按端点（第二十八轮）：`images/console-after-mix-endpoint-1440.png`、`images/console-after-mix-endpoint-mobile-390.png`
 - 调用构成按 Token（第二十九轮）：`images/console-after-mix-token-1440.png`、`images/console-after-mix-token-mobile-390.png`
+- 接入台上游分布（第三十轮）：`images/console-after-mysearch-upstream-1440.png`、`images/console-after-mysearch-upstream-mobile-390.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,559 项全部通过（第二十九轮后；见
+- `python -m unittest discover -s tests`：1,561 项全部通过（第三十轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -1081,3 +1082,30 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（按 Token：未归属 71、demo-docs-bot 13、`#2` 6、demo-nightly 2，含 p50；刷新后保持 token 维度；1440 与 390 宽无溢出）。
 - 截图：`images/console-after-mix-token-1440.png`、`images/console-after-mix-token-mobile-390.png`。
 - 资源版本 `?v=console-redesign-39`。
+
+## 32. 第三十轮（2026-12-28 傍晚）：MySearch 接入台「近 7 天上游分布」卡
+
+### 32.1 后端
+
+- `db.get_usage_breakdown(hours=168, token_ids=None)` 支持按 Token 过滤（与 `get_recent_usage_logs` 同写法：`ids = None if token_ids is None else [int(t) ...]`，
+  空列表直接返回 `{"hours", "total": 0, "previous_total": 0, "items": []}`；主查询、`previous_total`、耗时查询共用同一 `token_id IN (...)` 过滤）。
+- `build_mysearch_dashboard` 复用 `token_ids` 列表，payload 新增 `breakdown`（`get_usage_breakdown(hours=RECENT_USAGE_HOURS, token_ids=token_ids)`），
+  展示接入台通用 Token 的 MCP 流量实际打到了哪些上游服务（prod 行记录 `service` 为解析后的上游）。
+
+### 32.2 前端
+
+- `/mysearch` 配置 tab 新增 `<div id="breakdown-mysearch" class="usage-mix-shell"></div>`（热力图与最近调用之间）；`renderMySearchQuickstart` 调用
+  `renderMysearchBreakdown(mysearch?.breakdown)`。
+- 新增 `renderMysearchBreakdown(payload)`：复用 `.usage-mix-card` 样式（kicker `Upstream Mix`、标题「近 7 天上游分布」、desc「按上游服务汇总接入台通用 Token 的调用，
+  与下方最近调用使用同一时间窗口。」），按调用量倒序、服务色点 + 标签、单色占比条、`N 次 · P%`、`成功/失败 · p50`、摘要「较前 7 天 环比 / 有调用上游 N / 成功率 P%」；
+  行不可点（div）；空态卡含说明与「近 7 天暂无调用记录。」。
+
+### 32.3 测试与验证
+
+- `tests/test_usage_breakdown.py`：DB 新增 `test_breakdown_token_ids_filter`（过滤/前窗口同过滤/空列表/hours 钳制）；Node 新增 `test_mysearch_breakdown_card`
+  （标题、摘要、环比、排序、dot+label、p50>0 才显示、无链接、空态与 undefined）；markup 断言加 `#breakdown-mysearch` 与调用点。
+- `tests/test_recent_usage_logs.py`：mysearch dashboard 测试补 `payload["breakdown"]`（social 1 + mysearch 1，other token 被排除）。
+- 全量 **Ran 1561 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；axe 0 违规（`/mysearch` light/dark）；
+  Playwright 走查预览（Exa 6 / Tavily 3、摘要 近 7 天共 9 次 较前 7 天 → 持平 有调用上游 2 成功率 89%；1440 与 390 无溢出）。
+- 截图：`images/console-after-mysearch-upstream-1440.png`、`images/console-after-mysearch-upstream-mobile-390.png`。
+- 资源版本 `?v=console-redesign-40`。

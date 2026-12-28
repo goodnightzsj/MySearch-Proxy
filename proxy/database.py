@@ -1395,38 +1395,47 @@ def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False
 USAGE_BREAKDOWN_ORDER = ("tavily", "firecrawl", "exa", "social", "mysearch")
 
 
-def get_usage_breakdown(hours=168):
+def get_usage_breakdown(hours=168, token_ids=None):
     """最近 hours 小时内按上游服务分组的调用量，窗口语义与 get_recent_usage_logs 一致。
 
     Social 搜索记在 service="mysearch" 且 endpoint="social/search"，归入 "social"；
-    service="mysearch" 的其他端点归入 "mysearch"。返回
+    service="mysearch" 的其他端点归入 "mysearch"；传入 token_ids 时只统计这些 token
+    的记录（空列表返回空结果，不查库）。返回
     {"hours", "total", "previous_total", "items": [{"service", "success", "failed", "total", "p50_ms"}]}：
     已知工作台按 USAGE_BREAKDOWN_ORDER 固定顺序排列，未知 service 按调用量倒序追加，
     只包含窗口内有记录的分组；previous_total 是紧邻前一个等长窗口的调用总数（无基线为 0）；
     p50_ms 是该分组窗口内全部记录（含失败）的耗时中位数，无耗时数据为 None。
     """
     hours = max(1, min(int(hours), 168))
+    ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
+    if ids == []:
+        return {"hours": hours, "total": 0, "previous_total": 0, "items": []}
     since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
     since = since_dt.strftime("%Y-%m-%d %H:%M:%S")
     previous_since = (since_dt - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    token_filter = ""
+    token_params = []
+    if ids is not None:
+        token_filter = " AND token_id IN (" + ",".join("?" * len(ids)) + ")"
+        token_params = ids
     conn = get_conn()
     rows = conn.execute(
         "SELECT CASE WHEN service = 'mysearch' AND endpoint = 'social/search' THEN 'social'"
         " ELSE service END AS bucket,"
         " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
         " COUNT(*) AS total"
-        " FROM usage_logs WHERE created_at >= ? GROUP BY bucket",
-        (since,),
+        " FROM usage_logs WHERE created_at >= ?" + token_filter + " GROUP BY bucket",
+        [since] + token_params,
     ).fetchall()
     previous_total = int(conn.execute(
-        "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND created_at < ?",
-        (previous_since, since),
+        "SELECT COUNT(*) FROM usage_logs WHERE created_at >= ? AND created_at < ?" + token_filter,
+        [previous_since, since] + token_params,
     ).fetchone()[0] or 0)
     latency_rows = conn.execute(
         "SELECT CASE WHEN service = 'mysearch' AND endpoint = 'social/search' THEN 'social'"
         " ELSE service END AS bucket, latency_ms"
-        " FROM usage_logs WHERE created_at >= ? AND latency_ms IS NOT NULL",
-        (since,),
+        " FROM usage_logs WHERE created_at >= ? AND latency_ms IS NOT NULL" + token_filter,
+        [since] + token_params,
     ).fetchall()
     latencies_by_bucket = {}
     for row in latency_rows:

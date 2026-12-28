@@ -163,6 +163,28 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self.assertEqual(self.db.get_token_breakdown(hours=168)["total"], 0)
         self.assertEqual(self.db.get_token_breakdown(hours=168)["previous_total"], 1)
 
+    def test_breakdown_token_ids_filter(self) -> None:
+        mine = self.db.create_token("mcp", service="mysearch")
+        other = self.db.create_token("tav", service="tavily")
+        self._log("tavily", 1, self.now, latency=100, token_id=mine["id"])
+        self._log("mysearch", 1, self.now, endpoint="social/search", latency=50, token_id=mine["id"])
+        self._log("mysearch", 1, self.now, endpoint="/api/search", latency=70, token_id=mine["id"])
+        self._log("tavily", 1, self.now, latency=20, token_id=other["id"])
+        self._log("tavily", 1, self.now - timedelta(days=8), token_id=mine["id"])
+        self._log("tavily", 1, self.now - timedelta(days=8), token_id=other["id"])
+        result = self.db.get_usage_breakdown(hours=168, token_ids=[mine["id"]])
+        self.assertEqual(result["total"], 3)
+        self.assertEqual(result["previous_total"], 1, "previous window uses the same token filter")
+        self.assertEqual(result["items"], [
+            {"service": "tavily", "success": 1, "failed": 0, "total": 1, "p50_ms": 100},
+            {"service": "social", "success": 1, "failed": 0, "total": 1, "p50_ms": 50},
+            {"service": "mysearch", "success": 1, "failed": 0, "total": 1, "p50_ms": 70},
+        ])
+        self.assertEqual(self.db.get_usage_breakdown(hours=168, token_ids=[]), {
+            "hours": 168, "total": 0, "previous_total": 0, "items": [],
+        })
+        self.assertEqual(self.db.get_usage_breakdown(hours=0, token_ids=[])["hours"], 1)
+
     def test_unknown_services_follow_known_ones_by_volume(self) -> None:
         self._log("tavily", 1, self.now)
         self._log("legacy-b", 1, self.now)
@@ -192,7 +214,7 @@ class UsageBreakdownDbTests(unittest.TestCase):
 HARNESS = r"""
 const assert = require('node:assert/strict');
 const root = { innerHTML: '' };
-const document = { getElementById: id => (id === 'breakdown-overview' ? root : null) };
+const document = { getElementById: id => ((id === 'breakdown-overview' || id === 'breakdown-mysearch') ? root : null) };
 const fmtNum = value => Number(value).toLocaleString('en-US');
 const escapeHtml = value => String(value ?? '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -215,7 +237,7 @@ const localStorage = {
 };
 """
 
-FUNCTIONS = ("formatUsageWindow", "renderUsageBreakdown", "setUsageMixMode")
+FUNCTIONS = ("formatUsageWindow", "renderUsageBreakdown", "setUsageMixMode", "renderMysearchBreakdown")
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -438,10 +460,41 @@ assert.ok(!root.innerHTML.includes('较前'));
 assert.ok(!root.innerHTML.includes('NaN') && !root.innerHTML.includes('undefined'));
 """)
 
+    def test_mysearch_breakdown_card(self) -> None:
+        self.run_console(r"""
+renderMysearchBreakdown({hours: 168, total: 3, previous_total: 4, items: [
+  {service: 'tavily', success: 1, failed: 0, total: 1, p50_ms: 120},
+  {service: 'mysearch', success: 0, failed: 1, total: 1, p50_ms: 0},
+  {service: 'firecrawl', success: 1, failed: 0, total: 1, p50_ms: null},
+]});
+const html = root.innerHTML;
+assert.ok(html.includes('近 7 天上游分布'));
+assert.ok(html.includes('近 7 天共 <b>3</b> 次'));
+assert.ok(html.includes('较前 7 天 <b>↓ 25%</b>'));
+assert.ok(html.includes('有调用上游 <b>3</b>'));
+assert.ok(html.includes('成功率 <b>67%</b>'));
+const names = [...html.matchAll(/<span class="usage-mix-name"><i class="usage-mix-dot" data-service="(.*?)" aria-hidden="true"><\/i>(.*?)<\/span>/g)].map(m => [m[1], m[2]]);
+assert.deepEqual(names, [['tavily', 'Tavily'], ['firecrawl', 'Firecrawl'], ['mysearch', 'MySearch']]);
+assert.ok(html.includes('成功 1 · 失败 0 · p50 120 ms'));
+assert.ok(!html.includes('p50 0 ms'));
+assert.ok(!html.includes('setActiveService('), 'mysearch rows are not workspace links');
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+
+renderMysearchBreakdown({hours: 168, items: []});
+assert.ok(root.innerHTML.includes('近 7 天上游分布'));
+assert.ok(root.innerHTML.includes('近 7 天暂无调用记录。'));
+assert.ok(!root.innerHTML.includes('有调用上游'));
+
+renderMysearchBreakdown(undefined);
+assert.ok(root.innerHTML.includes('近 7 天暂无调用记录。'));
+""")
+
     def test_markup_and_styles_present(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn('<div id="breakdown-overview" class="usage-mix-shell"></div>', source)
+        self.assertIn('<div id="breakdown-mysearch" class="usage-mix-shell"></div>', source)
         self.assertIn("renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens);", source)
+        self.assertIn("renderMysearchBreakdown(mysearch?.breakdown);", source)
         css = CSS.read_text(encoding="utf-8")
         for token in (
             ".usage-mix-card {",
