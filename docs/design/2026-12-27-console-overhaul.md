@@ -2009,3 +2009,24 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `applyDiagnosticReason(`，点击后 `#diagnostics-q` 等于该原因（当前生产样本无失败原因标签，条件分支自动跳过）；其余沿用
   v72（诊断「失败日志」、Token 最近调用端点下钻、每页条数、导出 reason、精确原因下钻、失败原因 chip、备份列表、自动刷新间隔等）。
 - 无代码改动；资源版本保持 `?v=console-redesign-81`。
+
+## 93. 第九十二轮（2026-12-29 清晨）：窗口收尾（05:04–09:04）
+
+- 本窗口（2026-12-29 05:04–09:04）共十二轮（r81–r91，另本轮 docs）：全部提交 `main` 并推送；生产 revision 序列
+  `e0857bd → d38e796 → a08a2e5 → 5171bb8 → 6b40002 → 3ac1a88 → de7b9f3 → 1560f19 → 196ea0b → a265543 → 490279c → 15a90e1`
+  （各轮见 `raw/deploy-*.md`）。r82、r84、r86 三次部署遇 `docker stop` 停滞约 13 分钟，r90 约 10 分钟，脚本均转后台自行完成；
+  其余部署即时完成，无 pull 重试。
+- 交付：
+  - CSV 导出与调用日志筛选对齐：`export_usage_logs` / `/api/usage/export.csv` 新增 `reason` / `token_id` / `endpoint`
+    精确过滤，弹层导出链接同步全部筛选条件；
+  - Token 详情抽屉「最近调用」区块（近 7 天最近 5 条，异步加载 + 代际守卫 + 空态 / 失败 / 401），端点单元格点击按
+    Token + 端点下钻调用日志（结果不限）；
+  - 最近调用卡端点 chip 点击下钻调用日志（沿用卡片服务范围，结果不限）；
+  - 调用日志失败原因单元格改为精确 `reason` 下钻（同步「失败原因」下拉，关键字保持不变）；
+  - 请求诊断抽屉新增「失败日志」按钮（按诊断时间范围与服务范围打开调用日志并预置 `result=failed`），结果分布 / 失败原因
+    标签可点击回填结果下拉 / 关键字并重载诊断；
+  - 调用日志排序新增「最早优先」（`sort=oldest`，id 正序，下拉 / 深链 / 重置联动）。
+  - 测试：全量 **Ran 1629 tests OK**；`ui_sweep.py` 150/150；生产 QA v71（200 态）、v72（204 态）、v73（208 态）全部 0 问题
+    0 pageerror、axe 0 违规。
+- 最终状态：`main` = `15a90e1` + 本轮 docs，资源版本 `?v=console-redesign-81`；生产 `mysearch-stack` 运行 `:latest`
+  （revision 本轮 docs 提交，见 `raw/deploy-*.md`）、restart0。
