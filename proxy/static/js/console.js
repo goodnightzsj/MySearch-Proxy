@@ -891,6 +891,11 @@ function syncLogsHash() {
   }
 }
 
+function copyLogsLink() {
+  syncLogsHash();
+  return copyCurrentViewLink();
+}
+
 function restorePageHash() {
   if (typeof window === 'undefined' || !window.location) return;
   if (!parseLogsHash(window.location.hash)) return;
@@ -6419,6 +6424,7 @@ function openTokenDetail(service, tokenId) {
       renderDrawerActionGroup('维护动作', `
         <button class="btn btn-soft" type="button" onclick="copyTokenById('${service}', ${token.id}, this)">复制 Token</button>
         <button class="btn btn-soft" type="button" onclick="openUsageLogs({ service: '${service}', tokenId: ${token.id} })">查看调用日志</button>
+        <button class="btn btn-soft" type="button" onclick="openUsageLogs({ service: '${service}', tokenId: ${token.id}, result: 'failed' })">查看失败日志</button>
       `),
       renderDrawerActionGroup('危险动作', `
         <button class="btn btn-danger" type="button" onclick="delToken('${service}', ${token.id}, this)">删除 Token</button>

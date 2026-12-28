@@ -1692,3 +1692,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `/mysearch` 冷加载 `#/logs?hours=168&result=failed&service=tavily` 后 `service` 强制为 `mysearch`、hash 为
   `#/logs?hours=168&service=mysearch&result=failed`，关闭后恢复 `#/config`。
 - 无代码改动；资源版本保持 `?v=console-redesign-65`。
+
+## 69. 第六十八轮（2026-12-29 凌晨）：调用日志「复制链接」与 Token 抽屉「查看失败日志」
+
+- 前端：日志弹层底栏新增 `#usage-logs-copy-link`「复制链接」按钮（`copyLogsLink()`：先 `syncLogsHash()` 同步当前筛选 hash 再
+  `copyCurrentViewLink()`，避免刚打开尚未加载完时复制到旧 hash）；Token 详情抽屉维护动作新增「查看失败日志」按钮
+  （`openUsageLogs({ service, tokenId, result: 'failed' })`，在「查看调用日志」旁）。
+- 测试：`tests/test_console_usage_logs.py` 新增 `copyLogsLink` 断言（同步 hash 后复制深链）、Token 抽屉失败日志链接与
+  「查看失败日志」按钮断言、模板 `#usage-logs-copy-link` 断言；全量 **Ran 1618 tests OK**；`ruff check .`、`node --check`、
+  `check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查预览（点「复制链接」剪贴板得到
+  `#/logs?hours=168&service=all&result=failed` 且 toast「已复制当前视图链接」；Token 抽屉点「查看失败日志」后
+  `usageLogsState.tokenId/result=tokenId/failed`、hash 含 `result=failed&token_id=`）。
+- 资源版本 `?v=console-redesign-66`。

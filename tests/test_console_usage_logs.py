@@ -113,6 +113,7 @@ FUNCTIONS = (
     "buildLogsHash",
     "syncLogsHash",
     "restorePageHash",
+    "copyLogsLink",
 )
 
 
@@ -444,12 +445,16 @@ globalThis.window = {
 globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
 globalThis.syncWorkspaceHash = service => { window.history.replaceState(null, '', '#/' + service); };
 globalThis.isShellVisible = id => id === 'usage-logs' && !elements['usage-logs'].classList.contains('hidden');
+const copiedLinks = [];
+globalThis.copyCurrentViewLink = async () => { copiedLinks.push(window.location.hash); };
 apiPayloads.push({hours: 720, total: 120, page: 3, page_size: 50, pages: 3, service: 'tavily', result: 'failed', q: 'rate', sort: 'slowest', token_id: 7, endpoint: '/api/search', rows: []});
 openUsageLogs({ hours: 720, service: 'tavily', result: 'failed', q: 'rate', sort: 'slowest', page: 3, tokenId: 7, endpoint: '/api/search' });
 await flush();
 assert.equal(usageLogsState.page, 3, 'deep-link page is honored');
 assert.ok(apiCalls[apiCalls.length - 1][1].includes('page=3'), apiCalls[apiCalls.length - 1][1]);
 assert.equal(window.location.hash, '#/logs?hours=720&service=tavily&result=failed&q=rate&sort=slowest&page=3&token_id=7&endpoint=%2Fapi%2Fsearch');
+await copyLogsLink();
+assert.deepEqual(copiedLinks, ['#/logs?hours=720&service=tavily&result=failed&q=rate&sort=slowest&page=3&token_id=7&endpoint=%2Fapi%2Fsearch'], 'copy link copies the synced logs deep link');
 
 apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
 resetUsageLogsFilters();
@@ -468,6 +473,8 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
         self.assertIn("openUsageLogs({ service: '${escapeHtml(exportService)}' })", source)
         self.assertIn("openUsageLogs({ service: '${escapeHtml(logScope)}', result: 'failed' })", source)
         self.assertIn("openUsageLogs({ service: '${service}', tokenId: ${token.id} })", source, "token detail drawer links to token logs")
+        self.assertIn("openUsageLogs({ service: '${service}', tokenId: ${token.id}, result: 'failed' })", source, "token detail drawer links to failed token logs")
+        self.assertIn(">查看失败日志</button>", source)
         self.assertIn("drillUsageLogsScope('token', ${tokenIdValue})", source, "log row token cell drills into token scope")
         self.assertIn("drillUsageLogsScope('endpoint', ${escapeHtml(JSON.stringify(String(row.endpoint)))})", source, "log row endpoint cell drills into endpoint scope")
         self.assertIn("drillUsageLogsScope('q', ${escapeHtml(JSON.stringify(String(row.failure_reason)))})", source, "log row failure reason cell drills into keyword")
@@ -484,6 +491,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
             'id="usage-logs-body" class="usage-logs-body" tabindex="0" role="region" aria-label="调用日志列表"',
             'onchange="applyUsageLogsFilters()"', 'onclick="setUsageLogsPage(-1)"', 'onclick="setUsageLogsPage(1)"',
             'onclick="resetUsageLogsFilters()"',
+            'id="usage-logs-copy-link" onclick="copyLogsLink()"',
         ):
             self.assertIn(needle, modal, needle)
         for name in ("console.html", "mysearch.html"):
