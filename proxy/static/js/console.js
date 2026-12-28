@@ -6720,6 +6720,24 @@ async function loadSystemInfo() {
   }
 }
 
+async function createSystemBackup(button) {
+  if (button) button.disabled = true;
+  setStatus('settings-system-status', '正在创建备份…');
+  try {
+    const payload = await api('POST', '/api/system/backup');
+    await loadSystemInfo();
+    const name = payload?.backup?.name || '';
+    const message = name ? `已创建备份 ${name}。` : '已创建备份。';
+    setStatus('settings-system-status', message);
+    showToast(message, 'success');
+  } catch (error) {
+    if (error.message === 'Unauthorized') return;
+    setStatus('settings-system-status', '创建备份失败，请重试。', true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 async function changePwd(event) {
   event?.preventDefault?.();
   const button = event?.submitter;

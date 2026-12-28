@@ -46,6 +46,8 @@ async function api(method, path) {
   return next;
 }
 let systemInfoGeneration = 0;
+const toastCalls = [];
+const showToast = (message, type = 'info') => { toastCalls.push([message, type]); };
 """
 
 FUNCTIONS = (
@@ -54,6 +56,7 @@ FUNCTIONS = (
     "formatUptime",
     "renderSystemInfo",
     "loadSystemInfo",
+    "createSystemBackup",
 )
 
 
@@ -144,6 +147,31 @@ await loadSystemInfo();
 assert.notEqual(statusCalls[statusCalls.length - 1][1], '读取系统信息失败，请重试。', '401 is left to the logout path');
 """)
 
+    def test_create_system_backup_flow(self) -> None:
+        self.run_console(r"""
+const button = {disabled: false};
+apiPayloads.push({ok: true, backup: {name: 'proxy-manual-20261228-223000.db', size_bytes: 4096, created_at: '2026-12-28T22:30:00Z'}});
+apiPayloads.push({db: {size_bytes: 4096, counts: {}}, backups: {available: true, count: 1, latest: {name: 'proxy-manual-20261228-223000.db', size_bytes: 4096, created_at: '2026-12-28T22:30:00Z'}},
+  runtime: {python: '3.11', platform: 'Linux', started_at: '', uptime_seconds: 60}});
+await createSystemBackup(button);
+assert.deepEqual(apiCalls, [['POST', '/api/system/backup'], ['GET', '/api/system']]);
+assert.equal(button.disabled, false, 'button is re-enabled after success');
+assert.equal(statusCalls[statusCalls.length - 1][1], '已创建备份 proxy-manual-20261228-223000.db。');
+assert.deepEqual(toastCalls[toastCalls.length - 1], ['已创建备份 proxy-manual-20261228-223000.db。', 'success']);
+assert.ok(elements['settings-system-grid'].innerHTML.includes('proxy-manual-20261228-223000.db'), 'grid refreshes after backup');
+
+apiPayloads.push(new Error('boom'));
+await createSystemBackup(button);
+assert.equal(statusCalls[statusCalls.length - 1][2], true, 'failure is flagged as error');
+assert.equal(statusCalls[statusCalls.length - 1][1], '创建备份失败，请重试。');
+assert.equal(button.disabled, false, 'button is re-enabled after failure');
+
+apiPayloads.push(new Error('Unauthorized'));
+await createSystemBackup(button);
+assert.notEqual(statusCalls[statusCalls.length - 1][1], '创建备份失败，请重试。', '401 is left to the logout path');
+assert.equal(button.disabled, false);
+""")
+
     def test_markup_and_open_settings_wiring(self) -> None:
         modal = SETTINGS_MODAL.read_text(encoding="utf-8")
         for needle in (
@@ -151,6 +179,8 @@ assert.notEqual(statusCalls[statusCalls.length - 1][1], '读取系统信息失�
             'id="settings-system-grid"',
             'id="settings-system-status"',
             'onclick="loadSystemInfo()"',
+            'onclick="createSystemBackup(this)"',
+            '立即备份',
             '系统与数据',
         ):
             self.assertIn(needle, modal, needle)

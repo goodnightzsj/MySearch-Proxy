@@ -5,9 +5,11 @@ from __future__ import annotations
 import importlib.util
 import os
 import platform
+import sqlite3
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -98,6 +100,54 @@ class SystemEndpointTests(unittest.IsolatedAsyncioTestCase):
         (Path(self.directory.name) / "backups").mkdir()
         payload = server.build_system_payload()
         self.assertEqual(payload["backups"], {"available": True, "count": 0, "latest": None})
+
+    async def test_create_backup_requires_admin(self) -> None:
+        with patch.object(server, "get_admin_password", return_value="admin-test"):
+            response = await self.client.post("/api/system/backup")
+        self.assertEqual(response.status_code, 401)
+        self.assertFalse((Path(self.directory.name) / "backups").exists())
+
+    async def test_create_backup_writes_integrity_checked_file(self) -> None:
+        conn = server.db.get_conn()
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('tavily','tok-a','a')")
+        conn.commit()
+        with patch.object(server, "get_admin_password", return_value="admin-test"):
+            response = await self.client.post(
+                "/api/system/backup", headers={"X-Admin-Password": "admin-test"}
+            )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(set(payload), {"ok", "backup"})
+        self.assertTrue(payload["ok"])
+        backup = payload["backup"]
+        self.assertRegex(backup["name"], r"^proxy-manual-\d{8}-\d{6}\.db$")
+        self.assertGreater(backup["size_bytes"], 0)
+        self.assertRegex(backup["created_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+        self.assertNotIn(self.directory.name, response.text, "filesystem paths must not leak")
+        backup_path = Path(self.directory.name) / "backups" / backup["name"]
+        self.assertTrue(backup_path.is_file())
+        with sqlite3.connect(backup_path) as copy:
+            self.assertEqual(copy.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            self.assertEqual(copy.execute("SELECT name FROM tokens").fetchall(), [("a",)])
+        system = server.build_system_payload()
+        self.assertEqual(system["backups"]["available"], True)
+        self.assertEqual(system["backups"]["count"], 1)
+        self.assertEqual(system["backups"]["latest"]["name"], backup["name"])
+
+    async def test_create_backup_same_second_gets_unique_suffix(self) -> None:
+        class FixedDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 28, 22, 30, 0, tzinfo=timezone.utc)
+
+        with patch.object(server.db, "datetime", FixedDateTime):
+            first = server.db.create_db_backup()
+            second = server.db.create_db_backup()
+        self.assertEqual(first["name"], "proxy-manual-20261228-223000.db")
+        self.assertEqual(second["name"], "proxy-manual-20261228-223000-2.db")
+        backups = Path(self.directory.name) / "backups"
+        self.assertEqual(sorted(p.name for p in backups.iterdir()), sorted([first["name"], second["name"]]))
+        self.assertEqual(server.build_system_payload()["backups"]["count"], 2)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ import re
 import secrets
 import sqlite3
 import threading
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
 DEFAULT_DB_PATH = os.path.join(os.path.dirname(__file__), "data", "proxy.db")
@@ -73,6 +74,39 @@ def normalize_token_service(service):
 def get_db_path():
     configured = (os.environ.get("MYSEARCH_PROXY_DB_PATH") or "").strip()
     return configured or DEFAULT_DB_PATH
+
+
+def create_db_backup(prefix="proxy-manual"):
+    """在线备份当前 SQLite 到 <db 目录>/backups/<prefix>-<UTC>.db，返回备份条目（不含路径）。"""
+    db_path = get_db_path()
+    backup_dir = os.path.join(os.path.dirname(db_path), "backups")
+    os.makedirs(backup_dir, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    name = f"{prefix}-{stamp}.db"
+    suffix = 2
+    while os.path.exists(os.path.join(backup_dir, name)):
+        name = f"{prefix}-{stamp}-{suffix}.db"
+        suffix += 1
+    target = os.path.join(backup_dir, name)
+    try:
+        with closing(sqlite3.connect(db_path)) as source, closing(sqlite3.connect(target)) as dest:
+            source.backup(dest)
+        with closing(sqlite3.connect(target)) as check:
+            integrity = check.execute("PRAGMA integrity_check").fetchone()[0]
+        if integrity != "ok":
+            raise sqlite3.DatabaseError(f"integrity check failed: {integrity}")
+    except Exception:
+        try:
+            os.remove(target)
+        except OSError:
+            pass
+        raise
+    stat = os.stat(target)
+    return {
+        "name": name,
+        "size_bytes": stat.st_size,
+        "created_at": datetime.fromtimestamp(stat.st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
 
 
 def get_conn():

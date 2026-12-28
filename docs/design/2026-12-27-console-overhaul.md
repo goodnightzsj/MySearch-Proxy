@@ -1500,3 +1500,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   markup 断言补 `drillUsageLogsScope` 两处调用与 CSS 规则；全量 **Ran 1599 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、
   `ui_sweep.py` 150/150；Playwright 走查预览（53 个可点单元格、端点点击后仅该端点行、再点 Token 双 chip 保留、390 无溢出）。
 - 截图：`docs/design/images/console-after-logs-drill-1440.png`。资源版本 `?v=console-redesign-56`。
+
+## 54. 第五十三轮（2026-12-28 晚上）：设置「系统与数据」立即备份
+
+- 后端：`database.create_db_backup(prefix="proxy-manual")`（SQLite 在线 backup API 写入 `<db 目录>/backups/proxy-manual-<UTC YYYYmmdd-HHMMSS>.db`，
+  同秒重名追加 `-2`、`-3`…，写入后 `PRAGMA integrity_check`，失败删除并抛出）；`POST /api/system/backup`（管理员鉴权，
+  返回 `{"ok": true, "backup": {name, size_bytes, created_at}}`，OSError / sqlite3.Error 转 500 `创建备份失败`，不返回路径）。
+- 前端：`#settings-system-info` 动作区新增「立即备份」按钮（`createSystemBackup(this)`：禁用按钮 → POST → `loadSystemInfo()` 刷新卡片 →
+  状态行与 toast 显示备份文件名 → 恢复按钮；401 走登出路径，失败状态行报错）。
+- 测试：`tests/test_system_endpoint.py` +3（鉴权 / 备份完整性 + `/api/system` 反映 / 同秒后缀）、`tests/test_console_system_info.py` +1
+  （成功 / 失败 / 401 流程）与 markup 断言；全量 **Ran 1603 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
+  Playwright 走查预览（点击后状态行与 toast 显示文件名、卡片刷新为最新备份、按钮恢复、`/tmp/backups/` 生成对应文件）。
+- 截图：`docs/design/images/console-after-manual-backup-1440.png`。资源版本 `?v=console-redesign-57`。

@@ -13,6 +13,7 @@ import math
 import os
 import platform
 import re
+import sqlite3
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -2896,6 +2897,16 @@ def build_system_payload():
 async def system_info(_=Depends(verify_admin)):
     """系统与数据概况（设置弹窗「系统与数据」），管理员鉴权；不暴露路径与凭证。"""
     return await asyncio.to_thread(build_system_payload)
+
+
+@app.post("/api/system/backup")
+async def system_backup(_=Depends(verify_admin)):
+    """立即创建一份 SQLite 在线备份到 backups/proxy-manual-*.db；返回备份条目（不含路径）。"""
+    try:
+        entry = await asyncio.to_thread(db.create_db_backup)
+    except (OSError, sqlite3.Error) as exc:
+        raise HTTPException(status_code=500, detail="创建备份失败") from exc
+    return {"ok": True, "backup": entry}
 
 
 @app.get("/api/settings")
