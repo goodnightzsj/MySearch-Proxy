@@ -1914,3 +1914,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   预览（总览卡 `/api/search` 端点 chip 点击 → 弹层 `service=all` / `endpoint=/api/search` / `result=all`、hash 含
   `endpoint=%2Fapi%2Fsearch`、可见行端点一致、Esc 恢复 `#/overview`）。
 - 资源版本 `?v=console-redesign-76`。
+
+## 85. 第八十四轮（2026-12-29 清晨）：日志弹层失败原因单元格改为精确 `reason` 下钻
+
+- 前端：`renderUsageLogs` 失败原因单元格按钮改为 `drillUsageLogsScope('reason', <原因>)`（原为 `'q'` 关键字子串）；
+  `drillUsageLogsScope` 移除 `q` 分支、新增 `reason` 分支：设置 `usageLogsState.reason` 并同步 `#usage-logs-reason` 下拉
+  （保留其它筛选与页码重置；空白忽略）。与最近调用卡 / 失败原因 chip / 下拉 / 深链的精确原因口径一致。
+- 测试：`tests/test_console_usage_logs.py` 下钻断言更新（单元格 onclick 为 `'reason'`、请求含 `reason=rate_limited`、
+  `usageLogsState.reason` 与下拉同步、关键字 `q` 保持不变、无效值忽略、markup 断言）；全量 **Ran 1626 tests OK**；
+  `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 走查预览（720h 失败日志点击
+  `rate_limited` 单元格 → `usageLogsState.reason` 与下拉为 `rate_limited`、`q` 与搜索框保持空、请求与 hash 含
+  `reason=rate_limited`、可见行原因一致）。
+- 资源版本 `?v=console-redesign-77`。

@@ -5559,12 +5559,12 @@ function drillUsageLogsScope(kind, value) {
     const endpoint = String(value || '').trim();
     if (!endpoint) return;
     usageLogsState.endpoint = endpoint;
-  } else if (kind === 'q') {
-    const keyword = String(value || '').trim();
-    if (!keyword) return;
-    usageLogsState.q = keyword;
-    const input = document.getElementById('usage-logs-q');
-    if (input) input.value = keyword;
+  } else if (kind === 'reason') {
+    const reason = String(value || '').trim();
+    if (!reason) return;
+    usageLogsState.reason = reason;
+    const select = document.getElementById('usage-logs-reason');
+    if (select) select.value = reason;
   } else {
     return;
   }
@@ -5766,7 +5766,7 @@ function renderUsageLogs(payload) {
   const tableRows = rows.map((row) => {
     const ok = row.success === true || row.success === 1;
     const reason = row.failure_reason
-      ? `<button type="button" class="usage-logs-cell-link" title="按此失败原因筛选" onclick="drillUsageLogsScope('q', ${escapeHtml(JSON.stringify(String(row.failure_reason)))})">${escapeHtml(row.failure_reason)}</button>`
+      ? `<button type="button" class="usage-logs-cell-link" title="按此失败原因筛选" onclick="drillUsageLogsScope('reason', ${escapeHtml(JSON.stringify(String(row.failure_reason)))})">${escapeHtml(row.failure_reason)}</button>`
       : '—';
     const status = !ok && row.upstream_status !== null && row.upstream_status !== undefined
       ? `<span class="recent-usage-http">HTTP ${escapeHtml(row.upstream_status)}</span>`
