@@ -1739,3 +1739,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   30 秒 / 1 分钟 / 5 分钟；选 1 分钟后全部下拉同步、toast、localStorage；开启后改 5 分钟 toast 与标签更新；命令面板
   「开启自动刷新（每 5 分钟）」；刷新页面后间隔持久化）。
 - 资源版本 `?v=console-redesign-68`。
+
+## 72. 第七十一轮（2026-12-29 凌晨）：生产 QA v66（复制链接 / 失败原因筛选 / Token 失败日志 / 自动刷新间隔）
+
+- 生产 QA（`raw/prod_qa_r68.py`，v66）：184 状态（r67 的 176 态 + 失败原因下拉与选中 8 态 + Token 抽屉「查看失败日志」4 态；
+  部分视口若当前默认服务无失败原因则自适应跳过下拉选中态）→ 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+- 新增断言：4 处 `[data-auto-refresh-interval]` 下拉存在且选项 `30/60/300`；`setAutoRefreshInterval('60')` 后命令面板「自动刷新」
+  首项含「每 1 分钟」（随后恢复 30）；日志底栏 `#usage-logs-copy-link` 存在；`openUsageLogs({hours:720, result:'failed'})` 后
+  `#usage-logs-reason` 选项以空值开头，选首个非空原因后 `usageLogsState.reason` 与下拉值一致且可见行失败原因包含该值，重置后清空；
+  Token 抽屉存在「查看失败日志」按钮，点击后 `usageLogsState.tokenId` 为该 Token 且 `result=failed`；控制台冷深链带
+  `&reason=` 时（服务切为 `all` 以免与原因所在服务不匹配）还原 `reason` 与下拉值，hash 含 `reason=`。
+- 无代码改动；资源版本保持 `?v=console-redesign-68`。
