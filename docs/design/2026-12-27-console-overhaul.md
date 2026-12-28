@@ -1626,3 +1626,10 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；Playwright 走查预览（720h 失败行点击 `rate_limited`
   后 `q` 与输入框同步、请求带 `q=rate_limited&result=failed`、可见行原因一致、重置后清空）。
 - 资源版本 `?v=console-redesign-63`。
+
+## 64. 第六十三轮（2026-12-29 凌晨）：生产 QA v63（失败原因下钻）
+
+- 生产 QA（`raw/prod_qa_r63.py`，v63）：152 状态（r61 的 148 态 + 调用日志失败原因下钻 4 态 = 2 宽度 × 2 主题）
+  → 0 溢出、0 异常文本、0 pageerror、axe 0 违规。
+- 新增断言：失败日志列表存在 `.usage-logs-cell-link` 失败原因按钮、点击后 `usageLogsState.q` 与 `#usage-logs-q` 同步非空。
+- 无代码改动；资源版本保持 `?v=console-redesign-63`。
