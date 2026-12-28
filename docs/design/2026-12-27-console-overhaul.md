@@ -1822,3 +1822,29 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（总览卡 `/api/search` 端点点击 → 弹层 `service=all` / `endpoint=/api/search` / `result=all`、hash 含
   `endpoint=%2Fapi%2Fsearch`、可见行端点全部一致、Esc 恢复 `#/overview`）。
 - 资源版本 `?v=console-redesign-72`。
+
+## 79. 第七十八轮（2026-12-29 凌晨）：生产 QA v69 与窗口收尾（01:42–05:42）
+
+- 生产 QA（`raw/prod_qa_r78.py`，v69）：192 状态（v68 的 188 态 + 最近调用端点下钻 4 态 = 2 宽度 × 2 主题）→ 0 溢出、
+  0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。新增断言：所有最近调用卡（`[id^=recent-usage-]`）非空端点
+  单元格必须有 `.usage-logs-cell-link`，其 `onclick` 含卡片服务范围（总览 `all`）与 `endpoint:`；点击首个端点链接后
+  `usageLogsState.endpoint` 等于该端点、`result=all`、弹层可见，随后关闭。
+- 本窗口（2026-12-29 01:42–05:42）共十二轮（r66–r77，另本轮 docs）：全部提交 `main` 并推送；生产 revision 序列
+  `fac20bd → 3ded34c → 91e0c9c → 4c17d91 → 25f6abd → 9fb579a → c04aeea → 6fed156 → b549fee → 3e4d364`（r68 `0d46575`
+  与 r69 合并部署；r74 docs `94b4bf6` 为 docs-only，被 r75 镜像包含，未单独替换容器；各轮见 `raw/deploy-*.md`）。
+  r67、r69、r71 三次部署遇 `docker stop` 停滞约 13 分钟，脚本转后台自行完成；r72 首次 pull 6 次失败、稍后重试成功。
+- 交付：
+  - 调用日志深链 `#/logs?hours=&service=&result=&reason=&q=&sort=&page=&token_id=&endpoint=`（冷加载直达弹层、筛选 / 翻页 /
+    下钻 / 重置同步 hash、关闭或后退恢复工作台 / 接入台 hash、`/mysearch` 强制 `service=mysearch`）；
+  - 日志底栏「复制链接」`copyLogsLink()`（先同步 hash 再复制）；Token 详情抽屉「查看失败日志」；
+  - 调用日志失败原因精确筛选：`GET /api/usage/logs` 新增 `reason` 与 `reasons` 列表（当前 hours/service/token_id/endpoint
+    范围内非空失败原因及次数，最多 50），弹层「失败原因」下拉、重置与深链联动；
+  - 自动刷新间隔可选（30 秒 / 1 分钟 / 5 分钟，Live Status 下拉 + localStorage `mysearch_proxy_auto_refresh_interval`，切换
+    重启计时器，命令面板标签随间隔）；
+  - 「最近调用」卡端点单元格与失败原因单元格均可下钻调用日志（沿用卡片服务范围）；当前工作台 / 未知工作台的失败原因 chip
+    点击打开调用日志并预置 `result=failed` 与精确 `reason`；
+  - 设置「系统与数据」新增最近 5 个备份文件列表（`/api/system` `backups.items`）。
+  - 测试：全量 **Ran 1622 tests OK**；`ui_sweep.py` 150/150；生产 QA v65（176 态）、v66（184 态）、v67（188 态）、v68（188 态）、
+    v69（192 态）全部 0 问题 0 pageerror、axe 0 违规。
+- 最终状态：`main` = `3e4d364` + 本轮 docs，资源版本 `?v=console-redesign-72`；生产 `mysearch-stack` 运行 `:latest`
+  （revision 本轮 docs 提交，见 `raw/deploy-*.md`）、restart0。
