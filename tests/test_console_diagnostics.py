@@ -141,6 +141,26 @@ await loadRequestDiagnostics('exa');
 assert.equal(calls[0][1], '/api/diagnostics?service=exa&hours=1&limit=20&outcome=deadline');
 """)
 
+    def test_keyword_input_reaches_server_and_open_drawer_has_field(self) -> None:
+        self.run_console(r"""
+const calls = [];
+api = async (...args) => { calls.push(args); return payload(); };
+node('diagnostics-hours').value = '24';
+node('diagnostics-outcome').value = 'error';
+node('diagnostics-q').value = '  rate_limited  ';
+await loadRequestDiagnostics('exa');
+assert.equal(calls[0][1], '/api/diagnostics?service=exa&hours=24&limit=20&outcome=error&q=rate_limited');
+node('diagnostics-q').value = '   ';
+await loadRequestDiagnostics('exa');
+assert.equal(calls[1][1], '/api/diagnostics?service=exa&hours=24&limit=20&outcome=error', 'blank keyword is omitted');
+
+await openRequestDiagnostics();
+const body = node('detail-drawer-body').innerHTML;
+assert.ok(body.includes('id="diagnostics-q"'), 'drawer exposes keyword input');
+assert.ok(body.includes("event.key === 'Enter'"), 'Enter triggers reload');
+assert.ok(body.includes('关键字（tool / request_id / 失败原因）'));
+""")
+
     def test_open_reads_only_diagnostics_and_restores_focus(self) -> None:
         self.run_console(r"""
 const calls = [];

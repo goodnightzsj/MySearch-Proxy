@@ -113,6 +113,31 @@ class ProxyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
                                             headers={"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 400)
 
+    async def test_keyword_filter_matches_tool_request_id_and_failure_reason(self):
+        first = self.report()
+        first.update(request_id=uuid4().hex, tool="search", outcome="error", failure_reason="rate_limited")
+        second = self.report()
+        second.update(request_id=uuid4().hex, tool="extract_url", outcome="success", failure_reason="")
+        third = self.report()
+        third.update(request_id="deadbeefdeadbeefdeadbeefdeadbeef", tool="search", outcome="success", failure_reason="")
+        for report in (first, second, third):
+            response = await self.client.post("/api/mysearch/requests", json=report, headers=self.headers)
+            self.assertEqual(response.status_code, 200, response.text)
+        data = await self.diagnostics(service="exa", q="rate_limited")
+        self.assertEqual(data["q"], "rate_limited")
+        self.assertEqual([r["request_id"] for r in data["recent_requests"]], [first["request_id"]])
+        self.assertEqual(data["logical_requests"]["count"], 3, "keyword filter does not change window summaries")
+        data = await self.diagnostics(service="exa", q="extract")
+        self.assertEqual([r["request_id"] for r in data["recent_requests"]], [second["request_id"]])
+        data = await self.diagnostics(service="exa", q="DEADBEEF")
+        self.assertEqual([r["request_id"] for r in data["recent_requests"]], [third["request_id"]], "case-insensitive substring on request_id")
+        data = await self.diagnostics(service="exa", q="search")
+        self.assertEqual(len(data["recent_requests"]), 2, "matches tool name")
+        data = await self.diagnostics(service="exa", q="100%_nope")
+        self.assertEqual(data["recent_requests"], [], "LIKE wildcards are escaped")
+        data = await self.diagnostics(service="exa", q="")
+        self.assertEqual(len(data["recent_requests"]), 3)
+
     async def test_tavily_gateway_404_counts_both_physical_sends(self):
         server.db.set_setting("tavily_mode", "upstream")
         server.db.set_setting("tavily_upstream_base_url", "https://gateway.test")

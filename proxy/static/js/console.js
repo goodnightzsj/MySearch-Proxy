@@ -1407,7 +1407,7 @@ function renderRequestDiagnostics(payload) {
   const attempts = payload.recent_attempts || [];
   return [
     `<p class="hint">近 ${escapeHtml(fmtNum(payload.hours))} 小时 · 汇总从 ${escapeHtml(payload.since)}（UTC）起。明细最多 20 条；用量仅展示各条已报告值，不估算窗口总额。</p>`,
-    drawerSection('最近逻辑请求', `<p class="hint">结果筛选仅影响此列表，汇总和物理尝试按时间范围统计。</p>${requests.length ? requests.map(renderDiagnosticRequest).join('') : '<p class="hint">当前筛选暂无记录。</p>'}`),
+    drawerSection('最近逻辑请求', `<p class="hint">结果与关键字筛选仅影响此列表，汇总和物理尝试按时间范围统计。</p>${requests.length ? requests.map(renderDiagnosticRequest).join('') : '<p class="hint">当前筛选暂无记录。</p>'}`),
     renderDiagnosticSummary('逻辑请求', payload.logical_requests, '一次 MCP 工具调用计一次；成功包含空结果，降级单列。Provider 筛选保留请求整体耗时。'),
     renderDiagnosticSummary('物理尝试', payload.physical_attempts, '代理每次实际发送计一次，包括重试与回退；仅统计当前 Provider 范围。'),
     drawerSection('最近物理尝试', attempts.length ? `<ol class="drawer-section-body">${attempts.map(renderDiagnosticAttempt).join('')}</ol>` : '<p class="hint">当前范围暂无已记录的物理尝试。</p>'),
@@ -1424,7 +1424,8 @@ async function loadRequestDiagnostics(service) {
   try {
     const hours = document.getElementById('diagnostics-hours').value || '24';
     const outcome = document.getElementById('diagnostics-outcome').value || '';
-    const payload = await api('GET', `/api/diagnostics?service=${encodeURIComponent(service)}&hours=${encodeURIComponent(hours)}&limit=20${outcome ? `&outcome=${encodeURIComponent(outcome)}` : ''}`);
+    const keyword = (document.getElementById('diagnostics-q')?.value || '').trim();
+    const payload = await api('GET', `/api/diagnostics?service=${encodeURIComponent(service)}&hours=${encodeURIComponent(hours)}&limit=20${outcome ? `&outcome=${encodeURIComponent(outcome)}` : ''}${keyword ? `&q=${encodeURIComponent(keyword)}` : ''}`);
     if (generation !== diagnosticsLoadGeneration) return;
     content.innerHTML = renderRequestDiagnostics(payload);
     setStatus('diagnostics-status', '诊断已更新。');
@@ -1458,6 +1459,7 @@ async function openRequestDiagnostics() {
       <label for="diagnostics-outcome">逻辑请求结果<select id="diagnostics-outcome" onchange="loadRequestDiagnostics('${service}')">
         <option value="">全部结果</option><option value="success">成功 · success</option><option value="empty">空结果 · empty</option><option value="degraded">降级 · degraded</option><option value="unavailable">不可用 · unavailable</option><option value="error">失败 · error</option><option value="deadline">超时 · deadline</option><option value="cancelled">取消 · cancelled</option>
       </select></label>
+      <label for="diagnostics-q">关键字（tool / request_id / 失败原因）<input id="diagnostics-q" type="search" placeholder="回车筛选，如 search / rate_limited" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadRequestDiagnostics('${service}'); }"></label>
     </div><div id="diagnostics-status" class="settings-status" role="status" aria-live="polite" aria-atomic="true"></div><div id="diagnostics-content" class="drawer-section-body"></div>`,
     actionsHtml: `<button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics('${service}')">刷新诊断</button>`,
   });

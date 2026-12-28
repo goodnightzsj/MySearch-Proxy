@@ -206,12 +206,12 @@ DASHBOARD_BACKGROUND_SYNC_MIN_INTERVAL_SECONDS=45
 Firecrawl crawl 轮询的 `creditsUsed` 为作业累计快照，不作为单次请求用量求和；没有独立用量时显示未知。旧版本已保存的累计值不自动改写，诊断汇总不能代替账单。
 
 - `POST /api/mysearch/requests` 使用既有 `mysp-` token 上报终态；相同 token/request ID 的相同内容可重放，不同内容返回 409。
-- `GET /api/diagnostics` 需要管理员认证；支持 `service`、`hours=1..168`、`limit=1..100` 和 `outcome`。结果筛选在截取最近逻辑请求前执行，汇总和物理尝试仍按时间范围与 provider 统计。与原有 `/api/stats`、`usage_logs` 统计分开。
+- `GET /api/diagnostics` 需要管理员认证；支持 `service`、`hours=1..168`、`limit=1..100`、`outcome` 和 `q`（最长 100 字符，不区分大小写按字面子串匹配 tool / request_id / outcome / failure_reason）。结果与关键字筛选在截取最近逻辑请求前执行，汇总和物理尝试仍按时间范围与 provider 统计。与原有 `/api/stats`、`usage_logs` 统计分开。
 - 诊断表仅保存白名单字段，不保存 query、URL、正文或凭证。逻辑耗时不含上报等待；Proxy 物理尝试包含实际重试和 key 切换。历史上游未返回的费用无法补算，现有记录没有自动清理策略。
 
 设置加载失败时保持表单禁用并可重试；写入成功但刷新失败会明确提示，不诱导重复提交。密码变更和已有服务器会话恢复后清除浏览器中的旧明文密码。
 
-诊断抽屉可选择近 1 小时、24 小时或 7 天，并筛选超时或降级请求。请求摘要显示最慢已记录子阶段，排除覆盖整个请求的外层阶段；缺失或截断会明确标注，各阶段可能重叠，不能相加推算总耗时。
+诊断抽屉可选择近 1 小时、24 小时或 7 天，筛选逻辑请求结果，并按关键字（tool / request_id / 失败原因，回车生效）过滤最近逻辑请求列表。请求摘要显示最慢已记录子阶段，排除覆盖整个请求的外层阶段；缺失或截断会明确标注，各阶段可能重叠，不能相加推算总耗时。
 
 ## 部署
 
@@ -404,7 +404,7 @@ ADMIN_SESSION_MAX_AGE=2592000
 - `GET /api/overview`
   - 总览专用：全站 `trend`（60 天，含所有 service）、`hourly`（近 48 个 UTC 小时桶，前端取最近 24 小时）、`heatmap`（近 28 天 7×24 UTC 星期×小时桶，168 项 `{weekday, hour, success, failed, total}`，前端按本地时区重排）、`breakdown`（近 7 天按上游服务分组 `{hours, total, previous_total, items: [{service, success, failed, total, p50_ms, p95_ms}]}`，`social/search` 归 `social`，已知工作台固定顺序、未知 service 按调用量倒序，`previous_total` 为紧邻前 7 天调用总数，`p50_ms` / `p95_ms` 为该分组耗时分位数；`get_usage_breakdown(hours, token_ids=None)` 支持按 Token 过滤，空列表返回空结果）、`breakdown_endpoints`（近 7 天按端点分组 `{hours, total, previous_total, endpoint_count, items: [{endpoint, success, failed, total, p50_ms, p95_ms, other}]}`，按调用量倒序取前 5，其余合并为 `other: true` 一行）、`breakdown_tokens`（近 7 天按调用 Token 分组 `{hours, total, previous_total, token_count, items: [{token_id, token, service, success, failed, total, p50_ms, p95_ms, other}]}`，无名称显示 `#id`、未关联 token 为 `token=`）、跨工作台 `recent_usage`（近 7 天窗口聚合 + 最近 10 条）与近 7 天失败原因聚合 `failures`（`{hours, total, reasons: [{service, reason, count, last_at}]}`，`last_at` 为该组最近一次失败的 ISO UTC 时间）。
 - `GET /api/diagnostics`
-  - 当前工作台的请求诊断（逻辑请求 / 物理尝试 / 最近请求与失败原因）。
+  - 当前工作台的请求诊断（逻辑请求 / 物理尝试 / 最近请求与失败原因）；可选 `q` 关键字过滤最近逻辑请求（tool / request_id / outcome / failure_reason 字面子串，回显 `q`）。
 - `GET /api/usage/export.csv?days=7&service=`
   - 导出最近 `days`（1–90，UTC 日）usage_logs 明细 CSV（UTF-8 BOM，`Content-Disposition: attachment`）；`service` 取 `all`（默认）/ `tavily` / `firecrawl` / `exa` / `social`（= `mysearch` + `social/search`）/ `mysearch`（= token 属于 mysearch 通用 Token 的记录，与接入台最近调用同口径）；可选 `result`（`all` / `success` / `failed`）与 `q`（按字面子串匹配 endpoint 或 failure_reason，与 `/api/usage/logs` 同口径）。只含 id、时间、service、endpoint、success、latency_ms、failure_reason、upstream_status、token_id、token_name，不含任何凭证与请求内容；公式样式的文本单元格会前置 `'` 防注入。
 - `GET /api/usage/logs?hours=168&service=all&result=all&q=&sort=newest&page=1&page_size=50&token_id=&endpoint=`

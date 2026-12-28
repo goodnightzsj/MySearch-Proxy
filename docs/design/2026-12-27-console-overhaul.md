@@ -1579,3 +1579,19 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；Playwright 走查预览（/mysearch 默认 7 天零请求、
   30 天 scoped 请求并持久化、刷新恢复、7 天复用、24 小时、390 无溢出）。
 - 截图：`docs/design/images/console-after-mysearch-mix-hours-1440.png`。资源版本 `?v=console-redesign-60`。
+
+## 60. 第五十九轮（2026-12-29 凌晨）：请求诊断关键字筛选
+
+- 后端：`get_diagnostics(..., q="")` 在最近逻辑请求列表上追加关键字过滤（`t.tool` / `t.request_id` / `t.outcome` /
+  `t.failure_reason` 不区分大小写字面子串，复用 `_usage_logs_like_pattern` 转义 `%` / `_` / `\`；`recent_params`
+  改为复制而非原地 extend，避免 outcome 为空时污染 `request_params` 使 summarize 绑定数出错）；返回体回显 `q`；
+  `GET /api/diagnostics` 增 `q` 参数（trim 后截断 100 字符）。
+- 前端：诊断抽屉 `.drawer-grid` 增「关键字（tool / request_id / 失败原因）」输入 `#diagnostics-q`（回车触发
+  `loadRequestDiagnostics`）；`loadRequestDiagnostics` 读取并 trim，非空时追加 `&q=`；提示文案改为
+  「结果与关键字筛选仅影响此列表，汇总和物理尝试按时间范围统计。」
+- 测试：`tests/test_proxy_diagnostics.py` 新增 `test_keyword_filter_matches_tool_request_id_and_failure_reason`
+  （tool / request_id / failure_reason / 大小写 / 通配符转义 / 汇总不变 / 回显）；`tests/test_console_diagnostics.py`
+  新增 `test_keyword_input_reaches_server_and_open_drawer_has_field`；全量 **Ran 1612 tests OK**；
+  `ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；Playwright 走查预览（无关键字不带 q、
+  回车带 q、空白省略、提示文案、390 无溢出）。
+- 资源版本 `?v=console-redesign-61`。

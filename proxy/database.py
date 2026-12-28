@@ -1059,7 +1059,7 @@ def save_request_attempts(attempts):
         )
 
 
-def get_diagnostics(service="", limit=20, hours=24, outcome=""):
+def get_diagnostics(service="", limit=20, hours=24, outcome="", q=""):
     conn = get_conn()
     since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
     attempt_filter = "created_at >= ?"
@@ -1109,6 +1109,14 @@ def get_diagnostics(service="", limit=20, hours=24, outcome=""):
 
     recent_filter = request_filter + (" AND t.outcome = ?" if outcome else "")
     recent_params = [*request_params, outcome] if outcome else request_params
+    keyword = str(q or "").strip()
+    if keyword:
+        pattern = _usage_logs_like_pattern(keyword)
+        recent_filter += (
+            " AND (t.tool LIKE ? ESCAPE '\\' OR t.request_id LIKE ? ESCAPE '\\'"
+            " OR t.outcome LIKE ? ESCAPE '\\' OR t.failure_reason LIKE ? ESCAPE '\\')"
+        )
+        recent_params = [*recent_params, pattern, pattern, pattern, pattern]
     requests = []
     for row in conn.execute(
         f"SELECT t.* FROM tool_requests t WHERE {recent_filter} ORDER BY t.id DESC LIMIT ?",
@@ -1124,7 +1132,7 @@ def get_diagnostics(service="", limit=20, hours=24, outcome=""):
         record["attempts"] = record["attempts"][:1000]
         requests.append(record)
     return {
-        "hours": hours, "service": service or "mysearch", "since": since, "outcome": outcome,
+        "hours": hours, "service": service or "mysearch", "since": since, "outcome": outcome, "q": keyword,
         "logical_requests": summarize("tool_requests t", request_filter, request_params, logical=True),
         "physical_attempts": summarize("request_attempts", attempt_filter, attempt_params),
         "recent_requests": requests,

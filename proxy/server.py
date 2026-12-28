@@ -2623,6 +2623,7 @@ async def request_diagnostics(request: Request):
     service = request.query_params.get("service", "").strip().lower()
     service = {"mysearch": "", "social": "xai"}.get(service, service)
     outcome = request.query_params.get("outcome", "")
+    keyword = request.query_params.get("q", "").strip()[:100]
     try:
         limit = int(request.query_params.get("limit", "20"))
         hours = int(request.query_params.get("hours", "24"))
@@ -2630,7 +2631,7 @@ async def request_diagnostics(request: Request):
             raise ValueError("Invalid diagnostic window")
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid diagnostic query")
-    return await asyncio.to_thread(_diagnostic_db_call, db.get_diagnostics, service, limit, hours, outcome)
+    return await asyncio.to_thread(_diagnostic_db_call, db.get_diagnostics, service, limit, hours, outcome, keyword)
 
 @app.get("/", response_class=HTMLResponse)
 async def console(request: Request):
