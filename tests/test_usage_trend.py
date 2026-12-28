@@ -223,5 +223,77 @@ class UsageHourlyTests(unittest.TestCase):
         self.assertEqual(hourly[[item["hour"] for item in hourly].index(thirty)]["total"], 1)
 
 
+class UsageHeatmapTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self._tmpdir.name) / "proxy.db"
+        self._env = patch.dict(os.environ, {"MYSEARCH_PROXY_DB_PATH": str(self.db_path)})
+        self._env.start()
+        self.db = _load_database_module("test_database_usage_heatmap_module")
+        self.db.init_db()
+        self.now = datetime.now(timezone.utc)
+
+    def tearDown(self) -> None:
+        self._env.stop()
+        self._tmpdir.cleanup()
+
+    def _log(self, conn, service, success, when, token_id=None, endpoint="/x"):
+        conn.execute(
+            "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at)"
+            " VALUES (?,?,?,?,?,?)",
+            (service, token_id, endpoint, success, 10, when.strftime("%Y-%m-%d %H:%M:%S")),
+        )
+
+    def test_heatmap_is_zero_filled_168_cells_with_weekday_hour_mapping(self) -> None:
+        conn = self.db.get_conn()
+        recent = self.now - timedelta(hours=2)
+        in_window = self.now - timedelta(days=27)
+        out_window = self.now - timedelta(days=29)
+        self._log(conn, "tavily", 1, recent)
+        self._log(conn, "tavily", 0, recent)
+        self._log(conn, "tavily", 1, in_window)
+        self._log(conn, "tavily", 1, out_window)
+        conn.commit()
+        heatmap = self.db.get_usage_heatmap(days=28, service="tavily")
+        self.assertEqual(len(heatmap), 168)
+        self.assertEqual([item["weekday"] * 24 + item["hour"] for item in heatmap], list(range(168)))
+        recent_slot = heatmap[recent.weekday() * 24 + recent.hour]
+        self.assertEqual(recent_slot, {
+            "weekday": recent.weekday(), "hour": recent.hour, "success": 1, "failed": 1, "total": 2,
+        })
+        self.assertEqual(heatmap[in_window.weekday() * 24 + in_window.hour]["total"], 1)
+        self.assertEqual(sum(item["total"] for item in heatmap), 3)  # 29 天前那条在窗口外
+        for item in heatmap:
+            self.assertEqual(item["total"], item["success"] + item["failed"])
+
+    def test_heatmap_filters_match_trend_semantics(self) -> None:
+        conn = self.db.get_conn()
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('tavily','tok-a','A')")
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('mysearch','tok-b','B')")
+        conn.commit()
+        ids = [row["id"] for row in conn.execute("SELECT id FROM tokens ORDER BY id")]
+        self._log(conn, "tavily", 1, self.now, token_id=ids[0], endpoint="search")
+        self._log(conn, "firecrawl", 1, self.now, token_id=ids[0], endpoint="search")
+        self._log(conn, "mysearch", 1, self.now, token_id=ids[1], endpoint="social/search")
+        self._log(conn, "mysearch", 1, self.now, token_id=ids[1], endpoint="/api/search")
+        conn.commit()
+        self.assertEqual(sum(i["total"] for i in self.db.get_usage_heatmap(days=28, service="tavily")), 1)
+        # mysearch 与 get_usage_trend 一致：不按 service 过滤，统计窗口内全部记录
+        self.assertEqual(sum(i["total"] for i in self.db.get_usage_heatmap(days=28, service="mysearch")), 4)
+        social = self.db.get_usage_heatmap(days=28, service="mysearch", exact_service=True, endpoint="social/search")
+        self.assertEqual(sum(i["total"] for i in social), 1)
+        by_token = self.db.get_usage_heatmap(days=28, token_ids=[ids[1]])
+        self.assertEqual(sum(i["total"] for i in by_token), 2)
+        empty = self.db.get_usage_heatmap(days=28, token_ids=[])
+        self.assertEqual(len(empty), 168)
+        self.assertTrue(all(i["total"] == 0 for i in empty))
+        with self.assertRaises(ValueError):
+            self.db.get_usage_heatmap(days=28, service="nope", exact_service=True)
+
+    def test_days_are_clamped(self) -> None:
+        self.assertEqual(len(self.db.get_usage_heatmap(days=0)), 168)
+        self.assertEqual(len(self.db.get_usage_heatmap(days=500)), 168)
+
+
 if __name__ == "__main__":
     unittest.main()

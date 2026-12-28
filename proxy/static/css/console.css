@@ -28,6 +28,11 @@
   --info: #1f4f9e;
   --chart-ok: #0f7d5a;
   --chart-fail: #c23c2c;
+  --heat-0: rgba(42, 48, 56, 0.07);
+  --heat-1: rgba(15, 125, 90, 0.2);
+  --heat-2: rgba(15, 125, 90, 0.42);
+  --heat-3: rgba(15, 125, 90, 0.68);
+  --heat-4: rgba(15, 125, 90, 0.92);
   --scrollbar-track: rgba(90, 80, 60, 0.1);
   --scrollbar-thumb: rgba(42, 48, 56, 0.34);
   --scrollbar-thumb-hover: rgba(27, 30, 35, 0.56);
@@ -70,6 +75,11 @@ body.theme-dark {
   --info: #7fa8ee;
   --chart-ok: #2fb878;
   --chart-fail: #bf3a2a;
+  --heat-0: rgba(226, 219, 203, 0.07);
+  --heat-1: rgba(47, 184, 120, 0.24);
+  --heat-2: rgba(47, 184, 120, 0.46);
+  --heat-3: rgba(47, 184, 120, 0.7);
+  --heat-4: rgba(47, 184, 120, 0.94);
   --scrollbar-track: rgba(226, 219, 203, 0.1);
   --scrollbar-thumb: rgba(226, 219, 203, 0.26);
   --scrollbar-thumb-hover: rgba(239, 234, 224, 0.42);
@@ -1969,6 +1979,133 @@ button.hero-focus-stamp:disabled {
 
 .trend-table tr:last-child td {
   border-bottom: 0;
+}
+
+/* ── 近 28 天活跃度热力图（星期 × 小时，单色顺序色阶） ───────────── */
+.usage-heatmap-shell:empty {
+  display: none;
+}
+
+.usage-heatmap-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 16px;
+}
+
+.usage-heatmap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.usage-heatmap-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.usage-heatmap-copy .service-brief-note {
+  align-self: flex-start;
+}
+
+.usage-heatmap-copy h3 {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.usage-heatmap-copy .desc {
+  margin: 0;
+  max-width: 64ch;
+}
+
+.usage-heatmap-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.usage-heatmap-summary b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.heat-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.heat-swatch.is-l0,
+.heat-cell.is-l0 { background: var(--heat-0); }
+.heat-swatch.is-l1,
+.heat-cell.is-l1 { background: var(--heat-1); }
+.heat-swatch.is-l2,
+.heat-cell.is-l2 { background: var(--heat-2); }
+.heat-swatch.is-l3,
+.heat-cell.is-l3 { background: var(--heat-3); }
+.heat-swatch.is-l4,
+.heat-cell.is-l4 { background: var(--heat-4); }
+
+.heat-grid {
+  display: grid;
+  grid-template-columns: 34px repeat(24, minmax(0, 1fr));
+  grid-auto-rows: 22px;
+  gap: 3px;
+  align-items: stretch;
+}
+
+.heat-day {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.heat-cell {
+  border-radius: 3px;
+  min-width: 0;
+  cursor: default;
+}
+
+.heat-cell:hover {
+  outline: 1px solid var(--border-strong);
+  outline-offset: 1px;
+}
+
+.heat-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.heat-xaxis {
+  display: grid;
+  grid-template-columns: 34px repeat(24, minmax(0, 1fr));
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-axis-label {
+  white-space: nowrap;
 }
 
 /* ── 系统总览工作台 ───────────────────────────────────────────────── */
@@ -5131,6 +5268,50 @@ body.theme-dark .shortcut-help {
   .shortcut-list dd {
     text-align: left;
   }
+
+  .usage-trend-card,
+  .usage-heatmap-card {
+    padding: 16px;
+  }
+  .usage-heatmap-head {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .heat-grid {
+    grid-template-columns: 26px repeat(24, minmax(0, 1fr));
+    grid-auto-rows: 14px;
+    gap: 2px;
+  }
+  .heat-day,
+  .heat-xaxis {
+    font-size: 10px;
+  }
+  .heat-xaxis {
+    grid-template-columns: 26px repeat(24, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .usage-trend-head {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .trend-plot {
+    height: 104px;
+  }
+  .trend-yaxis {
+    min-width: 24px;
+    font-size: 10px;
+  }
+  .trend-xaxis {
+    margin-left: 32px;
+    font-size: 10px;
+  }
+  .usage-trend-summary {
+    gap: 4px 14px;
+    font-size: 12px;
+  }
+  .trend-columns {
+    gap: 2px;
+  }
 }
 
 /* Adapt to the workspace width, including tablet windows with the provider rail. */
@@ -5183,31 +5364,6 @@ body.theme-dark .shortcut-help {
   .keys-table .key-quota-cell { text-align: left; }
   .keys-table .key-actions-cell { align-self: end; }
 
-  .usage-trend-card {
-    padding: 16px;
-  }
-  .usage-trend-head {
-    flex-direction: column;
-    gap: 8px;
-  }
-  .trend-plot {
-    height: 104px;
-  }
-  .trend-yaxis {
-    min-width: 24px;
-    font-size: 10px;
-  }
-  .trend-xaxis {
-    margin-left: 32px;
-    font-size: 10px;
-  }
-  .usage-trend-summary {
-    gap: 4px 14px;
-    font-size: 12px;
-  }
-  .trend-columns {
-    gap: 2px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

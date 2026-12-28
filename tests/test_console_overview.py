@@ -151,7 +151,7 @@ latestOverview = {
 """
         self.run_console(
             SIGNAL_FUNCTIONS + (
-                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "formatTrendDate", "niceTrendMax",
+                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "formatTrendDate", "niceTrendMax",
                 "renderRecentUsage", "formatUsageWindow", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""
@@ -254,7 +254,7 @@ latestOverview = {
 """
         self.run_console(
             SIGNAL_FUNCTIONS + (
-                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
+                "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
                 "renderRecentUsage", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""

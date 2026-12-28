@@ -1235,6 +1235,61 @@ def get_usage_hourly(hours=24, service=None, token_ids=None, exact_service=False
     return result
 
 
+def get_usage_heatmap(days=28, service=None, token_ids=None, exact_service=False, endpoint=None):
+    """最近 days 天（UTC，含今天）按星期（0=周一 … 6=周日）与小时的调用分布。
+
+    返回长度 168 的列表，索引 = weekday * 24 + hour，每项为
+    {"weekday", "hour", "success", "failed", "total"}，按 weekday/hour 升序；缺失格补零。
+    过滤语义与 get_usage_trend 一致：service="mysearch" 不按 service 过滤；
+    exact_service=True 时严格按 service 过滤，endpoint 可选再按端点精确过滤；
+    传入 token_ids 时只统计这些 token 的记录（空列表返回全零，不查库）。
+    """
+    days = max(1, min(int(days), 90))
+    start = (datetime.now(timezone.utc).date() - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    by_slot = {}
+    ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
+    if ids != []:
+        filters = ["created_at >= ?"]
+        params = [start]
+        if ids is not None:
+            filters.append("token_id IN (" + ",".join("?" * len(ids)) + ")")
+            params.extend(ids)
+        elif service and (exact_service or service != "mysearch"):
+            filters.append("service = ?")
+            params.append(normalize_token_service(service) if exact_service else normalize_service(service))
+        if endpoint:
+            filters.append("endpoint = ?")
+            params.append(endpoint)
+        conn = get_conn()
+        rows = conn.execute(
+            "SELECT strftime('%w', created_at) AS dow,"
+            " CAST(strftime('%H', created_at) AS INTEGER) AS hour,"
+            " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS success,"
+            " COUNT(*) AS total"
+            " FROM usage_logs WHERE " + " AND ".join(filters) +
+            " GROUP BY dow, hour",
+            params,
+        ).fetchall()
+        for row in rows:
+            # SQLite strftime('%w')：0=周日 … 6=周六；统一转成 0=周一 … 6=周日。
+            weekday = (int(row["dow"]) + 6) % 7
+            success = int(row["success"] or 0)
+            total = int(row["total"] or 0)
+            by_slot[(weekday, int(row["hour"]))] = (success, total - success)
+    result = []
+    for weekday in range(7):
+        for hour in range(24):
+            success, failed = by_slot.get((weekday, hour), (0, 0))
+            result.append({
+                "weekday": weekday,
+                "hour": hour,
+                "success": success,
+                "failed": failed,
+                "total": success + failed,
+            })
+    return result
+
+
 def _percentile(values, fraction):
     """最近秩（nearest-rank）分位数；空列表返回 None。values 需已升序。"""
     if not values:

@@ -338,7 +338,7 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 
 控制台以「工作台」组织：左侧是工作台导航（总览 / Tavily / Exa / Firecrawl / Social / X），右侧一次只展开当前工作台：
 
-- 总览：有告警时标签页标题显示 `(N) MySearch Proxy Console`；跨工作台状态提醒、近 7 天失败原因、各工作台卡片（含近 14 天用量 sparkline）、全站用量趋势（7 / 14 / 30 天，带上一周期环比与「上期」空心柱对照，数据表在有空心柱时追加「上期」列；同一开关可切「24 小时」按本地时区小时看，带「较前 24 小时」环比）、跨工作台最近调用（窗口聚合 + 最近 10 条）与 MySearch 接入条
+- 总览：有告警时标签页标题显示 `(N) MySearch Proxy Console`；跨工作台状态提醒、近 7 天失败原因、各工作台卡片（含近 14 天用量 sparkline）、全站用量趋势（7 / 14 / 30 天，带上一周期环比与「上期」空心柱对照，数据表在有空心柱时追加「上期」列；同一开关可切「24 小时」按本地时区小时看，带「较前 24 小时」环比）、近 28 天活跃度热力图（7 天 × 24 小时、本地时区、色阶与最活跃时段，方向键可逐格查看）、跨工作台最近调用（窗口聚合 + 最近 10 条）与 MySearch 接入条
 - Provider 工作台（Tavily / Exa / Firecrawl）：概览、Token、API Key 三个分区，概览里含用量趋势（7 / 14 / 30 天或 24 小时）与最近调用（近 7 天汇总 + p50 / p95 耗时 + 最近 10 条，卡片头可直达请求诊断）
 - Social / X：状态（含 Social 用量趋势与最近调用）与接线两个分区
 - 命令面板：`⌘K` / `Ctrl+K` 或导航栏「搜索」按钮打开，可切换工作台与分区、执行刷新 / 主题 / 设置（含 Tavily / Social 独立设置入口）/ 请求诊断 / 复制当前视图链接，并按名称直达 Token 与 API Key 详情；空查询时最近执行过的命令（最多 5 个，localStorage `mysearch_proxy_palette_recent`）以「最近使用」分组置顶
@@ -396,7 +396,7 @@ ADMIN_SESSION_MAX_AGE=2592000
 - `GET /api/stats`
   - 顶层键固定为 `services` / `social` / `mysearch` / `meta`；各工作台 payload 含 `trend`（60 天 UTC 日用量）、`hourly`（近 48 个 UTC 小时桶，每桶 `{hour, success, failed, total}`；前端显示最近 24 小时并用紧邻前 24 小时算「较前 24 小时」环比）与 `recent_usage`（近 7 天汇总 + 最近 10 条，不含凭证）。
 - `GET /api/overview`
-  - 总览专用：全站 `trend`（60 天，含所有 service）、`hourly`（近 48 个 UTC 小时桶，前端取最近 24 小时）、跨工作台 `recent_usage`（近 7 天窗口聚合 + 最近 10 条）与近 7 天失败原因聚合 `failures`（`{hours, total, reasons: [{service, reason, count}]}`）。
+  - 总览专用：全站 `trend`（60 天，含所有 service）、`hourly`（近 48 个 UTC 小时桶，前端取最近 24 小时）、`heatmap`（近 28 天 7×24 UTC 星期×小时桶，168 项 `{weekday, hour, success, failed, total}`，前端按本地时区重排）、跨工作台 `recent_usage`（近 7 天窗口聚合 + 最近 10 条）与近 7 天失败原因聚合 `failures`（`{hours, total, reasons: [{service, reason, count}]}`）。
 - `GET /api/diagnostics`
   - 当前工作台的请求诊断（逻辑请求 / 物理尝试 / 最近请求与失败原因）。
 - `GET /api/usage/export.csv?days=7&service=`

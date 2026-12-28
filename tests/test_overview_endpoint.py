@@ -79,7 +79,7 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         response = await self.get_overview({"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 200)
         payload = response.json()
-        self.assertEqual(set(payload), {"trend", "hourly", "recent_usage", "failures"})
+        self.assertEqual(set(payload), {"trend", "hourly", "heatmap", "recent_usage", "failures"})
         trend = payload["trend"]
         self.assertEqual(len(trend), server.USAGE_TREND_DAYS)
         dates = [item["date"] for item in trend]
@@ -97,6 +97,13 @@ class OverviewEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(hours[-1], self.now.strftime("%Y-%m-%dT%H:00Z"))
         self.assertEqual(hourly[-1], {"hour": hours[-1], "success": 3, "failed": 2, "total": 5})
         self.assertEqual(sum(item["total"] for item in hourly), 5, "only calls inside the last 24 hours")
+        heatmap = payload["heatmap"]
+        self.assertEqual(len(heatmap), 168)
+        slot = heatmap[self.now.weekday() * 24 + self.now.hour]
+        self.assertEqual(slot, {
+            "weekday": self.now.weekday(), "hour": self.now.hour, "success": 3, "failed": 2, "total": 5,
+        })
+        self.assertEqual(sum(item["total"] for item in heatmap), 8, "excludes the 70-day-old row")
         recent = payload["recent_usage"]
         self.assertEqual(recent["hours"], server.RECENT_USAGE_HOURS)
         self.assertEqual(len(recent["rows"]), 7, "only calls inside the 7-day window, across all services")

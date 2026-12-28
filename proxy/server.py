@@ -485,6 +485,8 @@ USAGE_TREND_DAYS = 60
 # 控制台「用量趋势」卡的「24 小时」视图：一次取 48 个 UTC 小时桶，前端显示最近 24 小时，
 # 并用紧邻的前 24 小时算「较前 24 小时」环比。
 USAGE_HOURLY_HOURS = 48
+# 控制台总览「活跃度热力图」：近 28 天的 7×24（UTC 星期 × 小时）分布，前端换算成本地时区。
+USAGE_HEATMAP_DAYS = 28
 # 控制台「最近调用」卡：近 7 天、最多 10 条本地 usage_logs。
 RECENT_USAGE_HOURS = 168
 RECENT_USAGE_LIMIT = 10
@@ -2695,13 +2697,14 @@ async def stats(request: Request, _=Depends(verify_admin)):
 
 @app.get("/api/overview")
 async def overview(_=Depends(verify_admin)):
-    """全站每日与近 24 小时用量趋势、跨工作台最近调用与近 7 天失败原因分布（全部 service，含记在 mysearch 下的 Social 搜索）。
+    """全站每日 / 近 24 小时用量趋势、近 28 天活跃度热力图、跨工作台最近调用与近 7 天失败原因分布（全部 service，含记在 mysearch 下的 Social 搜索）。
 
     独立于 /api/stats：/api/stats 的顶层键集合是既有契约（见 tests/test_scoped_stats.py）。
     """
     return {
         "trend": db.get_usage_trend(days=USAGE_TREND_DAYS),
         "hourly": db.get_usage_hourly(hours=USAGE_HOURLY_HOURS),
+        "heatmap": db.get_usage_heatmap(days=USAGE_HEATMAP_DAYS),
         "recent_usage": db.get_recent_usage_logs(limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS),
         "failures": db.get_usage_failures(hours=USAGE_FAILURE_HOURS, limit=USAGE_FAILURE_LIMIT),
     }

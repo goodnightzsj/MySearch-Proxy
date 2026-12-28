@@ -3565,6 +3565,7 @@ function renderServiceShells() {
         <div class="overview-failures" id="overview-failures"></div>
         <div class="overview-grid" id="overview-grid"></div>
         <div id="trend-overview" class="usage-trend-shell"></div>
+        <div id="heatmap-overview" class="usage-heatmap-shell"></div>
         <div id="recent-usage-overview" class="recent-usage-shell"></div>
         <div id="overview-access"></div>
       </div>
@@ -4079,6 +4080,7 @@ function renderSystemOverview(services = latestServices, social = latestSocial, 
   }
 
   renderUsageTrend('overview', latestOverview);
+  renderUsageHeatmap(latestOverview);
   renderRecentUsage('overview', latestOverview?.recent_usage);
 
   const live = document.getElementById('overview-live-meta');
@@ -4443,7 +4445,7 @@ function niceTrendMax(value) {
 }
 
 function showTrendTip(column) {
-  const card = column?.closest?.('.usage-trend-card');
+  const card = column?.closest?.('.usage-trend-card, .usage-heatmap-card');
   const tip = card?.querySelector?.('.trend-tip');
   if (!card || !tip) return;
   tip.textContent = column.getAttribute('data-tip') || '';
@@ -4460,9 +4462,116 @@ function showTrendTip(column) {
 }
 
 function hideTrendTip(column) {
-  const card = column?.closest?.('.usage-trend-card');
+  const card = column?.closest?.('.usage-trend-card, .usage-heatmap-card');
   const tip = card?.querySelector?.('.trend-tip');
   if (tip) tip.hidden = true;
+}
+
+function getLocalHeatmapCells(cells) {
+  const offsetMinutes = -new Date().getTimezoneOffset();
+  const grid = Array.from({ length: 168 }, () => ({ success: 0, failed: 0, total: 0 }));
+  (Array.isArray(cells) ? cells : []).forEach((cell) => {
+    const weekday = Number(cell?.weekday);
+    const hour = Number(cell?.hour);
+    if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) return;
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) return;
+    const success = Math.max(0, Number(cell?.success) || 0);
+    const failed = Math.max(0, Number(cell?.failed) || 0);
+    const localMinutes = hour * 60 + offsetMinutes;
+    const dayShift = Math.floor(localMinutes / 1440);
+    const localHour = Math.floor((((localMinutes % 1440) + 1440) % 1440) / 60);
+    const localWeekday = (weekday + dayShift + 7) % 7;
+    const slot = grid[localWeekday * 24 + localHour];
+    slot.success += success;
+    slot.failed += failed;
+    slot.total += success + failed;
+  });
+  return grid;
+}
+
+function renderUsageHeatmap(payload) {
+  const container = document.getElementById('heatmap-overview');
+  if (!container) return;
+  const raw = Array.isArray(payload?.heatmap) ? payload.heatmap : [];
+  if (!raw.length) {
+    container.innerHTML = '';
+    return;
+  }
+  const grid = getLocalHeatmapCells(raw);
+  const total = grid.reduce((sum, cell) => sum + cell.total, 0);
+  const dayLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  if (!total) {
+    container.innerHTML = `
+      <section class="subcard usage-heatmap-card" aria-labelledby="heatmap-title-overview">
+        <div class="usage-heatmap-head">
+          <div class="usage-heatmap-copy">
+            <div class="service-brief-note">Activity Heatmap</div>
+            <h3 id="heatmap-title-overview">近 28 天活跃度</h3>
+            <p class="desc">按本地时区的星期与小时汇总全站调用；产生调用后会以 7 × 24 热力图展示活跃时段。</p>
+          </div>
+        </div>
+        <div class="trend-empty">近 28 天暂无调用记录。</div>
+      </section>`;
+    return;
+  }
+  const peakIndex = grid.reduce((bestIndex, cell, index) => (cell.total > grid[bestIndex].total ? index : bestIndex), 0);
+  const peak = grid[peakIndex];
+  const peakLabel = `${dayLabels[Math.floor(peakIndex / 24)]} ${String(peakIndex % 24).padStart(2, '0')}:00`;
+  const rows = dayLabels.map((dayLabel, weekday) => {
+    const cells = grid.slice(weekday * 24, weekday * 24 + 24).map((cell, hour) => {
+      const index = weekday * 24 + hour;
+      const level = cell.total > 0 ? Math.max(1, Math.min(4, Math.ceil((cell.total / peak.total) * 4))) : 0;
+      const hourLabel = `${String(hour).padStart(2, '0')}:00`;
+      const label = `${dayLabel} ${hourLabel}：共 ${fmtNum(cell.total)} 次（成功 ${fmtNum(cell.success)}，失败 ${fmtNum(cell.failed)}）`;
+      const tip = `${dayLabel} ${hourLabel} · 共 ${fmtNum(cell.total)} 次 · 成功 ${fmtNum(cell.success)} · 失败 ${fmtNum(cell.failed)}`;
+      return `<div class="heat-cell is-l${level}" tabindex="${index === 0 ? '0' : '-1'}" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}" onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)"></div>`;
+    }).join('');
+    return `<span class="heat-day" aria-hidden="true">${dayLabel}</span>${cells}`;
+  }).join('');
+  const xaxis = [0, 6, 12, 18].map((hour) => `<span class="heat-axis-label" style="grid-column: ${hour + 2}" aria-hidden="true">${String(hour).padStart(2, '0')}:00</span>`).join('');
+  container.innerHTML = `
+    <section class="subcard usage-heatmap-card" aria-labelledby="heatmap-title-overview">
+      <div class="usage-heatmap-head">
+        <div class="usage-heatmap-copy">
+          <div class="service-brief-note">Activity Heatmap</div>
+          <h3 id="heatmap-title-overview">近 28 天活跃度</h3>
+          <p class="desc">按本地时区的星期与小时汇总全站调用；颜色越深调用越多，悬停或用方向键查看每格明细。</p>
+        </div>
+        <div class="heat-legend" aria-hidden="true"><span>少</span>${[0, 1, 2, 3, 4].map((level) => `<i class="heat-swatch is-l${level}"></i>`).join('')}<span>多</span></div>
+      </div>
+      <div class="usage-heatmap-summary">
+        <span>28 天合计 <b>${fmtNum(total)}</b> 次</span>
+        <span>最活跃时段 <b>${peakLabel}</b>（${fmtNum(peak.total)} 次）</span>
+      </div>
+      <div class="heat-grid" role="group" aria-label="近 28 天按星期与小时的调用热力图" onkeydown="handleHeatmapKey(event)">${rows}</div>
+      <div class="heat-xaxis" aria-hidden="true">${xaxis}</div>
+      <div class="trend-tip" role="tooltip" hidden></div>
+    </section>`;
+}
+
+function handleHeatmapKey(event) {
+  const key = event.key;
+  const isHorizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+  const isVertical = key === 'ArrowUp' || key === 'ArrowDown';
+  if (!isHorizontal && !isVertical && key !== 'Home' && key !== 'End') return false;
+  const grid = event.target?.closest?.('.heat-grid');
+  if (!grid) return false;
+  const cells = Array.from(grid.querySelectorAll('.heat-cell'));
+  const index = cells.indexOf(event.target);
+  if (index === -1) return false;
+  event.preventDefault();
+  let target = index;
+  if (key === 'Home') target = Math.floor(index / 24) * 24;
+  else if (key === 'End') target = Math.floor(index / 24) * 24 + 23;
+  else if (key === 'ArrowLeft') target = (index - 1 + cells.length) % cells.length;
+  else if (key === 'ArrowRight') target = (index + 1) % cells.length;
+  else if (key === 'ArrowUp') target = (index - 24 + cells.length) % cells.length;
+  else target = (index + 24) % cells.length;
+  cells.forEach((cell, cellIndex) => {
+    cell.tabIndex = cellIndex === target ? 0 : -1;
+  });
+  cells[target].focus();
+  return true;
 }
 
 function formatTrendHour(hourIso) {

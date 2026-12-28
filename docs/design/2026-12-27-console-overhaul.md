@@ -157,10 +157,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 命令面板「最近使用」（第十六轮）：`images/console-after-palette-recent-1440.png`
 - 趋势「上期」空心柱对照（第十七轮）：`images/console-after-trend-ghost-1440.png`、`images/console-after-trend-ghost-dark.png`
 - 趋势数据表「上期」列（第十八轮）：`images/console-after-trend-table-prev-1440.png`
+- 近 28 天活跃度热力图（第十九轮）：`images/console-after-heatmap-1440.png`、`images/console-after-heatmap-dark.png`、
+  `images/console-after-heatmap-mobile-390.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,525 项全部通过（第十八轮后；见
+- `python -m unittest discover -s tests`：1,533 项全部通过（第十九轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -762,3 +764,40 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（标题 `(1) MySearch Proxy Console`、展开数据表见「时间/成功/失败/合计/上期」5 列）。
 - 截图：`images/console-after-trend-table-prev-1440.png`。
 - 资源版本 `?v=console-redesign-23`。
+
+
+## 21. 第十九轮（2026-12-28 下午）：近 28 天活跃度热力图 + 移动端规则归位
+
+### 21.1 后端
+
+- `db.get_usage_heatmap(days=28, service=None, token_ids=None, exact_service=False, endpoint=None)`：
+  最近 days 天（UTC，含今天）按星期（0=周一 … 6=周日）与小时的分布，返回长度 168 的列表
+  （索引 = weekday*24 + hour，每项 `{weekday, hour, success, failed, total}`，缺失格补零）；
+  SQLite `strftime('%w')`（0=周日）转成 0=周一；过滤语义与 `get_usage_trend` 一致；days 夹取 1–90。
+- `USAGE_HEATMAP_DAYS = 28`；`/api/overview` 新增 `heatmap` 字段（其余 payload 不变）。
+
+### 21.2 前端
+
+- 总览新增 `#heatmap-overview` 容器与 `renderUsageHeatmap(latestOverview)`：`getLocalHeatmapCells` 把 UTC 星期×小时桶换算成
+  本地时区（按 `getTimezoneOffset()` 分钟级平移，支持半小时时区与跨日/跨周回绕）；
+  7 行（周一…周日）× 24 列（0–23 时）热力格 `.heat-cell`，按峰值分 4 档单色顺序色阶（`--heat-0..4`，浅/深两套），
+  图例「少 → 多」、摘要「28 天合计 N 次 · 最活跃时段 周X HH:00（N 次）」、x 轴 00:00/06:00/12:00/18:00；
+  每格 `role="img"` + `aria-label`（星期 小时：共 N 次（成功 X，失败 Y））与 tooltip（复用 `.trend-tip`，`showTrendTip`/`hideTrendTip`
+  的 card 选择器扩为 `.usage-trend-card, .usage-heatmap-card`）；roving tabindex + `handleHeatmapKey`
+  （←→ 横向 ±1、↑↓ 纵向 ±24、Home/End 行首尾，边界回绕）；空态「近 28 天暂无调用记录」，无 `heatmap` 字段清空容器。
+- 移动端规则修复：原先 `.usage-trend-card` / `.usage-trend-head` / `.trend-plot` 等「移动端」规则位于
+  `@container key-list (max-width: 800px)`（只作用于 `.keys-table-wrap` 内）而从未在 ≤720px 生效；
+  本轮把趋势卡与热力图的移动端规则一并移入 `@media (max-width: 720px)`（趋势卡 padding 16、头部纵向、plot 104px、
+  columns gap 2px、summary 12px；热力格 14px 行高、26px 日标签列、2px 间距），并加回归测试锁住块归属。
+
+### 21.3 测试与验证
+
+- 新增 `tests/test_console_heatmap.py`（5 项：UTC / Asia/Shanghai / Asia/Kolkata 本地换算与非法输入容错；
+  168 格、4 档 level、摘要、峰值、aria-label、tooltip、空态与清空；键盘导航；模板/CSS 契约；移动端规则位于 720 媒体块）；
+  `tests/test_usage_trend.py` 新增 `UsageHeatmapTests` 3 项；`tests/test_overview_endpoint.py` 断言 payload 键含 `heatmap`、
+  168 格与当前格计数、28 天窗口外排除。
+- 全量 **Ran 1533 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150
+  （overviewBlocks 纳入 `.usage-heatmap-card`）；axe-core 0 违规；Playwright 走查预览 1440 浅/深、390 宽
+  （168 格、level 分布、tooltip、键盘 ←→↑↓/Home/End、移动端计算样式生效、无横向溢出）。
+- 截图：`images/console-after-heatmap-1440.png`、`images/console-after-heatmap-dark.png`、`images/console-after-heatmap-mobile-390.png`。
+- 资源版本 `?v=console-redesign-25`。
