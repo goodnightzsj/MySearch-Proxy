@@ -2721,7 +2721,7 @@ async def overview(_=Depends(verify_admin)):
 
 USAGE_EXPORT_DAYS_DEFAULT = 7
 USAGE_EXPORT_MAX_ROWS = 50000
-USAGE_EXPORT_SERVICES = ("", "all", "tavily", "firecrawl", "exa", "social")
+USAGE_EXPORT_SERVICES = ("", "all", "tavily", "firecrawl", "exa", "social", "mysearch")
 
 
 def _csv_cell(value):

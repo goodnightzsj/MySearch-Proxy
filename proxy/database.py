@@ -1436,7 +1436,8 @@ def export_usage_logs(days=7, service=None, limit=50000):
 
     只返回对账需要的字段，不含任何凭证、请求内容或上游响应；token 只带名称。
     service 支持 tavily / firecrawl / exa；"social" 取 service="mysearch" 且
-    endpoint="social/search"；None / "all" 不过滤。
+    endpoint="social/search"；"mysearch" 取 token 属于 mysearch 通用 Token 的记录
+    （与接入台最近调用同口径）；None / "all" 不过滤。
     返回 {"days", "since", "rows": [...]}，最多 limit 行。
     """
     days = max(1, min(int(days), 90))
@@ -1445,7 +1446,9 @@ def export_usage_logs(days=7, service=None, limit=50000):
     filters = ["u.created_at >= ?"]
     params = [start]
     if service and service != "all":
-        if service == "social":
+        if service == "mysearch":
+            filters.append("u.token_id IN (SELECT id FROM tokens WHERE service = 'mysearch')")
+        elif service == "social":
             filters.append("u.service = ?")
             filters.append("u.endpoint = ?")
             params.extend(["mysearch", "social/search"])

@@ -140,7 +140,7 @@ assert.ok(containers['recent-usage-social'].innerHTML.includes('service=social')
 renderRecentUsage('overview', {hours: 168, rows: []});
 assert.ok(containers['recent-usage-overview'].innerHTML.includes('/api/usage/export.csv?days=7&service=all'), 'overview export maps to all');
 renderRecentUsage('mysearch', {hours: 168, rows: []});
-assert.ok(containers['recent-usage-mysearch'].innerHTML.includes('/api/usage/export.csv?days=7&service=all'), 'mysearch export maps to all');
+assert.ok(containers['recent-usage-mysearch'].innerHTML.includes('/api/usage/export.csv?days=7&service=mysearch'), 'mysearch export keeps its token scope');
 assert.ok(containers['recent-usage-overview'].innerHTML.includes('service=all'), 'overview exports all services');
 renderRecentUsage('tavily', {});
 assert.ok(containers['recent-usage-tavily'].innerHTML.includes('近 7 天内没有本地 usage_logs 记录'));
@@ -163,7 +163,7 @@ assert.equal(formatUsageWindow(36), '36 小时');
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn('<div id="recent-usage-mysearch" class="recent-usage-shell"></div>', source)
         self.assertIn("renderRecentUsage('mysearch', mysearch?.recent_usage);", source)
-        self.assertIn("service === 'overview' || service === 'mysearch' ? 'all' : service", source)
+        self.assertIn("const exportService = service === 'overview' ? 'all' : service;", source)
 
     def test_social_workspace_wires_recent_usage_container(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")

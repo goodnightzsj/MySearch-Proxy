@@ -84,7 +84,7 @@ const SERVICE_META = {
     importPlaceholder: '支持粘贴 email,password,uuid,timestamp 或仅 UUID Key，每行一条',
     quotaSource: 'Exa 实时额度暂时无法查询，控制台当前只统计代理调用',
     routeHint: '代理端点: POST /exa/search',
-    syncButton: 'Exa 暂不支持同步',
+    syncButton: '同步 Exa 额度',
     syncSupported: false,
     panelIntro: '适合补充网页发现入口，已经独立成 Exa 工作台、Exa Key 池和 Exa Token 池。',
     tokenPoolDesc: '给业务侧发放 Exa 代理 Token，和 Tavily / Firecrawl 完全分开创建、限流、统计。',
@@ -3611,7 +3611,7 @@ function renderServiceShells() {
               <div class="service-tool-kicker">Live Status</div>
               <div id="sync-meta-${service}" class="service-sync-meta" aria-live="polite">等待同步状态...</div>
               <div class="service-tool-actions">
-                <button class="btn btn-soft" id="sync-btn-${service}" onclick="syncUsage('${service}', true, this)">${meta.syncButton}</button>
+                <button class="btn btn-soft${meta.syncSupported === false ? ' hidden' : ''}" id="sync-btn-${service}" onclick="syncUsage('${service}', true, this)">${meta.syncButton}</button>
                 ${autoRefreshButtonHtml()}
               </div>
             </div>
@@ -4914,7 +4914,7 @@ function renderRecentUsage(service, recent) {
   if (!container) return;
   const rows = Array.isArray(recent?.rows) ? recent.rows : [];
   const windowLabel = formatUsageWindow(recent?.hours || 168);
-  const exportService = service === 'overview' || service === 'mysearch' ? 'all' : service;
+  const exportService = service === 'overview' ? 'all' : service;
   const exportHref = `/api/usage/export.csv?days=7&service=${encodeURIComponent(exportService)}`;
   const headerActions = `<div class="recent-usage-actions">
             <a class="btn btn-soft btn-sm" href="${exportHref}" download title="导出近 7 天 usage_logs 明细（CSV，不含凭证）">导出 CSV</a>
@@ -5747,8 +5747,10 @@ function renderProviderWorkspace(service, servicePayload) {
   const syncButton = document.getElementById(`sync-btn-${service}`);
   if (syncButton) {
     const syncSupported = payload.usage_sync?.supported !== false && meta.syncSupported !== false;
-    syncButton.textContent = syncSupported ? meta.syncButton : '暂不支持同步';
+    // 不支持同步时直接隐藏按钮（Live Status 文案已说明原因），不展示禁用的死控件。
+    syncButton.classList.toggle('hidden', !syncSupported);
     syncButton.disabled = !syncSupported;
+    syncButton.textContent = syncSupported ? meta.syncButton : '';
     syncButton.title = syncSupported ? '' : (payload.usage_sync?.detail || meta.quotaSource);
   }
 }

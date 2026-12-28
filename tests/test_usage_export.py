@@ -92,6 +92,20 @@ class ExportUsageLogsTests(unittest.TestCase):
         self.assertEqual(self.db.export_usage_logs(days=500)["days"], 90)
         self.assertEqual(self.db.export_usage_logs(days=7, service="tavily")["rows"], [])
 
+    def test_export_mysearch_scope_uses_mysearch_tokens(self) -> None:
+        mcp_token = self.db.create_token("mcp-client", service="mysearch")
+        tavily_token = self.db.create_token("web-app", service="tavily")
+        self._log("tavily", 1, self.now - timedelta(hours=3), endpoint="search", token_id=mcp_token["id"])
+        self._log("mysearch", 1, self.now - timedelta(hours=2), endpoint="social/search", token_id=mcp_token["id"])
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="search", token_id=tavily_token["id"])
+        self._log("firecrawl", 1, self.now - timedelta(hours=1), endpoint="v2/search")
+        rows = self.db.export_usage_logs(days=7, service="mysearch")["rows"]
+        self.assertEqual(
+            [(row["service"], row["endpoint"], row["token_id"]) for row in rows],
+            [("mysearch", "social/search", mcp_token["id"]), ("tavily", "search", mcp_token["id"])],
+        )
+        self.assertEqual(len(self.db.export_usage_logs(days=7, service="all")["rows"]), 4)
+
     def test_export_days_window_includes_whole_days(self) -> None:
         self._log("tavily", 1, self.now, endpoint="search")
         self._log("tavily", 1, self.now - timedelta(days=1), endpoint="extract")
@@ -185,6 +199,31 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("mysearch-usage-social-7d-", scoped.headers["content-disposition"])
         scoped_rows = list(csv.reader(io.StringIO(scoped.text.lstrip("﻿"))))
         self.assertEqual([row[3] for row in scoped_rows[1:]], ["social/search"])
+
+    async def test_mysearch_scope_exports_only_mysearch_token_rows(self) -> None:
+        conn = server.db.get_conn()
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('mysearch','tok-m','mcp')")
+        conn.commit()
+        token_id = conn.execute("SELECT id FROM tokens WHERE name = 'mcp'").fetchone()["id"]
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        conn.execute(
+            "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+            " VALUES ('tavily', ?, 'search', 1, 120, ?, '', NULL)",
+            (token_id, now),
+        )
+        conn.execute(
+            "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+            " VALUES ('tavily', NULL, 'search', 1, 120, ?, '', NULL)",
+            (now,),
+        )
+        conn.commit()
+        response = await self._get("/api/usage/export.csv?days=7&service=mysearch", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("mysearch-usage-mysearch-7d-", response.headers["content-disposition"])
+        rows = list(csv.reader(io.StringIO(response.text.lstrip("﻿"))))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][2], "tavily")
+        self.assertEqual(rows[1][8], str(token_id))
 
 
 if __name__ == "__main__":

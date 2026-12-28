@@ -345,11 +345,11 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - 快捷键说明：按 `?` 或命令面板「查看键盘快捷键」打开快捷键对照表（`Esc` 关闭）
 - 最近调用卡：汇总条 + 端点 chip + 最近 10 条记录；卡片头可「导出 CSV」（`/api/usage/export.csv?days=7&service=…`）或打开「请求诊断」
 - 调用构成卡（总览）：近 7 天按上游服务汇总调用量、占比与成功/失败（`social/search` 归入 Social / X，其余 `mysearch` 端点归 MySearch）；与最近调用同一时间窗口，点击行进入对应工作台
-- 自动刷新：各工作台与 `/mysearch` 的 Live Status 工具盒（或命令面板「开启自动刷新」）可切换每 30 秒自动刷新；页面不可见、未登录或上次刷新未完成时跳过，偏好存 localStorage（`mysearch_proxy_auto_refresh`）
+- 自动刷新：各工作台与 `/mysearch` 的 Live Status 工具盒（或命令面板「开启自动刷新」）可切换每 30 秒自动刷新；页面不可见、未登录或上次刷新未完成时跳过，偏好存 localStorage（`mysearch_proxy_auto_refresh`）；不支持额度同步的 provider（Exa、Tavily 上游模式）不显示同步按钮，原因由 Live Status 文案说明
 - 总览告警条：Tavily / Social 未接通时提供「去配置」直达设置弹窗对应 tab
 - URL 深链：控制台地址栏 hash 与当前工作台 / 分区同步（如 `#/firecrawl/keys`、`#/social/integration`、`#/overview`），刷新、收藏或浏览器前进后退可还原；`/mysearch` 同步分区（`#/config`、`#/install`、`#/tokens`）
 - 趋势图支持键盘逐日浏览：Tab 进入图表后用方向键 / Home / End 在柱间移动并显示当日 tooltip
-- MySearch 接入台（`/mysearch`）：统一接入配置、安装命令与通用 Token；另有按通用 Token 聚合的用量趋势、近 28 天活跃度热力图与「最近调用」卡（导出链接映射为 `service=all`）
+- MySearch 接入台（`/mysearch`）：统一接入配置、安装命令与通用 Token；另有按通用 Token 聚合的用量趋势、近 28 天活跃度热力图与「最近调用」卡（导出链接为 `service=mysearch`，只导出属于 mysearch 通用 Token 的记录，与卡片同口径）
 
 这样做的目的是：
 
@@ -401,7 +401,7 @@ ADMIN_SESSION_MAX_AGE=2592000
 - `GET /api/diagnostics`
   - 当前工作台的请求诊断（逻辑请求 / 物理尝试 / 最近请求与失败原因）。
 - `GET /api/usage/export.csv?days=7&service=`
-  - 导出最近 `days`（1–90，UTC 日）usage_logs 明细 CSV（UTF-8 BOM，`Content-Disposition: attachment`）；`service` 取 `all`（默认）/ `tavily` / `firecrawl` / `exa` / `social`（= `mysearch` + `social/search`）。只含 id、时间、service、endpoint、success、latency_ms、failure_reason、upstream_status、token_id、token_name，不含任何凭证与请求内容；公式样式的文本单元格会前置 `'` 防注入。
+  - 导出最近 `days`（1–90，UTC 日）usage_logs 明细 CSV（UTF-8 BOM，`Content-Disposition: attachment`）；`service` 取 `all`（默认）/ `tavily` / `firecrawl` / `exa` / `social`（= `mysearch` + `social/search`）/ `mysearch`（= token 属于 mysearch 通用 Token 的记录，与接入台最近调用同口径）。只含 id、时间、service、endpoint、success、latency_ms、failure_reason、upstream_status、token_id、token_name，不含任何凭证与请求内容；公式样式的文本单元格会前置 `'` 防注入。
 - `GET /api/settings`
 - `PUT /api/settings/social`
 - `GET /api/keys`

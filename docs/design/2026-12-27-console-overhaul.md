@@ -163,10 +163,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - MySearch 接入台最近调用（第二十一轮）：`images/console-after-mysearch-recent-1440.png`
 - 近 7 天调用构成（第二十二轮）：`images/console-after-usage-mix-1440.png`、`images/console-after-usage-mix-dark.png`、
   `images/console-after-usage-mix-mobile-390.png`
+- 导出范围与同步按钮去死控件（第二十三轮）：`images/console-after-sync-button-1440.png`
 
 ## 3. 验证
 
-- `python -m unittest discover -s tests`：1,543 项全部通过（第二十二轮后；见
+- `python -m unittest discover -s tests`：1,547 项全部通过（第二十三轮后；见
   `.codex-tasks/20261227-design-overhaul/RESULTS.md` 的最终计数）。
 - `ruff check .`、`node --check proxy/static/js/console.js`、`bash scripts/check_sync.sh` 通过。
 - `ui_sweep.py`：132 项布局检查全部通过 —— 9 个宽度（320–1920）× 2 主题 × 4 工作台（72，第四轮加入总览）+
@@ -890,3 +891,30 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   axe-core 0 违规（总览浅/深）；Playwright 走查预览 1440 浅/深、390 宽（4 行排行 72/15/6/2、点击行进入 Tavily、无横向溢出）。
 - 截图：`images/console-after-usage-mix-1440.png`、`images/console-after-usage-mix-dark.png`、`images/console-after-usage-mix-mobile-390.png`。
 - 资源版本 `?v=console-redesign-30`（本轮中途修过调用参数，版本串由 28 → 29 → 30）。
+
+
+## 25. 第二十三轮（2026-12-28 下午）：`/mysearch` 导出范围与同步按钮去死控件
+
+### 25.1 后端
+
+- `db.export_usage_logs(..., service="mysearch")`：按 `u.token_id IN (SELECT id FROM tokens WHERE service = 'mysearch')` 过滤，
+  与 `/mysearch` 接入台「最近调用」卡（`token_ids` 过滤）同口径；`GET /api/usage/export.csv` 的 `USAGE_EXPORT_SERVICES` 加入 `mysearch`，
+  文件名 `mysearch-usage-mysearch-<days>d-<date>.csv`。
+
+### 25.2 前端
+
+- `renderRecentUsage` 导出链接：`overview` 仍映射 `all`，`mysearch` 改为 `service=mysearch`
+  （此前为避免 400 映射成 `all`，导出的记录集与卡片显示的 mysearch token 记录不一致）。
+- Provider Live Status 同步按钮：`renderProviderWorkspace` 在不支持同步时（`payload.usage_sync.supported === false` 或 `meta.syncSupported === false`）
+  用 `.hidden` 隐藏按钮并清空文案（`title` 保留原因），不再显示禁用态的「暂不支持同步」；恢复支持时还原文案与可用态；
+  Exa 的 `syncButton` 文案改为「同步 Exa 额度」，模板初始 class 对 `syncSupported === false` 直接加 `hidden` 避免首屏闪现。
+
+### 25.3 测试与验证
+
+- `tests/test_usage_export.py` 新增 DB 侧 `test_export_mysearch_scope_uses_mysearch_tokens` 与端点侧 `test_mysearch_scope_exports_only_mysearch_token_rows`；
+  `tests/test_console_recent_usage.py` 断言 mysearch 导出链接为 `service=mysearch`；新增 `tests/test_console_sync_button.py`（2 项）。
+- 全量 **Ran 1547 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（Tavily 上游模式同步按钮 `display:none` 且 title 说明原因、Firecrawl 仍显示「同步 Firecrawl 额度」、
+  `/mysearch` 导出链接 `service=mysearch`、预览 `service=mysearch` 导出 6 行 == mysearch token 7 天记录数，`all` 为 85 行）。
+- 截图：`images/console-after-sync-button-1440.png`。
+- 资源版本 `?v=console-redesign-31`。
