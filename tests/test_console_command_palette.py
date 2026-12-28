@@ -62,6 +62,8 @@ let activeTheme = 'light';
 let autoRefreshEnabled = false;
 let usageTrendMode = 'daily';
 const setUsageTrendMode = mode => { calls.push(['setUsageTrendMode', mode]); usageTrendMode = mode; };
+let usageMixMode = 'service';
+const setUsageMixMode = mode => { calls.push(['setUsageMixMode', mode]); usageMixMode = mode; };
 const getThemePreferenceLabel = () => '浅色模式';
 let latestServices = {};
 let latestSocial = {};
@@ -142,7 +144,7 @@ const ids = items.map(item => item.id);
 for (const expected of [
   'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
-  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-theme', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
+  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-diagnostics', 'action-settings', 'action-copy-link', 'action-mysearch',
   'action-settings-tavily', 'action-settings-social', 'action-shortcuts',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
   'key-tavily-11', 'key-tavily-12',
@@ -209,6 +211,24 @@ calls.length = 0;
 trendItem.run();
 assert.deepEqual(calls, [['setUsageTrendMode', 'daily']]);
 usageTrendMode = 'daily';
+assert.equal(byId['action-mix-mode'].label, '切换调用构成为按端点');
+assert.ok(byId['action-mix-mode'].hint.includes('当前：按服务'));
+calls.length = 0;
+byId['action-mix-mode'].run();
+assert.deepEqual(calls, [['setUsageMixMode', 'endpoint']]);
+assert.equal(usageMixMode, 'endpoint');
+const mixItem1 = getCommandPaletteItems().find(item => item.id === 'action-mix-mode');
+assert.equal(mixItem1.label, '切换调用构成为按 Token');
+assert.ok(mixItem1.hint.includes('当前：按端点'));
+calls.length = 0;
+mixItem1.run();
+assert.deepEqual(calls, [['setUsageMixMode', 'token']]);
+const mixItem2 = getCommandPaletteItems().find(item => item.id === 'action-mix-mode');
+assert.equal(mixItem2.label, '切换调用构成为按服务');
+calls.length = 0;
+mixItem2.run();
+assert.deepEqual(calls, [['setUsageMixMode', 'service']]);
+usageMixMode = 'service';
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 
@@ -233,6 +253,7 @@ const mysearchItems = getCommandPaletteItems();
 const mysearchIds = mysearchItems.map(item => item.id);
 assert.deepEqual(mysearchIds.slice(0, 3), ['quickstart-config', 'quickstart-install', 'quickstart-tokens']);
 assert.ok(mysearchIds.includes('action-console') && mysearchIds.includes('action-copy-env'));
+assert.ok(!mysearchIds.includes('action-mix-mode'), 'mix dimension toggle is console-only');
 assert.ok(!mysearchIds.some(id => id.startsWith('workspace-') || id.startsWith('token-')));
 calls.length = 0;
 mysearchItems.find(item => item.id === 'quickstart-install').run();

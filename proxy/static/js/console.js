@@ -432,6 +432,20 @@ function getCommandPaletteItems() {
     keywords: 'trend hourly daily 趋势 24小时 按日 切换',
     run: () => setUsageTrendMode(usageTrendMode === 'hourly' ? 'daily' : 'hourly'),
   });
+  if (PAGE_KIND === 'console') {
+    const mixModes = [['service', '按服务'], ['endpoint', '按端点'], ['token', '按 Token']];
+    const mixIndex = mixModes.findIndex(([value]) => value === usageMixMode);
+    const currentMixIndex = mixIndex === -1 ? 0 : mixIndex;
+    const [nextMixMode, nextMixLabel] = mixModes[(currentMixIndex + 1) % mixModes.length];
+    items.push({
+      id: 'action-mix-mode',
+      group: '动作',
+      label: `切换调用构成为${nextMixLabel}`,
+      hint: `当前：${mixModes[currentMixIndex][1]}`,
+      keywords: 'mix breakdown service endpoint token 构成 维度 切换',
+      run: () => setUsageMixMode(nextMixMode),
+    });
+  }
   items.push({
     id: 'action-theme',
     group: '动作',

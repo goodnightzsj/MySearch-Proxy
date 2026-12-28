@@ -1109,3 +1109,21 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Playwright 走查预览（Exa 6 / Tavily 3、摘要 近 7 天共 9 次 较前 7 天 → 持平 有调用上游 2 成功率 89%；1440 与 390 无溢出）。
 - 截图：`images/console-after-mysearch-upstream-1440.png`、`images/console-after-mysearch-upstream-mobile-390.png`。
 - 资源版本 `?v=console-redesign-40`。
+
+## 33. 第三十一轮（2026-12-28 傍晚）：命令面板「切换调用构成维度」动作
+
+### 33.1 前端
+
+- `getCommandPaletteItems` 在 `action-trend-mode` 之后新增 `action-mix-mode`（仅 `PAGE_KIND === 'console'`）：三档循环
+  `service → endpoint → token → service`，label「切换调用构成为按端点 / 按 Token / 按服务」，hint「当前：按服务 / 按端点 / 按 Token」，
+  keywords `mix breakdown service endpoint token 构成 维度 切换`；run 调用 `setUsageMixMode(next)`（写 localStorage 并重渲染构成卡）。
+
+### 33.2 测试与验证
+
+- `tests/test_console_command_palette.py`：HARNESS 增加 `usageMixMode` / `setUsageMixMode` stub；期望 id 列表加 `action-mix-mode`；
+  断言三档循环 label / hint 与调用；`/mysearch` 页面断言不含 `action-mix-mode`。
+- 全量 **Ran 1561 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；
+  Playwright 走查预览（命令面板搜「构成」→ 唯一项 `切换调用构成为按端点` / `当前：按服务`，Enter 后 usageMixMode=endpoint、
+  localStorage=endpoint、构成卡切到端点列表、面板关闭）。
+- 资源版本 `?v=console-redesign-41`。
+
