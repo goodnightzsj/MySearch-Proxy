@@ -150,6 +150,10 @@ await openRequestDiagnostics();
 assert.deepEqual(calls, [['GET', '/api/diagnostics?service=tavily&hours=24&limit=20']]);
 assert.equal(document.activeElement, node('detail-drawer-title'));
 assert.equal(node('detail-drawer-title').attributes.tabindex, '-1');
+const drawerBody = node('detail-drawer-body').innerHTML;
+for (const outcome of ['success', 'empty', 'degraded', 'unavailable', 'error', 'deadline', 'cancelled']) {
+  assert.ok(drawerBody.includes(`<option value="${outcome}">`), `outcome option ${outcome}`);
+}
 assert.equal(node('diagnostics-refresh').disabled, false);
 assert.equal(node('diagnostics-content').attributes['aria-busy'], 'false');
 closeDetailDrawer();

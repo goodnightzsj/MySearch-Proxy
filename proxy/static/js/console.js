@@ -1442,7 +1442,7 @@ async function openRequestDiagnostics() {
         <option value="1">近 1 小时</option><option value="24" selected>近 24 小时</option><option value="168">近 7 天</option>
       </select></label>
       <label for="diagnostics-outcome">逻辑请求结果<select id="diagnostics-outcome" onchange="loadRequestDiagnostics('${service}')">
-        <option value="">全部结果</option><option value="deadline">超时 · deadline</option><option value="degraded">降级 · degraded</option>
+        <option value="">全部结果</option><option value="success">成功 · success</option><option value="empty">空结果 · empty</option><option value="degraded">降级 · degraded</option><option value="unavailable">不可用 · unavailable</option><option value="error">失败 · error</option><option value="deadline">超时 · deadline</option><option value="cancelled">取消 · cancelled</option>
       </select></label>
     </div><div id="diagnostics-status" class="settings-status" role="status" aria-live="polite" aria-atomic="true"></div><div id="diagnostics-content" class="drawer-section-body"></div>`,
     actionsHtml: `<button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics('${service}')">刷新诊断</button>`,
@@ -5433,6 +5433,7 @@ function renderUsageLogs(payload) {
     body.innerHTML = '<p class="usage-logs-empty">当前筛选条件下没有调用记录；可以放宽时间范围、结果或搜索词。</p>';
     return;
   }
+  const p95 = typeof payload?.p95_ms === 'number' && Number.isFinite(payload.p95_ms) ? payload.p95_ms : null;
   const tableRows = rows.map((row) => {
     const ok = row.success === true || row.success === 1;
     const reason = row.failure_reason ? escapeHtml(row.failure_reason) : '—';
@@ -5441,6 +5442,9 @@ function renderUsageLogs(payload) {
       : '';
     const latencyValue = typeof row.latency_ms === 'number' && Number.isFinite(row.latency_ms) ? row.latency_ms : null;
     const latency = latencyValue !== null ? `${fmtNum(latencyValue)} ms` : '—';
+    const slowBadge = latencyValue !== null && p95 !== null && p95 > 0 && latencyValue > p95
+      ? ` <span class="recent-usage-slow" title="高于窗口 p95（${fmtNum(p95)} ms）">偏慢</span>`
+      : '';
     const token = row.token_name
       ? escapeHtml(row.token_name)
       : (row.token_id !== null && row.token_id !== undefined ? `#${escapeHtml(row.token_id)}` : '—');
@@ -5449,7 +5453,7 @@ function renderUsageLogs(payload) {
       <td data-label="服务">${escapeHtml(usageLogsServiceLabel(row.service || '', row.endpoint || ''))}</td>
       <td data-label="端点" class="mono">${escapeHtml(row.endpoint || '—')}</td>
       <td data-label="结果"><span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span></td>
-      <td data-label="耗时">${latency}</td>
+      <td data-label="耗时">${latency}${slowBadge}</td>
       <td data-label="失败原因">${reason}${status}</td>
       <td data-label="Token">${token}</td>
     </tr>`;

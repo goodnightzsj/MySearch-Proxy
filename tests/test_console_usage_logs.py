@@ -128,7 +128,7 @@ class ConsoleUsageLogsTests(unittest.TestCase):
 
     def test_open_renders_rows_and_controls(self) -> None:
         self.run_console(r"""
-apiPayloads.push({hours: 168, total: 3, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest',
+apiPayloads.push({hours: 168, total: 3, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest', p95_ms: 800,
   rows: [
     {id: 3, service: 'tavily', endpoint: '/api/search', success: false, latency_ms: 880,
      created_at: '2026-12-28T01:00:00Z', failure_reason: 'rate_limited', upstream_status: 429, token_id: 2, token_name: 'demo-bot'},
@@ -151,6 +151,8 @@ assert.ok(html.includes('recent-usage-row usage-logs-row is-fail'));
 assert.ok(html.includes('>Tavily</td>') && html.includes('>Social / X</td>') && html.includes('>Exa</td>'), 'service labels');
 assert.ok(html.includes('rate_limited') && html.includes('HTTP 429'));
 assert.ok(html.includes('880 ms') && html.includes('50 ms') && html.includes('—'));
+assert.ok(html.includes('880 ms <span class="recent-usage-slow" title="高于窗口 p95（800 ms）">偏慢</span>'), 'rows above p95 are marked slow');
+assert.equal((html.match(/class="recent-usage-slow"/g) || []).length, 1, 'only rows strictly above p95 are marked');
 assert.ok(html.includes('demo-bot') && html.includes('#9'), 'token name or id fallback');
 assert.ok(html.includes('T(2026-12-28T01:00:00Z)'));
 for (const label of ['时间', '服务', '端点', '结果', '耗时', '失败原因', 'Token']) {

@@ -1410,8 +1410,9 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     失败。q 为可选子串，不区分大小写匹配 endpoint 或 failure_reason（LIKE 通配符按字面
     匹配）。token_id 精确过滤某个 Token（可与 service 组合）；endpoint 精确过滤某个端点。
     sort: "newest"（id 倒序）或 "slowest"（latency_ms 倒序，无耗时排最后）。
-    返回 {"hours", "total", "page", "page_size", "pages", "rows"}；page 越界会被夹到
-    [1, pages]，pages 至少为 1；rows 字段与 get_recent_usage_logs 相同，不含凭证与请求内容。
+    返回 {"hours", "total", "page", "page_size", "pages", "rows", "p95_ms"}；page 越界会被夹到
+    [1, pages]，pages 至少为 1；rows 字段与 get_recent_usage_logs 相同，不含凭证与请求内容；
+    p95_ms 是当前过滤条件下全部记录（不受分页截断）的耗时 p95，无耗时数据为 None。
     """
     hours = max(1, min(int(hours), USAGE_LOGS_PAGE_HOURS_MAX))
     page_size = max(1, min(int(page_size), USAGE_LOGS_PAGE_SIZE_MAX))
@@ -1458,6 +1459,11 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         params.extend([pattern, pattern])
     where = " WHERE " + " AND ".join(filters)
     total = int(conn.execute("SELECT COUNT(*) FROM usage_logs u" + where, params).fetchone()[0] or 0)
+    latency_rows = conn.execute(
+        "SELECT u.latency_ms FROM usage_logs u" + where + " AND u.latency_ms IS NOT NULL",
+        params,
+    ).fetchall()
+    p95_ms = _percentile(sorted(int(row["latency_ms"]) for row in latency_rows), 0.95)
     pages = max(1, (total + page_size - 1) // page_size)
     page = min(page, pages)
     order_by = (
@@ -1478,6 +1484,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         "page": page,
         "page_size": page_size,
         "pages": pages,
+        "p95_ms": p95_ms,
         "rows": [
             {
                 "id": row["id"],

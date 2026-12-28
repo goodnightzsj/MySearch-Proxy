@@ -1457,3 +1457,23 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   设置弹窗「系统与数据」4 卡片存在性检查，以及 usage-logs 弹层 light/dark 两组 axe。
 - 结果：124 状态（原 112 + 调用日志弹层 3 态 × 1440/390 × light/dark 12 态）0 溢出、0 异常文本（undefined / NaN / [object Object]）、0 pageerror、axe 0 违规（含 usage-logs light/dark 两组）；设置弹窗「系统与数据」4 卡片在 1440/390 × light/dark 均存在。
 - 本轮无代码改动；资源版本保持 `?v=console-redesign-54`。
+
+## 51. 第五十轮（2026-12-28 晚上）：诊断结果筛选补齐 + 调用日志偏慢徽标
+
+### 51.1 前端
+
+- 请求诊断抽屉「逻辑请求结果」筛选从 2 项扩为全部 7 个 outcome：成功 · success / 空结果 · empty / 降级 · degraded / 不可用 · unavailable /
+  失败 · error / 超时 · deadline / 取消 · cancelled（后端 `/api/diagnostics` 本就接受全部 `diagnostics.OUTCOMES`）。
+
+### 51.2 后端 + 前端
+
+- `db.get_usage_logs_page` 返回 `p95_ms`（当前过滤条件下全部记录、不受分页截断；无耗时数据为 None），`/api/usage/logs` 透传；
+  `renderUsageLogs` 对耗时严格高于该 p95 的行在耗时格追加「偏慢」徽标（`.recent-usage-slow`，title 写明窗口 p95），与最近调用卡同款。
+- 修复第四十四轮 p95 引入的 320 宽溢出：`@media (max-width: 720px)` 内 `.usage-mix-detail` 改为 `white-space: normal; line-height: 1.4`（原先 nowrap 在 320 宽撑破构成卡）。
+
+### 51.3 测试与验证
+
+- `tests/test_usage_logs_page.py` 新增 `test_p95_ms_covers_filtered_window`；`tests/test_console_usage_logs.py` 补偏慢徽标断言；
+  `tests/test_console_diagnostics.py` 断言 7 个 outcome option。
+- 全量 **Ran 1598 tests OK**；`ruff check .`、`node --check`、`check_sync.sh` 通过；`ui_sweep.py` 150/150；Playwright 走查预览（诊断筛选 7 项、日志偏慢徽标）。
+- 资源版本 `?v=console-redesign-55`。

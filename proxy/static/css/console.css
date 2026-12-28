@@ -5717,6 +5717,11 @@ body.theme-dark .shortcut-help {
       "detail go";
     gap: 6px 10px;
   }
+  /* 320 宽下 p50 + p95 的 detail 文案会超过 detail 列宽，移动端允许换行避免撑破卡片。 */
+  .usage-mix-detail {
+    white-space: normal;
+    line-height: 1.4;
+  }
 }
 
 /* Adapt to the workspace width, including tablet windows with the provider rail. */

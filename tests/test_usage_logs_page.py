@@ -174,6 +174,14 @@ class UsageLogsPageTests(unittest.TestCase):
         self.assertEqual(self.db.get_usage_logs_page(token_id=9999)["total"], 0)
         self.assertEqual(self.db.get_usage_logs_page(endpoint="")["total"], 3, "blank endpoint is ignored")
 
+    def test_p95_ms_covers_filtered_window(self) -> None:
+        for latency in (100, 200, 300, 900):
+            self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="search", latency=latency)
+        payload = self.db.get_usage_logs_page(hours=168)
+        self.assertEqual(payload["p95_ms"], 900)
+        self.assertEqual(self.db.get_usage_logs_page(hours=168, page_size=1)["p95_ms"], 900, "p95 is not truncated by pagination")
+        self.assertEqual(self.db.get_usage_logs_page(service="firecrawl")["p95_ms"], None)
+
     def test_hours_window_and_empty_mysearch_scope(self) -> None:
         self._log("tavily", 1, self.now - timedelta(hours=2), endpoint="recent")
         self._log("tavily", 1, self.now - timedelta(hours=30), endpoint="old")
