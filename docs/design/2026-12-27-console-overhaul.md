@@ -2472,3 +2472,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（搜索 / 运行两条命令 →
   日志 `sort=slowest` / `date=<today>&result=failed`、hash 与 chip；`/mysearch` 面板同样暴露）。
 - 资源版本 `?v=console-redesign-105`。
+
+## 132. 第一百二十六轮（2026-12-30 凌晨）：生产 QA v83（覆盖 r124 / r125）
+
+- 生产 QA 脚本 `raw/prod_qa_r100.py`（v83，289 状态 0 问题 0 pageerror；运行于生产 revision `db81b38` / 资源版本
+  `console-redesign-105`）：在 v82 基础上新增
+  - 命令面板「打开慢调用日志」（hint「按耗时从慢到快」→ 日志 `sort=slowest`、下拉 `slowest`、hash `sort=slowest`）与
+    「打开今日失败日志」（hint `UTC <today>` → 日志 `date=<today>`、`result=failed`、下拉 `failed`、hash 同时含 `date=` 与
+    `result=failed`）；
+  - 调用日志耗时下限：`#usage-logs-min-ms` 选项（0 / 500 / 1000 / 3000 / 10000 对应全部耗时 / ≥ 500 ms / ≥ 1 秒 / ≥ 3 秒 /
+    ≥ 10 秒），选择 ≥ 1 秒后 state / 下拉 / hash / 导出带 `min_ms=1000`，可见行耗时全部 ≥ 1000 ms；切回全部耗时清除
+    `min_ms=`；重置状态断言补充 `minMs: 0` 与 `minMsInput: '0'`；
+  - 资源版本断言更新为 `v=console-redesign-105`。
+- 无代码改动；资源版本保持 `?v=console-redesign-105`。
