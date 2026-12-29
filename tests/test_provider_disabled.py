@@ -199,6 +199,7 @@ assert.equal(root.innerHTML.includes('data-service="exa"'), window.EXA_ENABLED);
 const cards = getQuickstartProviderCards();
 assert.equal(cards.length, window.EXA_ENABLED ? 4 : 3);
 assert.equal(cards.some(card => card.label === 'Exa'), window.EXA_ENABLED);
+assert.ok(cards.every(card => card.target), 'every readiness card links to a workspace');
 """
                 result = subprocess.run(["node"], input=harness + policy + "\n".join(functions) + assertions, capture_output=True, text=True, timeout=15)
                 self.assertEqual(result.returncode, 0, result.stderr)

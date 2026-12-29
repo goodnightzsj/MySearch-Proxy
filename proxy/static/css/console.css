@@ -3706,10 +3706,24 @@ button.tag-button:focus-visible {
 }
 
 .quickstart-route-card {
+  display: block;
   padding: 16px;
   border-radius: 18px;
   border: 1px solid var(--border);
   background: var(--surface-glass);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.quickstart-route-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+}
+
+.quickstart-route-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .quickstart-route-card.is-ok {

@@ -2176,3 +2176,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   纯文本、总览 / mysearch 范围保持；全量 **Ran 1632 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、
   `ui_sweep.py` 150/150；Playwright 预览走查（总览卡 Token 单元格点击 → 日志 `service=all`、`token_id` 与 hash 同步）。
 - 资源版本 `?v=console-redesign-90`。
+
+## 108. 第一百零五轮（2026-12-29 晚）：接入台 Provider Readiness 卡片链接到控制台工作台
+
+- 前端：`getQuickstartProviderCards` 为每张卡片补充 `target`（Tavily → `tavily`、Exa → `exa`、Firecrawl → `firecrawl`、
+  Social / X → `social`）；`renderMySearchQuickstart` 配置页把 `.quickstart-route-card` 由 `<div>` 改为
+  `<a href="/#/<target>" title="前往 <label> 工作台">`，点击直达控制台对应工作台；CSS 增补 `display: block`、`color: inherit`、
+  `text-decoration: none`、hover 抬升与 `focus-visible` 轮廓。
+- 测试：新增 `tests/test_console_quickstart_links.py`（卡片 label→target 映射与字段保留、渲染模板与 CSS 静态断言）；
+  `tests/test_provider_disabled.py` 补充每张卡片均有 target；全量 **Ran 1634 tests OK**；`ruff check .`、`node --check`、
+  `check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（`/mysearch` 配置页卡片均为链接，href 为
+  `/#/tavily` 等（预览环境未启用 Exa 时 3 张）；点击 Tavily 卡片进入控制台 Tavily 工作台）。
+- 资源版本 `?v=console-redesign-91`。

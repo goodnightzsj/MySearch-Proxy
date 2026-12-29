@@ -2280,7 +2280,8 @@ function getQuickstartProviderCards(services = latestServices, social = latestSo
     });
   }
 
-  return cards;
+  const targetByLabel = { Tavily: 'tavily', Exa: 'exa', Firecrawl: 'firecrawl', 'Social / X': 'social' };
+  return cards.map((card) => ({...card, target: targetByLabel[card.label] || ''}));
 }
 
 function getQuickstartInstallHint(tokenCount, routeCards) {
@@ -3028,11 +3029,11 @@ function renderMySearchQuickstart(mysearch, social) {
               </div>
               <div class="quickstart-route-strip">
                 ${routeCards.map((card) => `
-                  <div class="quickstart-route-card is-${card.tone}">
+                  <a class="quickstart-route-card is-${card.tone}" href="/#/${escapeHtml(card.target)}" title="前往 ${escapeHtml(card.label)} 工作台">
                     <div class="label">${escapeHtml(card.label)}</div>
                     <strong>${escapeHtml(card.title)}</strong>
                     <span>${escapeHtml(card.desc)}</span>
-                  </div>
+                  </a>
                 `).join('')}
               </div>
               <div class="integration-summary">
