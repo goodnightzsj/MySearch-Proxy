@@ -20,6 +20,7 @@ function makeEl(id) {
   return {id, innerHTML: '', textContent: ''};
 }
 elements['token-recent-calls'] = makeEl('token-recent-calls');
+elements['key-recent-calls'] = makeEl('key-recent-calls');
 const document = {getElementById: id => elements[id] || null};
 const fmtNum = value => Number(value ?? 0).toLocaleString('en-US');
 const escapeHtml = value => String(value ?? '')
@@ -92,6 +93,18 @@ renderTokenRecentCalls({rows: []});
 assert.ok(elements['token-recent-calls'].innerHTML.includes('近 7 天没有该 Token 的调用记录'));
 renderTokenRecentCalls(null);
 assert.ok(elements['token-recent-calls'].innerHTML.includes('近 7 天没有该 Token 的调用记录'));
+
+renderTokenRecentCalls({rows: [
+  {id: 9, endpoint: '/api/scrape', success: false, latency_ms: 2100, created_at: '2026-12-29T02:00:00Z', failure_reason: 'timeout'},
+]}, 214, 'firecrawl', 'key');
+const keyHtml = elements['key-recent-calls'].innerHTML;
+assert.ok(keyHtml.includes("openUsageLogs({ service: 'firecrawl', keyId: 214, endpoint: &quot;/api/scrape&quot;, result: 'all' })"), 'key endpoint drill uses keyId');
+assert.ok(keyHtml.includes("openUsageLogs({ service: 'firecrawl', keyId: 214, result: 'failed' })"), 'key failed drill uses keyId');
+assert.ok(keyHtml.includes("openUsageLogs({ service: 'firecrawl', keyId: 214, result: 'failed', reason: &quot;timeout&quot; })"), 'key reason drill uses keyId');
+assert.ok(!keyHtml.includes('tokenId'), 'key recent rows never emit tokenId');
+assert.ok(!elements['token-recent-calls'].innerHTML.includes('keyId: 214'), 'token container untouched by key render');
+renderTokenRecentCalls({rows: []}, 214, 'firecrawl', 'key');
+assert.ok(elements['key-recent-calls'].innerHTML.includes('近 7 天没有该 Key 的调用记录'));
 """)
 
     def test_load_fetches_token_scope_and_guards_stale_generation(self) -> None:
@@ -117,16 +130,29 @@ assert.ok(elements['token-recent-calls'].innerHTML.includes('读取最近调用�
 apiPayloads.push(new Error('Unauthorized'));
 await loadTokenRecentCalls(13, 'tavily');
 assert.ok(elements['token-recent-calls'].innerHTML.includes('正在读取最近调用'), '401 leaves the loading hint for the logout path');
+
+apiPayloads.push({rows: [{id: 4, endpoint: '/v1/scrape', success: true, latency_ms: 30, created_at: '', failure_reason: ''}]});
+await loadTokenRecentCalls(214, 'firecrawl', 'key');
+assert.deepEqual(apiCalls[apiCalls.length - 1], ['GET', '/api/usage/logs?hours=168&service=all&key_id=214&sort=newest&page=1&page_size=5']);
+assert.ok(elements['key-recent-calls'].innerHTML.includes("openUsageLogs({ service: 'firecrawl', keyId: 214, endpoint: &quot;/v1/scrape&quot;, result: 'all' })"), 'key scope fetch renders into key container with keyId drill');
+assert.ok(elements['key-recent-calls'].innerHTML.includes('/v1/scrape'));
+
+apiPayloads.push(new Error('boom'));
+await loadTokenRecentCalls(215, 'firecrawl', 'key');
+assert.ok(elements['key-recent-calls'].innerHTML.includes('读取最近调用失败，请重试。'));
 """)
 
     def test_drawer_wiring_and_styles(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn('drawerSection(\'最近调用\', `<div id="token-recent-calls" class="token-recent-calls">', source)
         self.assertIn("loadTokenRecentCalls(token.id, service);", source)
+        self.assertIn('drawerSection(\'最近调用\', `<div id="key-recent-calls" class="token-recent-calls">', source)
+        self.assertIn("loadTokenRecentCalls(key.id, service, 'key');", source)
         self.assertIn('title="在调用日志中按此结果筛选"', source)
         self.assertIn('title="在调用日志中按此失败原因筛选"', source)
-        self.assertIn("tokenId: ${tokenIdValue}, result: 'failed', reason: ${escapeHtml(JSON.stringify(String(row.failure_reason)))}", source)
-        self.assertIn("/api/usage/logs?hours=168&service=all&token_id=${encodeURIComponent(tokenId)}&sort=newest&page=1&page_size=5", source)
+        self.assertIn("${scopeField}: ${tokenIdValue}, result: 'failed', reason: ${escapeHtml(JSON.stringify(String(row.failure_reason)))}", source)
+        self.assertIn("const scopeQuery = `${isKey ? 'key_id' : 'token_id'}=${encodeURIComponent(tokenId)}`;", source)
+        self.assertIn("/api/usage/logs?hours=168&service=all&${scopeQuery}&sort=newest&page=1&page_size=5", source)
         css = CSS.read_text(encoding="utf-8")
         self.assertIn(".token-recent-list {", css)
         self.assertIn(".token-recent-row {", css)

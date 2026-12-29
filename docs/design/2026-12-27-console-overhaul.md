@@ -2267,3 +2267,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   （打开 Firecrawl Key 抽屉点「查看调用日志」→ 日志 `service=firecrawl`、`keyId` 与 chip；点「查看失败日志」→ `result=failed`；
   移除 Key chip 恢复）。
 - 资源版本 `?v=console-redesign-94`。
+
+## 116. 第一百一十一轮（2026-12-29 深夜）：Key 详情抽屉「最近调用」区块
+
+- 前端：复用 Token 抽屉的最近调用渲染 / 加载逻辑，`renderTokenRecentCalls(payload, id, service, scope)` 与
+  `loadTokenRecentCalls(id, service, scope)` 增加 `scope`（`'token'` 默认 / `'key'`）：Key 范围渲染到
+  `#key-recent-calls`，请求 `/api/usage/logs?hours=168&service=all&key_id=<id>&sort=newest&page=1&page_size=5`，
+  行内端点 / 结果 / 失败原因下钻按钮改用 `keyId`，空态文案为「近 7 天没有该 Key 的调用记录。」；两个抽屉共用同一
+  请求代次计数器（单详情抽屉，后开者生效）；`openKeyDetail` 在「代理统计」前新增「最近调用」区块并调用
+  `loadTokenRecentCalls(key.id, service, 'key')`。
+- 测试：`tests/test_console_token_recent.py` 新增 Key 范围渲染（`keyId` 下钻、不出现 `tokenId`、空态文案）与
+  `key_id=` 请求 / 渲染 / 失败态断言，更新源码接线断言；`tests/test_console_operations.py` Key 抽屉断言包含
+  `#key-recent-calls` 且以 `[key.id, service, 'key']` 调用加载；全量 **Ran 1644 tests OK**；`ruff check .`、`node --check`、
+  `check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（Firecrawl Key #4 抽屉最近调用 5 条、端点 / 结果 /
+  原因下钻带 `keyId`）。
+- 资源版本 `?v=console-redesign-95`。

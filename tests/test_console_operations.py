@@ -139,8 +139,12 @@ for (const service of ['tavily', 'firecrawl', 'exa']) {
   global.getServiceDisplayLabel = () => service;
   let drawer;
   global.openDetailDrawer = value => { drawer = value; };
+  const recentCalls = [];
+  global.loadTokenRecentCalls = (...args) => { recentCalls.push(args); };
   openKeyDetail(service, key.id);
   assert.equal(drawer.title, `${service} Key #${key.id}`);
+  assert.ok(drawer.bodyHtml.includes('id="key-recent-calls"'), 'key drawer embeds recent calls container');
+  assert.deepEqual(recentCalls[recentCalls.length - 1], [key.id, service, 'key'], 'key drawer loads recent calls by key scope');
   assert.ok(drawer.bodyHtml.includes(escapeHtml(key.email)));
   assert.ok(drawer.bodyHtml.includes(escapeHtml(key.disabled_detail.trim())));
   assert.match(drawer.bodyHtml, /SYNC_MARKER &lt;unsafe&gt;/);

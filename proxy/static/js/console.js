@@ -6625,29 +6625,31 @@ function openTokenDetail(service, tokenId) {
 
 let tokenRecentGeneration = 0;
 
-function renderTokenRecentCalls(payload, tokenId, service = 'all') {
-  const container = document.getElementById('token-recent-calls');
+function renderTokenRecentCalls(payload, tokenId, service = 'all', scope = 'token') {
+  const isKey = scope === 'key';
+  const container = document.getElementById(isKey ? 'key-recent-calls' : 'token-recent-calls');
   if (!container) return;
   const rows = Array.isArray(payload?.rows) ? payload.rows : [];
   if (!rows.length) {
-    container.innerHTML = '<p class="hint">近 7 天没有该 Token 的调用记录。</p>';
+    container.innerHTML = `<p class="hint">近 7 天没有该 ${isKey ? 'Key' : 'Token'} 的调用记录。</p>`;
     return;
   }
   const tokenIdValue = Number(tokenId);
   const hasToken = tokenId !== null && tokenId !== undefined && Number.isFinite(tokenIdValue);
+  const scopeField = isKey ? 'keyId' : 'tokenId';
   container.innerHTML = `<div class="token-recent-list">${rows.map((row) => {
     const ok = row.success === true || row.success === 1;
     const latency = typeof row.latency_ms === 'number' && Number.isFinite(row.latency_ms) ? `${fmtNum(row.latency_ms)} ms` : '—';
     const reason = row.failure_reason
       ? (hasToken
-        ? `<button type="button" class="usage-logs-cell-link mono token-recent-reason" title="在调用日志中按此失败原因筛选" onclick="openUsageLogs({ service: '${escapeHtml(service || 'all')}', tokenId: ${tokenIdValue}, result: 'failed', reason: ${escapeHtml(JSON.stringify(String(row.failure_reason)))} })">${escapeHtml(row.failure_reason)}</button>`
+        ? `<button type="button" class="usage-logs-cell-link mono token-recent-reason" title="在调用日志中按此失败原因筛选" onclick="openUsageLogs({ service: '${escapeHtml(service || 'all')}', ${scopeField}: ${tokenIdValue}, result: 'failed', reason: ${escapeHtml(JSON.stringify(String(row.failure_reason)))} })">${escapeHtml(row.failure_reason)}</button>`
         : `<span class="mono token-recent-reason">${escapeHtml(row.failure_reason)}</span>`)
       : '';
     const endpoint = row.endpoint && hasToken
-      ? `<button type="button" class="usage-logs-cell-link mono token-recent-endpoint" title="在调用日志中按此端点筛选" onclick="openUsageLogs({ service: '${escapeHtml(service || 'all')}', tokenId: ${tokenIdValue}, endpoint: ${escapeHtml(JSON.stringify(String(row.endpoint)))}, result: 'all' })">${escapeHtml(row.endpoint)}</button>`
+      ? `<button type="button" class="usage-logs-cell-link mono token-recent-endpoint" title="在调用日志中按此端点筛选" onclick="openUsageLogs({ service: '${escapeHtml(service || 'all')}', ${scopeField}: ${tokenIdValue}, endpoint: ${escapeHtml(JSON.stringify(String(row.endpoint)))}, result: 'all' })">${escapeHtml(row.endpoint)}</button>`
       : `<span class="mono token-recent-endpoint">${escapeHtml(row.endpoint || '—')}</span>`;
     const status = hasToken
-      ? `<button type="button" class="usage-logs-cell-link" title="在调用日志中按此结果筛选" onclick="openUsageLogs({ service: '${escapeHtml(service || 'all')}', tokenId: ${tokenIdValue}, result: '${ok ? 'success' : 'failed'}' })"><span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span></button>`
+      ? `<button type="button" class="usage-logs-cell-link" title="在调用日志中按此结果筛选" onclick="openUsageLogs({ service: '${escapeHtml(service || 'all')}', ${scopeField}: ${tokenIdValue}, result: '${ok ? 'success' : 'failed'}' })"><span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span></button>`
       : `<span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span>`;
     return `<div class="token-recent-row">
       <span class="mono">${escapeHtml(formatTime(row.created_at))}</span>
@@ -6659,17 +6661,20 @@ function renderTokenRecentCalls(payload, tokenId, service = 'all') {
   }).join('')}</div>`;
 }
 
-async function loadTokenRecentCalls(tokenId, service = 'all') {
+async function loadTokenRecentCalls(tokenId, service = 'all', scope = 'token') {
+  const isKey = scope === 'key';
+  const containerId = isKey ? 'key-recent-calls' : 'token-recent-calls';
   const generation = ++tokenRecentGeneration;
-  const container = document.getElementById('token-recent-calls');
+  const container = document.getElementById(containerId);
   if (container) container.innerHTML = '<p class="hint">正在读取最近调用…</p>';
   try {
-    const payload = await api('GET', `/api/usage/logs?hours=168&service=all&token_id=${encodeURIComponent(tokenId)}&sort=newest&page=1&page_size=5`);
+    const scopeQuery = `${isKey ? 'key_id' : 'token_id'}=${encodeURIComponent(tokenId)}`;
+    const payload = await api('GET', `/api/usage/logs?hours=168&service=all&${scopeQuery}&sort=newest&page=1&page_size=5`);
     if (generation !== tokenRecentGeneration) return;
-    renderTokenRecentCalls(payload, tokenId, service);
+    renderTokenRecentCalls(payload, tokenId, service, scope);
   } catch (error) {
     if (generation !== tokenRecentGeneration || error.message === 'Unauthorized') return;
-    const target = document.getElementById('token-recent-calls');
+    const target = document.getElementById(containerId);
     if (target) target.innerHTML = '<p class="hint danger">读取最近调用失败，请重试。</p>';
   }
 }
@@ -6700,6 +6705,7 @@ function openKeyDetail(service, keyId) {
       drawerSection('Key 配额', renderKeyQuota(service, key)),
       drawerSection('账户额度', renderAccountQuota(service, key)),
       disabledDetail ? drawerSection('调度原因', `<div class="table-note danger">${escapeHtml(disabledDetail)}</div>`) : '',
+      drawerSection('最近调用', `<div id="key-recent-calls" class="token-recent-calls"><p class="hint">正在读取最近调用…</p></div>`),
       drawerSection('代理统计', `
         <div class="drawer-grid drawer-grid-compact">
           <div class="drawer-inline-card"><span>成功</span><strong>${fmtNum(key.total_used || 0)}</strong></div>
@@ -6721,6 +6727,7 @@ function openKeyDetail(service, keyId) {
       `, 'danger'),
     ].join(''),
   });
+  loadTokenRecentCalls(key.id, service, 'key');
 }
 
 function renderProviderWorkspace(service, servicePayload) {
