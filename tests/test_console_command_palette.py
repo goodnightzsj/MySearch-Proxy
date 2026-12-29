@@ -257,6 +257,15 @@ assert.deepEqual(calls, [['openUsageLogs', {date: todayUtc}]]);
 calls.length = 0;
 byId['action-usage-logs-yesterday'].run();
 assert.deepEqual(calls, [['openUsageLogs', {date: yesterdayUtc}]]);
+assert.ok(ids.includes('action-usage-logs-slow') && ids.includes('action-usage-logs-today-failed'), 'slow and today-failed log commands exist');
+assert.equal(byId['action-usage-logs-slow'].hint, '按耗时从慢到快');
+assert.equal(byId['action-usage-logs-today-failed'].hint, `UTC ${todayUtc}`);
+calls.length = 0;
+byId['action-usage-logs-slow'].run();
+assert.deepEqual(calls, [['openUsageLogs', {sort: 'slowest'}]]);
+calls.length = 0;
+byId['action-usage-logs-today-failed'].run();
+assert.deepEqual(calls, [['openUsageLogs', {date: todayUtc, result: 'failed'}]]);
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 

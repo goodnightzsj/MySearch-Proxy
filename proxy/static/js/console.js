@@ -530,6 +530,22 @@ function getCommandPaletteItems() {
     run: () => openUsageLogs({ date: utcDateString(-1) }),
   });
   items.push({
+    id: 'action-usage-logs-slow',
+    group: '动作',
+    label: '打开慢调用日志',
+    hint: '按耗时从慢到快',
+    keywords: 'slow slowest latency 慢 耗时 日志 调用日志',
+    run: () => openUsageLogs({ sort: 'slowest' }),
+  });
+  items.push({
+    id: 'action-usage-logs-today-failed',
+    group: '动作',
+    label: '打开今日失败日志',
+    hint: `UTC ${utcDateString(0)}`,
+    keywords: 'failed today 今日 今天 失败 错误 日志 调用日志',
+    run: () => openUsageLogs({ date: utcDateString(0), result: 'failed' }),
+  });
+  items.push({
     id: 'action-settings',
     group: '动作',
     label: '打开控制台设置',

@@ -2462,3 +2462,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   ≥1 秒 19 条：选择后请求 / chip 无 / hash / 导出 / 状态行 / 行耗时均 ≥1000 ms；重置恢复；`minMs: 3000` 深链回填；负数 400；
   390px 高度 44px 无溢出）。
 - 资源版本 `?v=console-redesign-104`。
+
+## 131. 第一百二十五轮（2026-12-30 凌晨）：命令面板「慢调用日志」与「今日失败日志」
+
+- 前端：`getCommandPaletteItems` 在昨日日志后新增 `action-usage-logs-slow`（「打开慢调用日志」，hint「按耗时从慢到快」，
+  `openUsageLogs({ sort: 'slowest' })`）与 `action-usage-logs-today-failed`（「打开今日失败日志」，hint `UTC <today>`，
+  `openUsageLogs({ date: utcDateString(0), result: 'failed' })`）；控制台与 `/mysearch` 均可用。
+- 测试：`tests/test_console_command_palette.py` 断言两条命令 id、hint 与 `run()` 参数；全量 **Ran 1653 tests OK**；
+  `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（搜索 / 运行两条命令 →
+  日志 `sort=slowest` / `date=<today>&result=failed`、hash 与 chip；`/mysearch` 面板同样暴露）。
+- 资源版本 `?v=console-redesign-105`。
