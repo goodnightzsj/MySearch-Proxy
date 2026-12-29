@@ -149,6 +149,21 @@ class ExportUsageLogsTests(unittest.TestCase):
         self.assertEqual(combined["rows"][0]["token_id"], token["id"])
         self.assertEqual(self.db.export_usage_logs(days=7, endpoint="/api/search", result="success")["rows"][0]["endpoint"], "/api/search")
 
+    def test_export_date_filter_scopes_utc_day(self) -> None:
+        day = (self.now - timedelta(days=4)).date()
+        date_str = day.strftime("%Y-%m-%d")
+        next_day = day + timedelta(days=1)
+        prev_day = day - timedelta(days=1)
+        self._log("tavily", 1, datetime(day.year, day.month, day.day, 12, tzinfo=timezone.utc), endpoint="in-day")
+        self._log("tavily", 1, datetime(next_day.year, next_day.month, next_day.day, 0, tzinfo=timezone.utc), endpoint="next-day")
+        self._log("tavily", 1, datetime(prev_day.year, prev_day.month, prev_day.day, 23, 59, tzinfo=timezone.utc), endpoint="prev-day")
+        exported = self.db.export_usage_logs(days=1, date=date_str)
+        self.assertEqual(exported["date"], date_str)
+        self.assertEqual([row["endpoint"] for row in exported["rows"]], ["in-day"])
+        self.assertEqual(self.db.export_usage_logs(days=7)["date"], "")
+        with self.assertRaises(ValueError):
+            self.db.export_usage_logs(date="2026-13-40")
+
     def test_export_days_window_includes_whole_days(self) -> None:
         self._log("tavily", 1, self.now, endpoint="search")
         self._log("tavily", 1, self.now - timedelta(days=1), endpoint="extract")
@@ -189,6 +204,8 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         response = await self._get("/api/usage/export.csv")
         self.assertEqual(response.status_code, 401)
         response = await self._get("/api/usage/export.csv?service=nope", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(response.status_code, 400)
+        response = await self._get("/api/usage/export.csv?date=2026-13-40", {"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 400)
 
     async def test_returns_csv_with_bom_headers_and_rows(self) -> None:
@@ -242,6 +259,13 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("mysearch-usage-social-7d-", scoped.headers["content-disposition"])
         scoped_rows = list(csv.reader(io.StringIO(scoped.text.lstrip("﻿"))))
         self.assertEqual([row[3] for row in scoped_rows[1:]], ["social/search"])
+
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        by_date = await self._get(f"/api/usage/export.csv?days=7&date={today}", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(by_date.status_code, 200)
+        self.assertIn(f"mysearch-usage-all-{today}-", by_date.headers["content-disposition"])
+        by_date_rows = list(csv.reader(io.StringIO(by_date.text.lstrip("﻿"))))
+        self.assertEqual(len(by_date_rows), 4)
 
     async def test_export_result_and_keyword_filters(self) -> None:
         conn = server.db.get_conn()

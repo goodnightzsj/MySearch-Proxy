@@ -202,6 +202,11 @@ assert.deepEqual(parseLogsHash('#/logs?page_size=100'), {pageSize: 100});
 assert.deepEqual(parseLogsHash('#/logs?page_size=500'), {});
 assert.deepEqual(parseLogsHash('#/logs?sort=oldest'), {sort: 'oldest'});
 assert.deepEqual(parseLogsHash('#/logs?sort=weird'), {});
+assert.deepEqual(parseLogsHash('#/logs?date=2026-12-28'), {date: '2026-12-28'});
+assert.deepEqual(parseLogsHash('#/logs?date=2026-12-28&endpoint=%2Fapi%2Fsearch'), {date: '2026-12-28', endpoint: '/api/search'});
+assert.deepEqual(parseLogsHash('#/logs?date=2026-13-40'), {});
+assert.deepEqual(parseLogsHash('#/logs?date=2026-02-31'), {});
+assert.deepEqual(parseLogsHash('#/logs?date=not-a-date'), {});
 assert.equal(parseLogsHash('#/tavily'), null);
 assert.equal(parseLogsHash('#/logs/extra'), null);
 assert.equal(parseLogsHash(''), null);
@@ -214,6 +219,8 @@ globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', s
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&page_size=100');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all');
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: '', date: '2026-12-28'};
+assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&date=2026-12-28');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'oldest', page: 1, pageSize: 50, tokenId: null, endpoint: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&sort=oldest');
 """)
@@ -399,12 +406,21 @@ assert.equal(columns[0].focused, true);
 assert.equal(press(columns[0], 'a'), false, 'other keys are ignored');
 assert.equal(press({closest: () => null}, 'ArrowRight'), false, 'outside chart is ignored');
 assert.equal(prevented, 5);
+let activated = 0;
+columns[1].onclick = () => { activated += 1; };
+assert.equal(press(columns[1], 'Enter'), true, 'Enter activates clickable bars');
+assert.equal(press(columns[1], ' '), true, 'Space activates clickable bars');
+assert.equal(activated, 2);
+assert.equal(press(columns[0], 'Enter'), false, 'bars without a click handler ignore Enter');
+assert.equal(prevented, 7);
 """)
 
     def test_trend_render_uses_roving_tabindex_and_keyboard_handler(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn("tabindex=\"${index === 0 ? '0' : '-1'}\" role=\"img\"", source)
         self.assertIn('onkeydown="handleTrendChartKey(event)"', source)
+        self.assertIn("onclick=\"openUsageLogs({ service: '${escapeHtml(logService)}', date: '${escapeHtml(item.stamp)}' })\"", source)
+        self.assertIn("const logService = service === 'overview' ? 'all' : service;", source)
         self.assertIn("initWorkspaceHash();", source)
         self.assertIn("window.addEventListener('popstate', () => {", source)
         self.assertIn("window.addEventListener('hashchange', () => {", source)

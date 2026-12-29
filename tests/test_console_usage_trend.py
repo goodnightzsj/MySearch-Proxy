@@ -66,6 +66,8 @@ assert.ok(html.includes('data-tip="2026-12-19 · 共 10 次 · 成功 9 · 失�
 assert.ok(html.includes('role="tooltip"'), 'tooltip host');
 assert.ok(html.includes('trend-swatch-ok') && html.includes('trend-swatch-fail'), 'legend');
 assert.ok(html.includes('aria-label="近 14 天每日调用量柱状图"'), 'chart group label');
+assert.equal((html.match(/is-clickable/g) || []).length, 14, 'daily columns are clickable');
+assert.ok(html.includes(`onclick="openUsageLogs({ service: 'tavily', date: '2026-12-19' })"`), 'clicking a day opens usage logs scoped to that date');
 assert.ok(!html.includes('NaN'), 'no NaN in output');
 """)
 
@@ -283,6 +285,8 @@ assert.ok(!hourly.includes('较前'), 'hourly view has no day-over-day delta');
 assert.ok(hourly.includes('aria-pressed="true" onclick="setUsageTrendMode(\'hourly\')"'));
 assert.ok(hourly.includes('aria-pressed="false" onclick="setUsageTrendDays(14)"'));
 assert.ok(hourly.includes('<span>00:00</span><span>12:00</span><span>23:00</span>'), 'local hour axis labels');
+assert.equal((hourly.match(/is-clickable/g) || []).length, 0, 'hourly columns stay non-clickable');
+assert.ok(!hourly.includes('openUsageLogs('), 'hourly bars do not drill into date logs');
 assert.ok(!hourly.includes('NaN') && !hourly.includes('undefined'));
 assert.ok(containers['trend-overview'].innerHTML.includes('全站近 24 小时用量'), 'all visible cards follow mode');
 assert.ok(containers['trend-overview'].innerHTML.includes('24 小时合计 <b>13</b> 次'));
@@ -293,6 +297,7 @@ assert.equal(localStorage.store[TREND_MODE_KEY], 'daily');
 assert.equal(localStorage.store[TREND_DAYS_KEY], '7');
 assert.equal((containers['trend-tavily'].innerHTML.match(/class="trend-col[ "]/g) || []).length, 7);
 assert.ok(containers['trend-tavily'].innerHTML.includes('近 7 天用量'));
+assert.ok(containers['trend-overview'].innerHTML.includes("openUsageLogs({ service: 'all', date: '2026-12-27' })"), 'overview daily bars open all-service logs');
 
 setUsageTrendMode('hourly');
 setUsageTrendMode('weekly');

@@ -226,6 +226,28 @@ class UsageLogsPageTests(unittest.TestCase):
         self.assertEqual((empty["p50_ms"], empty["p95_ms"]), (None, None))
         self.assertEqual((empty["success_count"], empty["failed_count"]), (0, 0))
 
+    def test_date_filter_scopes_utc_day_and_overrides_hours(self) -> None:
+        day = (self.now - timedelta(days=3)).date()
+        date_str = day.strftime("%Y-%m-%d")
+        next_day = day + timedelta(days=1)
+        self._log("tavily", 1, datetime(day.year, day.month, day.day, 12, tzinfo=timezone.utc), endpoint="in-day", latency=200)
+        self._log("tavily", 0, datetime(day.year, day.month, day.day, 0, 0, tzinfo=timezone.utc), endpoint="start",
+                  latency=100, failure_reason="rate_limited")
+        self._log("tavily", 1, datetime(next_day.year, next_day.month, next_day.day, 0, 0, tzinfo=timezone.utc),
+                  endpoint="next-day", latency=900)
+        payload = self.db.get_usage_logs_page(date=date_str, hours=1)
+        self.assertEqual(payload["date"], date_str)
+        self.assertEqual(payload["total"], 2)
+        self.assertEqual({row["endpoint"] for row in payload["rows"]}, {"in-day", "start"})
+        self.assertEqual((payload["success_count"], payload["failed_count"]), (1, 1))
+        self.assertEqual(payload["p95_ms"], 200)
+        self.assertEqual(payload["reasons"], [{"reason": "rate_limited", "count": 1}])
+        failed = self.db.get_usage_logs_page(date=date_str, result="failed")
+        self.assertEqual([row["endpoint"] for row in failed["rows"]], ["start"])
+        self.assertEqual(self.db.get_usage_logs_page(hours=24)["date"], "")
+        with self.assertRaises(ValueError):
+            self.db.get_usage_logs_page(date="2026-13-40")
+
     def test_hours_window_and_empty_mysearch_scope(self) -> None:
         self._log("tavily", 1, self.now - timedelta(hours=2), endpoint="recent")
         self._log("tavily", 1, self.now - timedelta(hours=30), endpoint="old")
@@ -266,7 +288,7 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         response = await self._get("/api/usage/logs")
         self.assertEqual(response.status_code, 401)
         headers = {"X-Admin-Password": "admin-test"}
-        for query in ("service=nope", "result=weird", "sort=random"):
+        for query in ("service=nope", "result=weird", "sort=random", "date=2026-13-40", "date=not-a-date"):
             response = await self._get(f"/api/usage/logs?{query}", headers)
             self.assertEqual(response.status_code, 400, query)
 
@@ -302,6 +324,7 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["result"], "all")
         self.assertEqual(payload["sort"], "newest")
         self.assertEqual(payload["reason"], "")
+        self.assertEqual(payload["date"], "")
         self.assertEqual(
             payload["reasons"],
             [{"reason": "rate_limited", "count": 1}, {"reason": "upstream_error", "count": 1}],
@@ -347,6 +370,28 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
 
         minimum = (await self._get("/api/usage/logs?hours=0", headers)).json()
         self.assertEqual(minimum["hours"], 1)
+
+    async def test_date_filter_echoed_and_scoped(self) -> None:
+        conn = server.db.get_conn()
+        day = (datetime.now(timezone.utc) - timedelta(days=5)).date()
+        date_str = day.strftime("%Y-%m-%d")
+        next_day = day + timedelta(days=1)
+        for endpoint, stamp in (
+            ("in-day", day.strftime("%Y-%m-%d 08:00:00")),
+            ("next-day", next_day.strftime("%Y-%m-%d 00:00:00")),
+        ):
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+                " VALUES ('tavily', NULL, ?, 1, 100, ?, '', NULL)",
+                (endpoint, stamp),
+            )
+        conn.commit()
+        headers = {"X-Admin-Password": "admin-test"}
+        payload = (await self._get(f"/api/usage/logs?date={date_str}&hours=1", headers)).json()
+        self.assertEqual(payload["date"], date_str)
+        self.assertEqual([row["endpoint"] for row in payload["rows"]], ["in-day"])
+        bad = await self._get("/api/usage/logs?date=2026-13-40", headers)
+        self.assertEqual(bad.status_code, 400)
 
     async def test_token_and_endpoint_filters_echoed(self) -> None:
         conn = server.db.get_conn()

@@ -874,6 +874,9 @@ function parseLogsHash(hash) {
   if (Number.isInteger(tokenId) && tokenId > 0) options.tokenId = tokenId;
   const endpoint = (params.get('endpoint') || '').trim();
   if (endpoint) options.endpoint = endpoint;
+  const date = (params.get('date') || '').trim();
+  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
+  if (parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date) options.date = date;
   return options;
 }
 
@@ -893,6 +896,7 @@ function buildLogsHash() {
     params.set('token_id', String(usageLogsState.tokenId));
   }
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
+  if (usageLogsState.date) params.set('date', usageLogsState.date);
   return `#/logs?${params.toString()}`;
 }
 
@@ -997,6 +1001,13 @@ async function copyCurrentViewLink() {
 }
 
 function handleTrendChartKey(event) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    const column = event.target;
+    if (!column || typeof column.onclick !== 'function') return false;
+    event.preventDefault();
+    column.onclick();
+    return true;
+  }
   const isPrev = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
   const isNext = event.key === 'ArrowRight' || event.key === 'ArrowDown';
   const isHome = event.key === 'Home';
@@ -4927,6 +4938,7 @@ function renderUsageTrend(service, payload) {
   const previousPeak = showPrevious ? previousSeries.reduce((max, item) => Math.max(max, item.total), 0) : 0;
   const axisMax = niceTrendMax(Math.max(peak.total, previousPeak));
   const rate = `${Math.round((successes / totals) * 100)}%`;
+  const logService = service === 'overview' ? 'all' : service;
   const columns = series.map((item, index) => {
     const height = Math.round((item.total / axisMax) * 100);
     const previous = showPrevious ? previousSeries[index] : null;
@@ -4940,7 +4952,9 @@ function renderUsageTrend(service, payload) {
     const previousNote = previous ? `，上期${previousUnit} ${fmtNum(previous.total)} 次` : '';
     const label = `${hourlyMode ? item.stamp : item.axis}：成功 ${fmtNum(item.success)}，失败 ${fmtNum(item.failed)}${previousNote}`;
     const tip = `${item.stamp} · 共 ${fmtNum(item.total)} 次 · 成功 ${fmtNum(item.success)} · 失败 ${fmtNum(item.failed)}${previous ? ` · 上期${previousUnit} ${fmtNum(previous.total)} 次` : ''}`;
-    return `<div class="trend-col${edge}" tabindex="${index === 0 ? '0' : '-1'}" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}" onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)">${ghost}<div class="trend-stack" style="height: ${height}%">${segments.join('')}</div></div>`;
+    const clickable = hourlyMode ? '' : ' is-clickable';
+    const clickAttr = hourlyMode ? '' : ` onclick="openUsageLogs({ service: '${escapeHtml(logService)}', date: '${escapeHtml(item.stamp)}' })"`;
+    return `<div class="trend-col${edge}${clickable}" tabindex="${index === 0 ? '0' : '-1'}" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}"${clickAttr} onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)">${ghost}<div class="trend-stack" style="height: ${height}%">${segments.join('')}</div></div>`;
   }).join('');
   const rows = series.map((item, index) => {
     const previous = showPrevious ? previousSeries[index] : null;
@@ -4950,7 +4964,7 @@ function renderUsageTrend(service, payload) {
   const middle = series[Math.floor(series.length / 2)];
   const desc = (hourlyMode
     ? `按 UTC 小时汇总${scopePart}，时间按本地时区显示；柱高为该小时调用总数，自下而上为成功与失败。`
-    : `按 UTC 日期汇总${scopePart}；柱高为该日调用总数，自下而上为成功与失败。`)
+    : `按 UTC 日期汇总${scopePart}；柱高为该日调用总数，自下而上为成功与失败；点击柱子查看当日调用日志。`)
     + (showPrevious ? (hourlyMode ? ' 空心柱为前 24 小时同时段调用量。' : ' 空心柱为上一周期同日调用量。') : '');
   const summary = `<span>${windowSize} ${unitLabel}合计 <b>${fmtNum(totals)}</b> 次</span>${deltaHtml}`;
   const peakStamp = hourlyMode ? peak.stamp : peak.axis;
@@ -5587,6 +5601,9 @@ function renderUsageLogsScope() {
   if (usageLogsState.endpoint) {
     chips.push(`<span class="usage-logs-scope-chip"><span class="mono">端点 ${escapeHtml(usageLogsState.endpoint)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除端点过滤" onclick="clearUsageLogsScope('endpoint')">×</button></span>`);
   }
+  if (usageLogsState.date) {
+    chips.push(`<span class="usage-logs-scope-chip"><span class="mono">日期 ${escapeHtml(usageLogsState.date)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除日期过滤" onclick="clearUsageLogsScope('date')">×</button></span>`);
+  }
   container.innerHTML = chips.join('');
   container.classList.toggle('hidden', chips.length === 0);
 }
@@ -5594,6 +5611,7 @@ function renderUsageLogsScope() {
 function clearUsageLogsScope(kind) {
   if (kind === 'token') usageLogsState.tokenId = null;
   if (kind === 'endpoint') usageLogsState.endpoint = '';
+  if (kind === 'date') usageLogsState.date = '';
   usageLogsState.page = 1;
   renderUsageLogsScope();
   loadUsageLogs();
@@ -5646,6 +5664,7 @@ function resetUsageLogsFilters() {
     pageSize: USAGE_LOGS_PAGE_SIZE,
     tokenId: null,
     endpoint: '',
+    date: '',
   };
   const setValue = (id, value) => {
     const element = document.getElementById(id);
@@ -5674,6 +5693,7 @@ function usageLogsQueryString() {
     params.set('token_id', String(usageLogsState.tokenId));
   }
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
+  if (usageLogsState.date) params.set('date', usageLogsState.date);
   params.set('page', String(usageLogsState.page || 1));
   params.set('page_size', String(usageLogsState.pageSize || USAGE_LOGS_PAGE_SIZE));
   return params.toString();
@@ -5698,6 +5718,11 @@ function openUsageLogs(options = {}) {
     pageSize: USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(Number(options.pageSize)) ? Number(options.pageSize) : USAGE_LOGS_PAGE_SIZE,
     tokenId,
     endpoint: String(options.endpoint || '').trim(),
+    date: (() => {
+      const raw = String(options.date || '').trim();
+      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00Z`) : null;
+      return parsed && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === raw ? raw : '';
+    })(),
   };
   const serviceField = document.getElementById('usage-logs-service-field');
   if (serviceField) serviceField.classList.toggle('hidden', PAGE_KIND === 'mysearch');
@@ -5831,6 +5856,7 @@ function renderUsageLogs(payload) {
     if (payload?.q) exportParams.set('q', payload.q);
     if (payload?.token_id !== null && payload?.token_id !== undefined) exportParams.set('token_id', String(payload.token_id));
     if (payload?.endpoint) exportParams.set('endpoint', payload.endpoint);
+    if (payload?.date) exportParams.set('date', payload.date);
     exportLink.href = `/api/usage/export.csv?${exportParams.toString()}`;
   }
   if (!rows.length) {

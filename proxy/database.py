@@ -1443,7 +1443,7 @@ def _usage_logs_like_pattern(value):
 
 
 def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newest", page=1, page_size=50,
-                        token_id=None, endpoint=None, reason=None):
+                        token_id=None, endpoint=None, reason=None, date=None):
     """分页浏览 usage_logs 明细（控制台「调用日志」），按时间倒序或耗时倒序。
 
     过滤语义与 export_usage_logs 对齐：service=None/""/"all" 不过滤；"social" 取
@@ -1456,8 +1456,10 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     token_id / endpoint 范围内出现过的非空失败原因及次数（按次数倒序，最多 50 个；不受
     result / q / reason 影响，供筛选下拉稳定展示）。
     sort: "newest"（id 倒序）、"slowest"（latency_ms 倒序，无耗时排最后）或 "oldest"（id 正序）。
-    返回 {"hours", "total", "success_count", "failed_count", "page", "page_size", "pages", "rows", "p50_ms",
-    "p95_ms", "reasons"}；page 越界会被夹到 [1, pages]，pages 至少为 1；rows 字段与
+    date 为 "YYYY-MM-DD"（UTC 自然日）时按该日 [00:00, 次日 00:00) 过滤并覆盖 hours 窗口（非法格式抛
+    ValueError）；reasons 范围同步限定在该日。
+    返回 {"hours", "date", "total", "success_count", "failed_count", "page", "page_size", "pages", "rows",
+    "p50_ms", "p95_ms", "reasons"}；page 越界会被夹到 [1, pages]，pages 至少为 1；rows 字段与
     get_recent_usage_logs 相同，不含凭证与请求内容；success_count / failed_count 与 p50_ms / p95_ms 均按
     当前过滤条件下全部记录（不受分页截断）统计，无耗时数据时 p50_ms / p95_ms 为 None。
     """
@@ -1475,7 +1477,14 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         raise ValueError(f"unsupported result: {result}")
     if normalized_sort not in USAGE_LOGS_SORT_VALUES:
         raise ValueError(f"unsupported sort: {sort}")
-    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    date_filter = str(date or "").strip()
+    date_end = None
+    if date_filter:
+        day = datetime.strptime(date_filter, "%Y-%m-%d").date()
+        since = day.strftime("%Y-%m-%d 00:00:00")
+        date_end = (day + timedelta(days=1)).strftime("%Y-%m-%d 00:00:00")
+    else:
+        since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
     conn = get_conn()
     if normalized_service == "social":
         where_sql, params = _usage_filter_sql(since, "mysearch", exact_service=True, endpoint="social/search", alias="u")
@@ -1488,6 +1497,9 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     else:
         where_sql, params = _usage_filter_sql(since, alias="u")
     params = list(params)
+    if date_end:
+        where_sql += " AND u.created_at < ?"
+        params.append(date_end)
     filters = [where_sql]
     scope_filters = [where_sql]
     scope_params = list(params)
@@ -1557,6 +1569,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     ).fetchall()
     return {
         "hours": hours,
+        "date": date_filter,
         "total": total,
         "success_count": success_count,
         "failed_count": failed_count,
@@ -1816,7 +1829,7 @@ def get_token_breakdown(hours=168, limit=5, token_ids=None):
     }
 
 
-def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, reason=None, token_id=None, endpoint=None):
+def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, reason=None, token_id=None, endpoint=None, date=None):
     """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
 
     只返回对账需要的字段，不含任何凭证、请求内容或上游响应；token 只带名称。
@@ -1826,17 +1839,28 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     "success" 只取成功，"failed" 只取失败。q 为可选子串，不区分大小写按字面匹配
     endpoint 或 failure_reason（与 get_usage_logs_page 同口径）。reason 精确匹配
     failure_reason；token_id 精确过滤某个 Token；endpoint 精确过滤某个端点
-    （三者可与其余过滤组合，与 get_usage_logs_page 一致）。
-    返回 {"days", "since", "rows": [...]}，最多 limit 行。
+    （三者可与其余过滤组合，与 get_usage_logs_page 一致）。date 为 "YYYY-MM-DD"（UTC 自然日）时
+    只导出该日并覆盖 days 窗口（非法格式抛 ValueError）。
+    返回 {"days", "date", "since", "rows": [...]}，最多 limit 行。
     """
     days = max(1, min(int(days), 90))
     limit = max(1, min(int(limit), 100000))
     normalized_result = (result or "").strip().lower() or "all"
     if normalized_result not in USAGE_LOGS_RESULT_VALUES:
         raise ValueError(f"unsupported result: {result}")
-    start = (datetime.now(timezone.utc).date() - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    date_filter = str(date or "").strip()
+    date_end = None
+    if date_filter:
+        day = datetime.strptime(date_filter, "%Y-%m-%d").date()
+        start = day.strftime("%Y-%m-%d")
+        date_end = (day + timedelta(days=1)).strftime("%Y-%m-%d")
+    else:
+        start = (datetime.now(timezone.utc).date() - timedelta(days=days - 1)).strftime("%Y-%m-%d")
     filters = ["u.created_at >= ?"]
     params = [start]
+    if date_end:
+        filters.append("u.created_at < ?")
+        params.append(date_end)
     if service and service != "all":
         if service == "mysearch":
             filters.append("u.token_id IN (SELECT id FROM tokens WHERE service = 'mysearch')")
@@ -1879,6 +1903,7 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     ).fetchall()
     return {
         "days": days,
+        "date": date_filter,
         "since": start,
         "rows": [
             {

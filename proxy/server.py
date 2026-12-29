@@ -2769,6 +2769,17 @@ def _csv_cell(value):
     return "" if value is None else value
 
 
+def _usage_logs_date_filter(value: str) -> str:
+    """校验调用日志 / 导出的 date 参数（UTC 自然日 YYYY-MM-DD），非法返回 400。"""
+    date_filter = (value or "").strip()
+    if date_filter:
+        try:
+            datetime.strptime(date_filter, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="unsupported date")
+    return date_filter
+
+
 @app.get("/api/usage/export.csv")
 async def export_usage_csv(
     days: int = USAGE_EXPORT_DAYS_DEFAULT,
@@ -2778,15 +2789,17 @@ async def export_usage_csv(
     reason: str = "",
     token_id: int | None = None,
     endpoint: str = "",
+    date: str = "",
     _=Depends(verify_admin),
 ):
-    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint 与调用日志同口径。"""
+    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint / date 与调用日志同口径。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
     normalized_result = (result or "").strip().lower()
     if normalized_result not in USAGE_LOGS_RESULT_VALUES:
         raise HTTPException(status_code=400, detail="unsupported result")
+    date_filter = _usage_logs_date_filter(date)
     export = db.export_usage_logs(
         days=days,
         service=normalized or None,
@@ -2796,6 +2809,7 @@ async def export_usage_csv(
         reason=(reason or "").strip() or None,
         token_id=token_id,
         endpoint=(endpoint or "").strip() or None,
+        date=date_filter or None,
     )
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -2810,7 +2824,8 @@ async def export_usage_csv(
             row["upstream_status"], row["token_id"], _csv_cell(row["token_name"]),
         ])
     scope = normalized or "all"
-    filename = f"mysearch-usage-{scope}-{export['days']}d-{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
+    suffix = date_filter if date_filter else f"{export['days']}d"
+    filename = f"mysearch-usage-{scope}-{suffix}-{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
     return Response(
         content="﻿" + buffer.getvalue(),
         media_type="text/csv; charset=utf-8",
@@ -2836,9 +2851,10 @@ async def usage_logs_page(
     token_id: int | None = None,
     endpoint: str = "",
     reason: str = "",
+    date: str = "",
     _=Depends(verify_admin),
 ):
-    """分页浏览 usage_logs 明细（控制台「调用日志」）；service 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
+    """分页浏览 usage_logs 明细（控制台「调用日志」）；service / date 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
@@ -2850,6 +2866,7 @@ async def usage_logs_page(
         raise HTTPException(status_code=400, detail="unsupported sort")
     endpoint_filter = (endpoint or "").strip()
     reason_filter = (reason or "").strip()
+    date_filter = _usage_logs_date_filter(date)
     payload = db.get_usage_logs_page(
         hours=max(1, min(int(hours), db.USAGE_LOGS_PAGE_HOURS_MAX)),
         service=normalized or None,
@@ -2861,6 +2878,7 @@ async def usage_logs_page(
         token_id=token_id,
         endpoint=endpoint_filter or None,
         reason=reason_filter or None,
+        date=date_filter or None,
     )
     payload.update({
         "service": normalized or "all",
@@ -2870,6 +2888,7 @@ async def usage_logs_page(
         "token_id": token_id,
         "endpoint": endpoint_filter,
         "reason": reason_filter,
+        "date": date_filter,
     })
     return payload
 

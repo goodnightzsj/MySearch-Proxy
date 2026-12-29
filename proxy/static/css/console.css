@@ -1897,6 +1897,10 @@ button.hero-focus-stamp:disabled {
   cursor: default;
 }
 
+.trend-col.is-clickable {
+  cursor: pointer;
+}
+
 .trend-col:hover .trend-stack {
   filter: brightness(1.08);
 }

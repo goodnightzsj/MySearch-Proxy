@@ -2232,3 +2232,23 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   r103 Token 抽屉最近调用结果 / 原因下钻、r104 最近调用卡 Token 单元格下钻、r105 接入台 Provider Readiness 卡片链接到控制台
   工作台、r107 诊断抽屉当前筛选标签高亮与动态明细条数提示；r101 QA v76、r106 QA v77、r108 QA v78。测试 **Ran 1635 tests OK**，
   资源版本 `?v=console-redesign-92`，最终生产 revision 见 `raw/deploy-*.md`。
+
+## 114. 第一百零九轮（2026-12-29 深夜）：调用日志按 UTC 日期筛选 + 趋势图日柱子点击下钻
+
+- 后端：`get_usage_logs_page(..., date=None)` 与 `export_usage_logs(..., date=None)` 支持 `YYYY-MM-DD`（UTC 自然日）过滤
+  `[00:00, 次日 00:00)` 并覆盖 `hours` / `days` 窗口（非法格式抛 `ValueError`），`reasons` 范围同步限定；两者返回补 `date`。
+  `/api/usage/logs` 与 `/api/usage/export.csv` 新增 `date` 参数（`_usage_logs_date_filter` 校验，非法返回 400），日志响应回显
+  `date`，导出文件名在按日导出时为 `mysearch-usage-<scope>-<date>-<today>.csv`。
+- 前端：`usageLogsState.date`；`openUsageLogs({ date })` / `parseLogsHash` / `buildLogsHash` / `usageLogsQueryString` / 导出链接
+  支持 `date`（前端严格校验真实日历日，非法值忽略）；筛选栏下方新增可移除的「日期 YYYY-MM-DD ×」scope chip
+  （`clearUsageLogsScope('date')`），重置清空；`renderUsageTrend` 日视图柱子加 `is-clickable` 与
+  `onclick="openUsageLogs({ service: <logService>, date: <stamp> })"`（总览 `all`、工作台各自服务、MySearch `mysearch`），
+  `handleTrendChartKey` 支持 Enter / 空格触发柱子 onclick，描述文案补充「点击柱子查看当日调用日志」；CSS
+  `.trend-col.is-clickable { cursor: pointer; }`。
+- 测试：`tests/test_usage_logs_page.py` +2（DB 日过滤 / 端点回显与 400）；`tests/test_usage_export.py` +1 与端点断言；
+  `tests/test_console_hash_routing.py` 日期解析 / 构建与 Enter 激活断言；`tests/test_console_usage_logs.py` +1
+  （日期 chip / query / 导出 / 移除 / 非法日期忽略）与 reset 断言；`tests/test_console_usage_trend.py` 日柱子 onclick / 可点击类
+  与小时视图不可点断言；全量 **Ran 1639 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、
+  `ui_sweep.py` 150/150；Playwright 预览走查（点击趋势日柱子 → 日志弹层 `date` chip、请求 `date=YYYY-MM-DD`、导出链接带 date、
+  移除 chip 恢复；回车激活柱子；小时视图无 onclick）。
+- 资源版本 `?v=console-redesign-93`。
