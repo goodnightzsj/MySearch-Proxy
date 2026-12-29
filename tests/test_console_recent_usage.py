@@ -69,6 +69,8 @@ assert.ok(html.includes("openUsageLogs({ service: 'tavily', endpoint: &quot;/api
 assert.equal((html.match(/title="在调用日志中按此结果筛选"/g) || []).length, 2, 'every row result drills into usage logs');
 assert.ok(html.includes("openUsageLogs({ service: 'tavily', result: 'failed' })"), 'failed row result opens failed logs in card scope');
 assert.ok(html.includes("openUsageLogs({ service: 'tavily', result: 'success' })"), 'success row result opens success logs in card scope');
+assert.equal((html.match(/title="在调用日志中按此 Token 筛选"/g) || []).length, 1, 'rows with token id drill by token');
+assert.ok(html.includes("openUsageLogs({ service: 'tavily', tokenId: 3 })"), 'token drill keeps card service scope');
 assert.ok(html.includes('demo-bot'));
 assert.ok(html.includes('onclick="openRequestDiagnostics()"'), 'header links to request diagnostics');
 assert.ok(html.includes("openUsageLogs({ service: 'tavily' })"), 'header opens usage logs in current scope');
@@ -96,13 +98,16 @@ renderRecentUsage('overview', {hours: 168, rows: [
 ]});
 assert.ok(containers['recent-usage-overview'].innerHTML.includes("openUsageLogs({ service: 'all', result: 'failed', reason: &quot;rate_limited&quot; })"), 'overview card drills with all services');
 assert.ok(containers['recent-usage-overview'].innerHTML.includes("openUsageLogs({ service: 'all', result: 'failed' })"), 'overview result drill keeps all services');
+assert.ok(!containers['recent-usage-overview'].innerHTML.includes('title="在调用日志中按此 Token 筛选"'), 'missing token id stays plain text');
 renderRecentUsage('mysearch', {hours: 168, rows: [
   {id: 6, endpoint: '/api/search', success: false, latency_ms: 10, created_at: '2026-12-22T00:00:00Z',
    failure_reason: 'quota_exhausted', upstream_status: 429, token_id: 2, token_name: 'mcp'},
 ]});
 assert.ok(containers['recent-usage-mysearch'].innerHTML.includes("openUsageLogs({ service: 'mysearch', result: 'failed', reason: &quot;quota_exhausted&quot; })"), 'mysearch card drills with mysearch scope');
 assert.ok(containers['recent-usage-mysearch'].innerHTML.includes("openUsageLogs({ service: 'mysearch', result: 'failed' })"), 'mysearch result drill keeps mysearch scope');
+assert.ok(containers['recent-usage-mysearch'].innerHTML.includes("openUsageLogs({ service: 'mysearch', tokenId: 2 })"), 'mysearch token drill keeps mysearch scope');
 assert.ok(xss.includes('#7'), 'falls back to token id when name is empty');
+assert.ok(xss.includes("openUsageLogs({ service: 'tavily', tokenId: 7 })"), 'token id fallback still drills');
 assert.ok(xss.includes('未同步'), 'invalid time uses placeholder');
 assert.ok(xss.includes('—'), 'missing latency uses placeholder');
 
@@ -116,6 +121,7 @@ const escaped = containers['recent-usage-tavily'].innerHTML;
 assert.ok(!escaped.includes('<b>x</b>') && escaped.includes('&lt;b&gt;x&lt;/b&gt;'));
 assert.equal((escaped.match(/title="在调用日志中按此端点筛选"/g) || []).length, 1, 'missing endpoint stays a placeholder');
 assert.ok(escaped.includes("openUsageLogs({ service: 'tavily', endpoint: &quot;/x&quot; })"));
+assert.equal((escaped.match(/title="在调用日志中按此 Token 筛选"/g) || []).length, 1, 'row without token id keeps token placeholder');
 """)
 
     def test_summary_strip_and_endpoint_chips(self) -> None:

@@ -5466,9 +5466,14 @@ function renderRecentUsage(service, recent) {
     const slowBadge = slow
       ? ` <span class="recent-usage-slow" title="高于窗口 p95（${fmtNum(p95)} ms）">偏慢</span>`
       : '';
-    const token = row.token_name
+    const tokenText = row.token_name
       ? escapeHtml(row.token_name)
       : (row.token_id !== null && row.token_id !== undefined ? `#${escapeHtml(row.token_id)}` : '—');
+    const tokenIdValue = row.token_id === null || row.token_id === undefined ? null : Number(row.token_id);
+    const hasToken = tokenIdValue !== null && Number.isFinite(tokenIdValue);
+    const token = hasToken
+      ? `<button type="button" class="usage-logs-cell-link" title="在调用日志中按此 Token 筛选" onclick="openUsageLogs({ service: '${escapeHtml(exportService)}', tokenId: ${tokenIdValue} })">${tokenText}</button>`
+      : tokenText;
     const endpoint = row.endpoint
       ? `<button type="button" class="usage-logs-cell-link" title="在调用日志中按此端点筛选" onclick="openUsageLogs({ service: '${escapeHtml(exportService)}', endpoint: ${escapeHtml(JSON.stringify(String(row.endpoint)))} })">${escapeHtml(row.endpoint)}</button>`
       : '—';

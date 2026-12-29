@@ -2166,3 +2166,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   （31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（打开 tavily #1 Token 抽屉，点成功结果 → 日志 `tokenId=1`、`result=success`；
   合成失败行点原因 → `tokenId=1`、`result=failed`、`reason=rate_limited`）。
 - 资源版本 `?v=console-redesign-89`。
+
+## 107. 第一百零四轮（2026-12-29 晚）：「最近调用」卡 Token 单元格点击下钻调用日志
+
+- 前端：`renderRecentUsage` Token 单元格在行带有效 `token_id` 时改为 `button.usage-logs-cell-link`（`title="在调用日志中按此 Token 筛选"`，
+  onclick `openUsageLogs({ service: <exportService>, tokenId })`，沿用卡片服务范围；无名称显示 `#id`，无 `token_id` 保持纯文本 `—`）。
+  端点 / 结果 / 失败原因下钻不变。
+- 测试：`tests/test_console_recent_usage.py` 断言 Token 按钮计数 1（带 id 行）、`tokenId: 3` onclick、`#7` 回退仍可下钻、无 id 保持
+  纯文本、总览 / mysearch 范围保持；全量 **Ran 1632 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、
+  `ui_sweep.py` 150/150；Playwright 预览走查（总览卡 Token 单元格点击 → 日志 `service=all`、`token_id` 与 hash 同步）。
+- 资源版本 `?v=console-redesign-90`。
