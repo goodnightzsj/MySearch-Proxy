@@ -28,7 +28,7 @@ const USAGE_LOGS_PAGE_SIZE = 50;
 const USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: '' };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '' };
 let usageLogsGeneration = 0;
 let latestServices = {};
 let latestMySearch = {};
@@ -82,6 +82,7 @@ elements['usage-logs'] = makeEl('usage-logs', {classes: ['hidden']});
 elements['usage-logs-service-field'] = makeEl('usage-logs-service-field');
 elements['usage-logs-scope'] = makeEl('usage-logs-scope', {classes: ['hidden']});
 elements['usage-logs-hours'] = makeEl('usage-logs-hours', {value: '168'});
+elements['usage-logs-date'] = makeEl('usage-logs-date', {value: ''});
 elements['usage-logs-service'] = makeEl('usage-logs-service', {value: 'all'});
 elements['usage-logs-result'] = makeEl('usage-logs-result', {value: 'all'});
 elements['usage-logs-reason'] = makeEl('usage-logs-reason', {value: ''});
@@ -294,6 +295,48 @@ openUsageLogs({ service: 'all', date: '2026-02-31' });
 await flush();
 assert.equal(usageLogsState.date, '', 'invalid calendar date is ignored');
 assert.ok(!apiCalls.at(-1)[1].includes('date='), apiCalls.at(-1)[1]);
+""")
+
+    def test_date_input_filter_apply_and_clear(self) -> None:
+        self.run_console(r"""
+globalThis.window = {
+  location: {hash: ''},
+  history: {replaceState: (state, title, url) => { window.location.hash = url; }},
+};
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.isShellVisible = id => id === 'usage-logs' && !elements['usage-logs'].classList.contains('hidden');
+apiPayloads.push({hours: 168, total: 1, date: '2026-12-28', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'all', date: '2026-12-28' });
+await flush();
+assert.equal(elements['usage-logs-date'].value, '2026-12-28', 'deep-linked date fills the date input');
+apiPayloads.push({hours: 168, total: 0, date: '', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+clearUsageLogsScope('date');
+await flush();
+assert.equal(elements['usage-logs-date'].value, '', 'chip removal clears the date input');
+
+elements['usage-logs-date'].value = '2026-12-20';
+apiPayloads.push({hours: 168, total: 2, date: '2026-12-20', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.date, '2026-12-20');
+assert.ok(apiCalls.at(-1)[1].includes('date=2026-12-20'), apiCalls.at(-1)[1]);
+assert.ok(elements['usage-logs-scope'].innerHTML.includes('日期 2026-12-20'), 'date chip appears from the input');
+assert.ok(elements['usage-logs-export'].href.includes('date=2026-12-20'), elements['usage-logs-export'].href);
+assert.ok(window.location.hash.includes('date=2026-12-20'), window.location.hash);
+
+elements['usage-logs-date'].value = '';
+apiPayloads.push({hours: 168, total: 0, date: '', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.date, '');
+assert.ok(!apiCalls.at(-1)[1].includes('date='), apiCalls.at(-1)[1]);
+assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), true, 'empty date input hides the chip');
+
+elements['usage-logs-date'].value = '2026-12-20';
+apiPayloads.push({hours: 168, total: 0, date: '', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+resetUsageLogsFilters();
+await flush();
+assert.equal(elements['usage-logs-date'].value, '', 'reset clears the date input');
 """)
 
     def test_status_line_includes_window_stats(self) -> None:
@@ -643,7 +686,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
             'role="dialog" aria-modal="true" aria-labelledby="usage-logs-title"',
             'data-overlay-autofocus="true"',
             'onclick="closeUsageLogs()"',
-            'id="usage-logs-hours"', '<option value="1">近 1 小时</option>', 'id="usage-logs-service"', 'id="usage-logs-result"',
+            'id="usage-logs-hours"', '<option value="1">近 1 小时</option>', 'type="date" id="usage-logs-date" onchange="applyUsageLogsFilters()"', 'id="usage-logs-service"', 'id="usage-logs-result"',
             'id="usage-logs-reason" onchange="applyUsageLogsFilters()"', '<option value="">全部原因</option>',
             'id="usage-logs-sort"', '<option value="oldest">最早优先</option>', 'id="usage-logs-q"', 'id="usage-logs-body"',
             'id="usage-logs-page-size" onchange="applyUsageLogsFilters()"', '<option value="100">100</option>',

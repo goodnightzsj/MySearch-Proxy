@@ -5563,7 +5563,7 @@ const USAGE_LOGS_PAGE_SIZE = 50;
 const USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: '' };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '' };
 let usageLogsGeneration = 0;
 
 function usageLogsDefaultService() {
@@ -5620,7 +5620,11 @@ function clearUsageLogsScope(kind) {
   if (kind === 'token') usageLogsState.tokenId = null;
   if (kind === 'key') usageLogsState.keyId = null;
   if (kind === 'endpoint') usageLogsState.endpoint = '';
-  if (kind === 'date') usageLogsState.date = '';
+  if (kind === 'date') {
+    usageLogsState.date = '';
+    const dateInput = document.getElementById('usage-logs-date');
+    if (dateInput) dateInput.value = '';
+  }
   usageLogsState.page = 1;
   renderUsageLogsScope();
   loadUsageLogs();
@@ -5687,6 +5691,7 @@ function resetUsageLogsFilters() {
   setValue('usage-logs-sort', usageLogsState.sort);
   setValue('usage-logs-page-size', String(usageLogsState.pageSize));
   setValue('usage-logs-q', '');
+  setValue('usage-logs-date', '');
   renderUsageLogsScope();
   loadUsageLogs();
 }
@@ -5752,6 +5757,7 @@ function openUsageLogs(options = {}) {
   setValue('usage-logs-sort', usageLogsState.sort);
   setValue('usage-logs-q', usageLogsState.q);
   setValue('usage-logs-page-size', String(usageLogsState.pageSize));
+  setValue('usage-logs-date', usageLogsState.date);
   const reasonSelect = document.getElementById('usage-logs-reason');
   if (reasonSelect) reasonSelect.value = usageLogsState.reason;
   renderUsageLogsScope();
@@ -5782,7 +5788,10 @@ function applyUsageLogsFilters() {
   usageLogsState.q = String(read('usage-logs-q', '')).trim();
   const pageSize = Number(read('usage-logs-page-size', String(USAGE_LOGS_PAGE_SIZE)));
   usageLogsState.pageSize = USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(pageSize) ? pageSize : USAGE_LOGS_PAGE_SIZE;
+  const rawDate = String(read('usage-logs-date', '')).trim();
+  usageLogsState.date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
   usageLogsState.page = 1;
+  renderUsageLogsScope();
   loadUsageLogs();
 }
 

@@ -18,6 +18,9 @@
           <option value="720">近 30 天</option>
         </select>
       </label>
+      <label for="usage-logs-date">日期（UTC）
+        <input type="date" id="usage-logs-date" onchange="applyUsageLogsFilters()">
+      </label>
       <label for="usage-logs-service" id="usage-logs-service-field">服务
         <select id="usage-logs-service" onchange="applyUsageLogsFilters()">
           <option value="all">全部服务</option>

@@ -2292,3 +2292,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
     Key chip（`Key #id ×`）与导出 / hash `key_id`、移除 chip 清除过滤、「查看失败日志」按钮预置 `keyId` + `result=failed`；
   - 资源版本断言更新为 `v=console-redesign-95`。
 - 无代码改动；资源版本保持 `?v=console-redesign-95`。
+
+## 118. 第一百一十三轮（2026-12-29 深夜）：调用日志「日期（UTC）」原生日期输入
+
+- 模板：`_usage_logs_modal.html` 筛选行在「时间范围」后新增 `<input type="date" id="usage-logs-date" onchange="applyUsageLogsFilters()">`（label「日期（UTC）」）。
+- 前端：`usageLogsState` 初始值补齐 `keyId: null` 与 `date: ''`；`applyUsageLogsFilters` 读取日期输入（仅接受
+  `YYYY-MM-DD`，否则清空），写回 `usageLogsState.date` 并调用 `renderUsageLogsScope()` 使日期 chip 与输入联动；
+  `openUsageLogs` / `resetUsageLogsFilters` 同步输入值（深链日期回填 / 重置清空）；`clearUsageLogsScope('date')`
+  同时清空输入框；选日期后请求 / hash / 导出链接带 `date=YYYY-MM-DD`（覆盖时间范围，后端语义不变）。
+- 样式：`.usage-logs-filters input[type="date"]` 设 `color-scheme: light`，`body.theme-dark` 下为 `dark`（原生图标对比度）；
+  720px 以下与下拉一致 `min-height: 44px`。
+- 测试：`tests/test_console_usage_logs.py` 新增 `test_date_input_filter_apply_and_clear`（深链回填、chip 移除清空输入、
+  输入应用后 query / chip / 导出 / hash、清空输入隐藏 chip、重置清空输入）与模板 `type="date"` 断言；全量
+  **Ran 1645 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright
+  预览走查（填入 2026-11-30 → 请求 / chip / hash / 导出带 date；移除 chip 与清空输入均恢复；重置清空；390px 宽 44px 高无溢出）。
+- 资源版本 `?v=console-redesign-96`。
