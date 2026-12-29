@@ -2485,3 +2485,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
     `min_ms=`；重置状态断言补充 `minMs: 0` 与 `minMsInput: '0'`；
   - 资源版本断言更新为 `v=console-redesign-105`。
 - 无代码改动；资源版本保持 `?v=console-redesign-105`。
+
+## 133. 第一百二十七轮（2026-12-30 凌晨）：请求诊断 Request / Call ID 一键复制
+
+- 前端：`renderDiagnosticRequest` 在展开详情的 `Request <id>` 行与每条运行时调用 `Call <id>` 行后新增「复制」按钮
+  （`.diagnostics-copy-id`，`onclick="copyText(<JSON 字符串>, this)"`，title「复制 Request ID」/「复制 Call ID」，沿用
+  `copyText` 的「已复制 / 复制失败」按钮反馈）；ID 缺失时不渲染按钮；ID 仍经 `escapeHtml(JSON.stringify(...))` 转义。
+- 样式：`.diagnostics-copy-id`（左距 8px、紧凑内边距 2px 8px、11px 字号、垂直居中）。
+- 测试：`tests/test_console_diagnostics.py` 断言 Request / Call 复制按钮 onclick、数量与缺失 ID 不渲染，样式断言；
+  全量 **Ran 1653 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright
+  预览走查（展开全部诊断请求共 38 个复制按钮；点击 Request ID 复制按钮 → 剪贴板内容一致、按钮显示「已复制」）。
+- 资源版本 `?v=console-redesign-106`。

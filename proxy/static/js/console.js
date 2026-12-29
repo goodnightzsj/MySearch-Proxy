@@ -1579,13 +1579,13 @@ function renderDiagnosticRequest(request) {
   return `<details class="settings-advanced">
     <summary>${escapeHtml(request.tool)} · ${escapeHtml(request.outcome)} · ${escapeHtml(diagnosticDuration(request.elapsed_ms))} · ${escapeHtml(formatTime(request.started_at))}<br><span class="hint">最慢已记录阶段：${slowest ? `${escapeHtml(slowest.name)} · ${escapeHtml(diagnosticDuration(slowest.elapsed_ms))}` : '未知'}${details.phases_truncated ? '（记录有截断）' : ''}</span></summary>
     <div class="drawer-section-body">
-      <p class="inline-meta-base-url mono">Request ${escapeHtml(request.request_id)}</p>
+      <p class="inline-meta-base-url mono">Request ${escapeHtml(request.request_id)}${request.request_id ? ` <button type="button" class="btn btn-soft btn-sm diagnostics-copy-id" title="复制 Request ID" onclick="copyText(${escapeHtml(JSON.stringify(String(request.request_id)))}, this)">复制</button>` : ''}</p>
       <p>缓存：${request.cache_hit === true ? '命中' : request.cache_hit === false ? '未命中' : '未知'} · 运行时调用 ${escapeHtml(fmtNum(details.call_count))} 次</p>
       ${request.failure_reason ? `<p>失败：${escapeHtml(request.failure_reason)}</p>` : ''}
       ${details.warning ? '<p class="hint">诊断上报存在缺失。</p>' : ''}
       <strong>运行时已报告用量</strong>
       ${renderDiagnosticUsage(details.usage)}
-      ${calls.length ? `<strong>运行时调用</strong><ul>${calls.slice(0, 20).map((call) => `<li>${escapeHtml(call.provider)} · ${escapeHtml(call.operation)} · ${escapeHtml(call.outcome)} · ${escapeHtml(diagnosticDuration(call.elapsed_ms))}<p class="inline-meta-base-url mono">Call ${escapeHtml(call.call_id)}</p></li>`).join('')}</ul>` : ''}
+      ${calls.length ? `<strong>运行时调用</strong><ul>${calls.slice(0, 20).map((call) => `<li>${escapeHtml(call.provider)} · ${escapeHtml(call.operation)} · ${escapeHtml(call.outcome)} · ${escapeHtml(diagnosticDuration(call.elapsed_ms))}<p class="inline-meta-base-url mono">Call ${escapeHtml(call.call_id)}${call.call_id ? ` <button type="button" class="btn btn-soft btn-sm diagnostics-copy-id" title="复制 Call ID" onclick="copyText(${escapeHtml(JSON.stringify(String(call.call_id)))}, this)">复制</button>` : ''}</p></li>`).join('')}</ul>` : ''}
       <strong>关联的物理尝试</strong>
       <p class="hint">列出本请求关联的所有 Provider；运行时与代理层记录不相加，重试可能使一个 Call 对应多次物理尝试。</p>
       ${attempts.length ? `<ol class="drawer-section-body">${attempts.slice(0, 20).map(renderDiagnosticAttempt).join('')}</ol>` : '<p class="hint">暂无关联的代理尝试；可能为缓存命中、直连调用或尚未上报。</p>'}

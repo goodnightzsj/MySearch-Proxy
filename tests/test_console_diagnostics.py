@@ -107,6 +107,12 @@ assert.ok(html.includes('逻辑请求') && html.includes('物理尝试'));
 assert.ok(html.includes('400 ms') && html.includes('100 ms') && html.includes('300 ms'));
 assert.ok(html.includes('auth_rejected') && html.includes('call-fixture'));
 assert.ok(html.includes('运行时调用') && html.includes('runtime-call-fixture'));
+assert.ok(html.includes('onclick="copyText(&quot;request-fixture&quot;, this)"'), 'request id has a copy button');
+assert.ok(html.includes('onclick="copyText(&quot;runtime-call-fixture&quot;, this)"'), 'call id has a copy button');
+assert.equal((html.match(/diagnostics-copy-id/g) || []).length, 2, 'one copy button per request id and call id');
+const noIds = renderDiagnosticRequest({tool: 'search', outcome: 'success', elapsed_ms: 10, started_at: '2026-11-17T00:00:00Z',
+  diagnostics: {calls: [{provider: 'exa', operation: 'search', outcome: 'success', elapsed_ms: 5, call_id: ''}]}, attempts: []});
+assert.ok(!noIds.includes('diagnostics-copy-id'), 'missing ids omit copy buttons');
 assert.ok(html.includes('exa · cost：0.000001 usd'));
 assert.ok(html.includes('tavily · credits：0 credits'));
 assert.ok(html.includes('缓存：未知'));
@@ -339,6 +345,7 @@ assert.equal(node('detail-drawer-body').innerHTML, 'token-fixture');
         self.assertIn('input[type="search"] {', css)
         self.assertIn(".drawer-form-grid {\n    grid-template-columns: 1fr;", css)
         self.assertIn("button.tag-button.is-active {", css)
+        self.assertIn(".diagnostics-copy-id {", css)
 
     def test_both_pages_render_one_accessible_diagnostics_button(self) -> None:
         class Buttons(HTMLParser):
