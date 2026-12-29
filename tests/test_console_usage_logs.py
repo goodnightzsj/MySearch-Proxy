@@ -711,6 +711,8 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
         css = CSS.read_text(encoding="utf-8")
         self.assertIn(".usage-logs-shell {", css)
         self.assertIn(".usage-logs-cell-link {", css)
+        self.assertIn(".usage-logs-search { flex: 1 1 280px; min-width: 260px; }", css)
+        self.assertIn(".usage-logs-search-row .btn { flex: 0 0 auto; white-space: nowrap; }", css)
         media_start = css.index("@media (max-width: 720px) {")
         depth, index = 0, media_start
         while index < len(css):

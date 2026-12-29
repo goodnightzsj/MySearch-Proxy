@@ -2321,3 +2321,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   **Ran 1645 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查
   （命令面板搜索今日 / 昨日 → 打开日志带 date chip、hours 置灰 opacity 0.55 与 title、清除后恢复；`/mysearch` 面板同样暴露两条命令）。
 - 资源版本 `?v=console-redesign-97`。
+
+## 120. 第一百一十五轮（2026-12-30 凌晨）：日志筛选行布局修复（搜索表单独占一行）
+
+- 问题：加入「日期（UTC）」后 1440 宽弹层筛选行过于拥挤，搜索输入被压到 ~120px，`筛选` / `重置` 按钮文字折成两行。
+- 样式：`.usage-logs-search { flex: 1 1 280px; min-width: 260px; }`（放不下时整体换行并占满整行）；
+  `.usage-logs-search-row .btn { flex: 0 0 auto; white-space: nowrap; }`（按钮不收缩、不折行）。桌面端变为
+  「6 个筛选下拉一行 + 搜索输入与按钮独占第二行」，移动端 2 列布局不变。
+- 测试：`tests/test_console_usage_logs.py` 模板 / 样式断言补充两条 CSS 规则；全量 **Ran 1645 tests OK**；
+  `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 截图核对桌面浅色 / 深色与 390px。
+- 资源版本 `?v=console-redesign-98`。
