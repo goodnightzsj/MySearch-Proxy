@@ -73,6 +73,23 @@ assert.ok(html.includes(`<tr><td><button type="button" class="usage-logs-cell-li
 assert.ok(!html.includes('NaN'), 'no NaN in output');
 """)
 
+    def test_hourly_tooltip_includes_utc_when_local_timezone_differs(self) -> None:
+        self.run_console(("formatTrendDate", "niceTrendMax", "formatTrendHour", "formatTrendHourStamp", "renderTrendRangeButtons", "renderUsageTrend"), r"""
+process.env.TZ = 'Asia/Shanghai';
+usageTrendMode = 'hourly';
+const hours = Array.from({length: 24}, (_, index) => {
+  const hour = `2026-12-27T${String(index).padStart(2, '0')}:00Z`;
+  if (index === 5) return {hour, success: 8, failed: 2, total: 10};
+  return {hour, success: 0, failed: 0, total: 0};
+});
+renderUsageTrend('tavily', {hourly: hours});
+const html = root.innerHTML;
+assert.ok(html.includes('data-tip="12-27 13:00（UTC 12-27 05:00） · 共 10 次 · 成功 8 · 失败 2"'), 'hourly tooltip shows UTC when local differs');
+assert.ok(html.includes('aria-label="12-27 13:00：成功 8，失败 2"'), 'local aria label unchanged');
+assert.ok(html.includes(`onclick="openUsageLogs({ service: 'tavily', hour: '2026-12-27T05' })"`), 'drill uses UTC hour key');
+assert.ok(html.includes('12-27 13:00</button>'), 'table shows local hour text');
+""")
+
     def test_trend_empty_and_missing_states(self) -> None:
         self.run_console(("formatTrendDate", "niceTrendMax", "renderTrendRangeButtons", "renderUsageTrend"), r"""
 const zeros = Array.from({length: 14}, (_, index) => ({date: `2026-12-${String(14 + index).padStart(2, '0')}`, success: 0, failed: 0}));

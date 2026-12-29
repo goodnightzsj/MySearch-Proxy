@@ -2496,3 +2496,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   全量 **Ran 1653 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright
   预览走查（展开全部诊断请求共 38 个复制按钮；点击 Request ID 复制按钮 → 剪贴板内容一致、按钮显示「已复制」）。
 - 资源版本 `?v=console-redesign-106`。
+
+## 134. 第一百二十八轮（2026-12-30 凌晨）：24 小时趋势 tooltip 附带 UTC 小时
+
+- 前端：`renderUsageTrend` 小时视图由 `hourKey`（`YYYY-MM-DDTHH`）推导 UTC 显示（`MM-DD HH:00`）；当本地时区显示与 UTC 不同时
+  在 `data-tip` 中于本地时间后追加 `（UTC MM-DD HH:00）`，与下钻后日志弹层的小时 chip（UTC）保持一致；本地时区即 UTC 时不重复显示；
+  `aria-label` 保持本地时间不变。
+- 测试：`tests/test_console_usage_trend.py` 新增 `test_hourly_tooltip_includes_utc_when_local_timezone_differs`（`TZ=Asia/Shanghai`，
+  断言 data-tip 含 `（UTC 12-27 05:00）`、aria-label 保持本地 `12-27 13:00`、onclick 使用 UTC hourKey、数据表显示本地时间）；
+  全量 **Ran 1654 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查
+  （小时柱 tooltip `12-29 06:00（UTC 12-28 22:00） · 共 2 次 …` 且 UTC 与 onclick hourKey 一致；点击仍下钻该 UTC 小时；日视图 tooltip 不含 UTC）。
+- 资源版本 `?v=console-redesign-107`。

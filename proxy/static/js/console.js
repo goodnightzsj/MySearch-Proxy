@@ -5009,7 +5009,9 @@ function renderUsageTrend(service, payload) {
     const edge = index === 0 ? ' is-first' : (index === series.length - 1 ? ' is-last' : '');
     const previousNote = previous ? `，上期${previousUnit} ${fmtNum(previous.total)} 次` : '';
     const label = `${hourlyMode ? item.stamp : item.axis}：成功 ${fmtNum(item.success)}，失败 ${fmtNum(item.failed)}${previousNote}`;
-    const tip = `${item.stamp} · 共 ${fmtNum(item.total)} 次 · 成功 ${fmtNum(item.success)} · 失败 ${fmtNum(item.failed)}${previous ? ` · 上期${previousUnit} ${fmtNum(previous.total)} 次` : ''}`;
+    const utcLabel = hourlyMode && item.hourKey ? `${item.hourKey.slice(5, 10)} ${item.hourKey.slice(11, 13)}:00` : '';
+    const utcNote = utcLabel && utcLabel !== item.stamp ? `（UTC ${utcLabel}）` : '';
+    const tip = `${item.stamp}${utcNote} · 共 ${fmtNum(item.total)} 次 · 成功 ${fmtNum(item.success)} · 失败 ${fmtNum(item.failed)}${previous ? ` · 上期${previousUnit} ${fmtNum(previous.total)} 次` : ''}`;
     const clickable = ' is-clickable';
     const clickAttr = hourlyMode
       ? ` onclick="openUsageLogs({ service: '${escapeHtml(logService)}', hour: '${escapeHtml(item.hourKey)}' })"`
