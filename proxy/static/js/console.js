@@ -5987,7 +5987,7 @@ function renderUsageLogs(payload) {
     exportLink.href = `/api/usage/export.csv?${exportParams.toString()}`;
   }
   if (!rows.length) {
-    body.innerHTML = '<p class="usage-logs-empty">当前筛选条件下没有调用记录；可以放宽时间范围、结果或搜索词。</p>';
+    body.innerHTML = '<div class="usage-logs-empty"><p>当前筛选条件下没有调用记录；可以放宽时间范围、结果或搜索词。</p><button type="button" class="btn btn-soft btn-sm empty-state-cta" onclick="resetUsageLogsFilters()">重置筛选</button></div>';
     return;
   }
   const p95 = typeof payload?.p95_ms === 'number' && Number.isFinite(payload.p95_ms) ? payload.p95_ms : null;

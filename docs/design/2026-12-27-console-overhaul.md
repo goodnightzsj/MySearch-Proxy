@@ -2526,3 +2526,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   700ms，读到了重载前的旧 DOM（两个摘要区的 chip 都未激活）。改为点击后等待 `#diagnostics-content[aria-busy]` 结束再读取，
   非产品缺陷。
 - 复跑结果：**289 状态 0 问题 0 pageerror**（生产 revision `2c25ca4`）。
+
+## 137. 第一百三十一轮（2026-12-30 凌晨）：调用日志空状态「重置筛选」按钮
+
+- 前端：`renderUsageLogs` 无行时渲染 `.usage-logs-empty` 容器（说明文案 + `onclick="resetUsageLogsFilters()"` 的「重置筛选」按钮），
+  复用现有 `resetUsageLogsFilters()` 恢复默认筛选；`.usage-logs-empty` 改为纵向 flex 居中并给段落清零外边距。
+- 测试：`tests/test_console_usage_logs.py` 空页断言补充 `resetUsageLogsFilters()` 按钮与「重置筛选」文案；全量 **Ran 1655 tests OK**；
+  `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（无匹配筛选出现空状态
+  flex 容器与 35px 高按钮，点击后筛选恢复默认、关键字输入清空并重新加载 50 行）。
+- 资源版本 `?v=console-redesign-109`。

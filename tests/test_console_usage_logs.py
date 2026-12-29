@@ -212,6 +212,8 @@ assert.equal(elements['usage-logs-page-label'].textContent, '第 2 / 3 页');
 assert.equal(elements['usage-logs-prev'].disabled, false);
 assert.equal(elements['usage-logs-body'].innerHTML.includes('usage-logs-empty'), true, 'empty page shows empty hint');
 assert.ok(elements['usage-logs-body'].innerHTML.includes('当前筛选条件下没有调用记录'));
+assert.ok(elements['usage-logs-body'].innerHTML.includes('onclick="resetUsageLogsFilters()"'), 'empty page offers filter reset');
+assert.ok(elements['usage-logs-body'].innerHTML.includes('重置筛选'));
 
 apiPayloads.push({hours: 720, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'failed', q: '', sort: 'newest', rows: []});
 apiPayloads.push({hours: 720, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'failed', q: '', sort: 'newest', rows: []});
