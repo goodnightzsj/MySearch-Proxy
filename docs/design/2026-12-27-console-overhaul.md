@@ -2109,3 +2109,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   既有 p95 状态断言；全量 **Ran 1632 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py`
   150/150；Playwright 预览走查（状态行显示「共 94 条记录 · 成功 85 · 失败 9 · p50 569 ms · p95 7,344 ms。」，筛选失败后计数随之变化）。
 - 资源版本 `?v=console-redesign-85`。
+
+## 102. 第九十九轮（2026-12-29 晚）：调用日志结果单元格点击按成功 / 失败下钻
+
+- 前端：`drillUsageLogsScope(kind, value)` 新增 `result` 分支（只接受 `success` / `failed`，写入 `usageLogsState.result` 并同步
+  `#usage-logs-result` 下拉后重载，保留 Token / 端点 / 原因过滤与关键字）；`renderUsageLogs` 结果单元格由纯文本改为
+  `button.usage-logs-cell-link`（内含原有状态点与文案，`title="按此结果筛选"`，onclick 按行成功 / 失败传入对应值）。
+- 测试：`tests/test_console_usage_logs.py` 断言结果单元格按钮 onclick、按钮计数 4→6、点击 `result=failed` 请求带 `result=failed`
+  且保留 `reason` / `token_id`、下拉同步、非法值忽略，静态源码断言；全量 **Ran 1632 tests OK**；`ruff check .`、`node --check`、
+  `check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（点击成功行结果 → 结果下拉变 `success`、请求
+  `result=success`；重置后点击失败行结果 → `failed`，请求 `result=failed`）。
+- 资源版本 `?v=console-redesign-86`。

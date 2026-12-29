@@ -368,7 +368,9 @@ const html = elements['usage-logs-body'].innerHTML;
 assert.ok(html.includes(`onclick="drillUsageLogsScope('endpoint', &quot;/api/search&quot;)"`), 'endpoint cell drills with escaped json string');
 assert.ok(html.includes(`onclick="drillUsageLogsScope('token', 2)"`), 'token cell drills by id');
 assert.ok(html.includes(`onclick="drillUsageLogsScope('reason', &quot;rate_limited&quot;)"`), 'failure reason cell drills into exact reason filter');
-assert.equal((html.match(/class="usage-logs-cell-link/g) || []).length, 4, 'only non-empty endpoint/token/reason cells become buttons');
+assert.ok(html.includes(`onclick="drillUsageLogsScope('result', 'failed')"`), 'failed result cell drills into failed filter');
+assert.ok(html.includes(`onclick="drillUsageLogsScope('result', 'success')"`), 'success result cell drills into success filter');
+assert.equal((html.match(/class="usage-logs-cell-link/g) || []).length, 6, 'endpoint/token/reason/result cells become buttons');
 assert.ok(!html.includes(`drillUsageLogsScope('token', null)`), 'rows without a token id stay plain text');
 """, functions=FUNCTIONS + ("drillUsageLogsScope",))
 
@@ -400,15 +402,26 @@ assert.equal(usageLogsState.reason, 'rate_limited');
 assert.equal(elements['usage-logs-reason'].value, 'rate_limited', 'reason select stays in sync');
 assert.equal(usageLogsState.q, '', 'keyword stays untouched');
 
+apiPayloads.push({hours: 168, total: 1, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'failed', reason: 'rate_limited', sort: 'newest', token_id: 9, endpoint: '/api/search', rows: []});
+drillUsageLogsScope('result', 'failed');
+await flush();
+const fourth = apiCalls[apiCalls.length - 1][1];
+assert.ok(fourth.includes('result=failed') && fourth.includes('reason=rate_limited') && fourth.includes('token_id=9'), fourth);
+assert.equal(usageLogsState.result, 'failed');
+assert.equal(elements['usage-logs-result'].value, 'failed', 'result select stays in sync');
+assert.equal(elements['usage-logs-reason'].value, 'rate_limited', 'result drill keeps other filters');
+
 const callsBefore = apiCalls.length;
 drillUsageLogsScope('token', 'abc');
 drillUsageLogsScope('endpoint', '   ');
 drillUsageLogsScope('reason', '   ');
+drillUsageLogsScope('result', 'bogus');
 drillUsageLogsScope('other', 1);
 assert.equal(apiCalls.length, callsBefore, 'invalid drill values are ignored');
 assert.equal(usageLogsState.tokenId, 9);
 assert.equal(usageLogsState.endpoint, '/api/search');
 assert.equal(usageLogsState.reason, 'rate_limited');
+assert.equal(usageLogsState.result, 'failed');
 """, functions=FUNCTIONS + ("drillUsageLogsScope",))
 
     def test_reset_filters_clears_selects_keyword_and_scope(self) -> None:
@@ -557,6 +570,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
         self.assertIn("drillUsageLogsScope('token', ${tokenIdValue})", source, "log row token cell drills into token scope")
         self.assertIn("drillUsageLogsScope('endpoint', ${escapeHtml(JSON.stringify(String(row.endpoint)))})", source, "log row endpoint cell drills into endpoint scope")
         self.assertIn("drillUsageLogsScope('reason', ${escapeHtml(JSON.stringify(String(row.failure_reason)))})", source, "log row failure reason cell drills into exact reason filter")
+        self.assertIn("drillUsageLogsScope('result', '${ok ? 'success' : 'failed'}')", source, "log row result cell drills into result filter")
         modal = (TEMPLATES / "components/_usage_logs_modal.html").read_text(encoding="utf-8")
         for needle in (
             'class="usage-logs-shell hidden" id="usage-logs"',
