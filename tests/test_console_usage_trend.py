@@ -68,6 +68,8 @@ assert.ok(html.includes('trend-swatch-ok') && html.includes('trend-swatch-fail')
 assert.ok(html.includes('aria-label="近 14 天每日调用量柱状图"'), 'chart group label');
 assert.equal((html.match(/is-clickable/g) || []).length, 14, 'daily columns are clickable');
 assert.ok(html.includes(`onclick="openUsageLogs({ service: 'tavily', date: '2026-12-19' })"`), 'clicking a day opens usage logs scoped to that date');
+assert.equal((html.match(/class="usage-logs-cell-link trend-table-date"/g) || []).length, 14, 'daily table date cells are clickable');
+assert.ok(html.includes(`<tr><td><button type="button" class="usage-logs-cell-link trend-table-date" title="查看当日调用日志" onclick="openUsageLogs({ service: 'tavily', date: '2026-12-19' })">2026-12-19</button></td><td>9</td><td>1</td><td>10</td></tr>`), 'daily table date cell drills into that date');
 assert.ok(!html.includes('NaN'), 'no NaN in output');
 """)
 
@@ -287,6 +289,7 @@ assert.ok(hourly.includes('aria-pressed="false" onclick="setUsageTrendDays(14)"'
 assert.ok(hourly.includes('<span>00:00</span><span>12:00</span><span>23:00</span>'), 'local hour axis labels');
 assert.equal((hourly.match(/is-clickable/g) || []).length, 0, 'hourly columns stay non-clickable');
 assert.ok(!hourly.includes('openUsageLogs('), 'hourly bars do not drill into date logs');
+assert.ok(!hourly.includes('trend-table-date'), 'hourly table dates stay plain text');
 assert.ok(!hourly.includes('NaN') && !hourly.includes('undefined'));
 assert.ok(containers['trend-overview'].innerHTML.includes('全站近 24 小时用量'), 'all visible cards follow mode');
 assert.ok(containers['trend-overview'].innerHTML.includes('24 小时合计 <b>13</b> 次'));
@@ -398,7 +401,7 @@ assert.ok(html.includes('data-tip="2026-12-47 · 共 14 次 · 成功 14 · 失�
 assert.ok(html.includes('<span>20</span><span>10</span><span>0</span>'), 'axis covers previous peak too');
 assert.ok(html.includes('style="height: 70%"'), 'current bar at 14/20');
 assert.ok(html.includes('<th scope="col">上期</th>'), 'data table gains previous column');
-assert.ok(html.includes('<tr><td>2026-12-47</td><td>14</td><td>0</td><td>14</td><td>10</td></tr>'), 'table row carries previous value');
+assert.ok(html.includes(`<tr><td><button type="button" class="usage-logs-cell-link trend-table-date" title="查看当日调用日志" onclick="openUsageLogs({ service: 'tavily', date: '2026-12-47' })">2026-12-47</button></td><td>14</td><td>0</td><td>14</td><td>10</td></tr>`), 'table row carries previous value');
 
 // 上期为 0 时不画空心柱、不加图例、不出现在 tooltip。
 renderUsageTrend('tavily', {trend: build(40, 0, 55, 5)});

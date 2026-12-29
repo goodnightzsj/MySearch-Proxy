@@ -4984,7 +4984,10 @@ function renderUsageTrend(service, payload) {
   const rows = series.map((item, index) => {
     const previous = showPrevious ? previousSeries[index] : null;
     const previousCell = showPrevious ? `<td>${fmtNum(previous ? previous.total : 0)}</td>` : '';
-    return `<tr><td>${escapeHtml(item.stamp)}</td><td>${fmtNum(item.success)}</td><td>${fmtNum(item.failed)}</td><td>${fmtNum(item.total)}</td>${previousCell}</tr>`;
+    const stampCell = hourlyMode
+      ? escapeHtml(item.stamp)
+      : `<button type="button" class="usage-logs-cell-link trend-table-date" title="查看当日调用日志" onclick="openUsageLogs({ service: '${escapeHtml(logService)}', date: '${escapeHtml(item.stamp)}' })">${escapeHtml(item.stamp)}</button>`;
+    return `<tr><td>${stampCell}</td><td>${fmtNum(item.success)}</td><td>${fmtNum(item.failed)}</td><td>${fmtNum(item.total)}</td>${previousCell}</tr>`;
   }).join('');
   const middle = series[Math.floor(series.length / 2)];
   const desc = (hourlyMode

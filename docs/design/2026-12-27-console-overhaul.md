@@ -2342,3 +2342,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   打开调用日志；全量 **Ran 1645 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；
   Playwright 预览走查（`L` 打开日志、输入框聚焦时按 `L` 不打开、日志弹层打开时按 `L` 不重置筛选、`/mysearch` 同样可用）。
 - 资源版本 `?v=console-redesign-99`。
+
+## 122. 第一百一十七轮（2026-12-30 凌晨）：趋势数据表日期单元格下钻日志
+
+- 前端：`renderUsageTrend` 数据表首列在日视图渲染为
+  `<button class="usage-logs-cell-link trend-table-date" title="查看当日调用日志" onclick="openUsageLogs({ service: <logService>, date: <stamp> })">`，
+  与柱子点击同一入口（总览 `all`、工作台各自服务、MySearch `mysearch`）；小时视图保持纯文本（无法按小时过滤日志）。
+- 测试：`tests/test_console_usage_trend.py` 日视图断言 14 个 `trend-table-date` 按钮与首行完整标记、上期行完整标记，
+  小时视图断言无 `trend-table-date`；全量 **Ran 1645 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、
+  `ui_sweep.py` 150/150；Playwright 预览走查（总览 / Firecrawl / `/mysearch` 数据表日期点击 → 日志带对应 `date` 与
+  服务范围、日期 chip 与 hash；小时视图 0 个按钮）。
+- 资源版本 `?v=console-redesign-100`。
