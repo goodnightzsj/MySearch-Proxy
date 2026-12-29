@@ -2433,3 +2433,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   hour 解析 / 构建与源码断言、`tests/test_console_usage_trend.py` 小时柱子 / 数据表下钻断言；全量 **Ran 1649 tests OK**；
   `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（见下）。
 - 资源版本 `?v=console-redesign-103`。
+
+## 129. 第一百二十三轮（2026-12-30 凌晨）：生产 QA v82（覆盖 r121 / r122）
+
+- 生产 QA 脚本 `raw/prod_qa_r99.py`（v82，277 状态 0 问题 0 pageerror；运行于生产 revision `83723e8` / 资源版本
+  `console-redesign-103`）：在 v81 基础上新增
+  - Token / Key 抽屉「最近调用」汇总行（有记录时 `#token-recent-calls` / `#key-recent-calls` 出现 `.token-recent-summary`
+    且文本匹配 `近 7 天共 N 次`；无记录时不渲染汇总行）；
+  - 24 小时趋势视图：24 根柱子全部 `is-clickable`（旧断言「小时视图 0 可点击」更新为 24）且 onclick 带
+    `hour: 'YYYY-MM-DDTHH'`；数据表 24 个 `trend-table-date` 按钮 title「查看该小时调用日志」；
+  - 点击小时柱子 → 日志 `hour` / `date: ''` / `service: 'all'`、`小时 … UTC` chip、时间范围下拉与日期输入均禁用、hash 与导出带
+    `hour=` 且无 `date=`；移除 chip 后恢复；数据表小时单元格下钻同样进入该小时。
+- 无代码改动；资源版本保持 `?v=console-redesign-103`。
