@@ -2120,3 +2120,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（点击成功行结果 → 结果下拉变 `success`、请求
   `result=success`；重置后点击失败行结果 → `failed`，请求 `result=failed`）。
 - 资源版本 `?v=console-redesign-86`。
+
+## 103. 第一百轮（2026-12-29 晚）：调用日志服务单元格点击按服务筛选
+
+- 前端：`drillUsageLogsScope(kind, value)` 新增 `service` 分支（只接受 `USAGE_LOGS_SERVICE_VALUES` 中非 `all` 值，写入
+  `usageLogsState.service` 并同步 `#usage-logs-service` 下拉后重载；`/mysearch` 页固定 mysearch 范围时忽略）；`renderUsageLogs`
+  服务单元格在控制台页改为 `button.usage-logs-cell-link`（`title="按此服务筛选"`，`mysearch` + `social/search` 行映射为
+  `social` 范围；`/mysearch` 页保持纯文本），其余过滤（结果 / 原因 / Token / 端点）保持不变。
+- 测试：`tests/test_console_usage_logs.py` HARNESS 补 `USAGE_LOGS_SERVICE_VALUES`；断言服务列按钮与 `tavily` / `social` / `exa`
+  onclick、按钮计数 6→8、`service=social` 请求与下拉同步、非法值与 mysearch 固定范围忽略，静态源码断言；全量
+  **Ran 1632 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查
+  （点击 Social / X 行服务 → 服务下拉变 `social`、请求 `service=social`；点击 Tavily 行 → `tavily`；`/mysearch` 页服务列为纯文本）。
+- 资源版本 `?v=console-redesign-87`。

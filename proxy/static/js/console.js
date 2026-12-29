@@ -5609,6 +5609,12 @@ function drillUsageLogsScope(kind, value) {
     usageLogsState.result = result;
     const select = document.getElementById('usage-logs-result');
     if (select) select.value = result;
+  } else if (kind === 'service') {
+    const service = String(value || '').trim();
+    if (!USAGE_LOGS_SERVICE_VALUES.includes(service) || service === 'all' || PAGE_KIND === 'mysearch') return;
+    usageLogsState.service = service;
+    const select = document.getElementById('usage-logs-service');
+    if (select) select.value = service;
   } else {
     return;
   }
@@ -5846,9 +5852,15 @@ function renderUsageLogs(payload) {
       ? `<button type="button" class="usage-logs-cell-link mono" title="按此端点筛选" onclick="drillUsageLogsScope('endpoint', ${escapeHtml(JSON.stringify(String(row.endpoint)))})">${escapeHtml(row.endpoint)}</button>`
       : '—';
     const resultButton = `<button type="button" class="usage-logs-cell-link" title="按此结果筛选" onclick="drillUsageLogsScope('result', '${ok ? 'success' : 'failed'}')"><span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span></button>`;
+    const rowService = String(row.service || '');
+    const serviceValue = rowService === 'mysearch' && row.endpoint === 'social/search' ? 'social' : rowService;
+    const serviceLabel = escapeHtml(usageLogsServiceLabel(rowService, row.endpoint || ''));
+    const serviceCell = PAGE_KIND !== 'mysearch' && USAGE_LOGS_SERVICE_VALUES.includes(serviceValue) && serviceValue !== 'all'
+      ? `<button type="button" class="usage-logs-cell-link" title="按此服务筛选" onclick="drillUsageLogsScope('service', '${escapeHtml(serviceValue)}')">${serviceLabel}</button>`
+      : serviceLabel;
     return `<tr class="recent-usage-row usage-logs-row ${ok ? 'is-ok' : 'is-fail'}">
       <td data-label="时间">${escapeHtml(formatTime(row.created_at))}</td>
-      <td data-label="服务">${escapeHtml(usageLogsServiceLabel(row.service || '', row.endpoint || ''))}</td>
+      <td data-label="服务">${serviceCell}</td>
       <td data-label="端点" class="mono">${endpoint}</td>
       <td data-label="结果">${resultButton}</td>
       <td data-label="耗时">${latency}${slowBadge}</td>
