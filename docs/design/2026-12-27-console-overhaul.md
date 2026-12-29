@@ -2188,3 +2188,19 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（`/mysearch` 配置页卡片均为链接，href 为
   `/#/tavily` 等（预览环境未启用 Exa 时 3 张）；点击 Tavily 卡片进入控制台 Tavily 工作台）。
 - 资源版本 `?v=console-redesign-91`。
+
+## 109. 第一百零六轮（2026-12-29 晚）：生产 QA v77（最近调用 / Token 抽屉下钻与接入台卡片链接）
+
+- 生产 QA（`raw/prod_qa_r94.py`，v77）：228 状态 → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+  新增断言：Token 抽屉最近调用结果按钮 onclick 含 `tokenId:` / `result:`，点击后 `usageLogsState` 为对应 token 与结果；
+  失败原因按钮 onclick 含 `tokenId:` / `result: 'failed'` / `reason:`，点击后状态匹配；最近调用卡结果按钮点击后 service 为卡片
+  范围、result 为对应值；Token 按钮 onclick 含 `tokenId: <id>`，点击后 tokenId / service 匹配；`/mysearch` 配置页
+  `.quickstart-route-card` 均为 `<a>` 且 href 以 `/#/` 开头、title 含「工作台」。其余沿用 v76。
+- 无代码改动；资源版本保持 `?v=console-redesign-91`。
+
+## 110. 窗口最终收尾（2026-12-29 19:29–23:29）
+
+- 本窗口（2026-12-29 19:29–23:29）完成十轮（r97–r105）+ 收尾 docs（r101、r106）：r97 诊断抽屉表单布局修复、r98 调用日志状态行
+  窗口统计（成功 / 失败 / p50 / p95）、r99 日志结果单元格下钻、r100 日志服务单元格下钻、r102 最近调用卡结果单元格下钻、r103 Token
+  抽屉最近调用结果 / 原因下钻、r104 最近调用卡 Token 单元格下钻、r105 接入台 Provider Readiness 卡片链接到控制台工作台；
+  r101 QA v76、r106 QA v77。测试 **Ran 1634 tests OK**，资源版本 `?v=console-redesign-91`，最终生产 revision 见 `raw/deploy-*.md`。
