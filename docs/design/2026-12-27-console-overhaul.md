@@ -2394,12 +2394,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 
 - 本窗口共十二轮（r109–r120，含 r112 / r118 / r120 三次 QA / 收尾 docs-only 部署），revision 序列：
   `c5a2790` → `a964919` → `a0b86ca` → `8ac2498` → `47cea51` → `43baf23` → `5c04f27` → `cff21fb` → `cafb176` →
-  `d201e74` → `fe9a262` → `pending`。
+  `d201e74` → `fe9a262`（最后功能轮）→ 收尾 docs 提交（本节所在修订，部署记录见 `raw/deploy-*.md`）。
 - 交付：调用日志 UTC 日期筛选（后端 `date` + 趋势日柱点击 / Enter 下钻 + 原生日期输入 + 命令面板今日 / 昨日日志 +
   日期筛选置灰时间范围）；API Key 筛选（`key_id` + Key 抽屉日志直达 + Key 抽屉「最近调用」）；日志筛选行布局修复；
   快捷键 `L` 打开日志；趋势数据表日期单元格下钻；诊断抽屉「调用日志」直达。
 - 测试：1639 → 1645 tests；资源版本 `console-redesign-93` → `101`；生产 QA v79（248 状态）/ v80（261 状态）/
   v81（269 状态）均 0 问题 0 pageerror；`ui_sweep` 150/150 每轮复跑。
-- 生产：部署到 122 `mysearch-stack` revision `pending`（`console-redesign-101`）；本窗口部署中 r114 遇宿主磁盘 IO 严重争用
+- 生产：部署到 122 `mysearch-stack`（`console-redesign-101`，最终 docs-only 提交见部署记录）；本窗口部署中 r114 遇宿主磁盘 IO 严重争用
   （load 20–40、io 64–90%、docker root 与数据同在 `/mnt/usb1-1` USB 盘），stop 停滞 100s、启动后 `/health` 间歇超时，
   负载回落后自行恢复 200 / 406；其余各轮 stop 1–42 秒。
