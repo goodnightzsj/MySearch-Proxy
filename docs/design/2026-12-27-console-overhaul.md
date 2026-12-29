@@ -2096,3 +2096,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `ui_sweep.py` 150/150；Playwright 预览走查（桌面：3 个下拉 130px 一行、关键字整行 414px；移动 390px：单列无横向溢出；
   调用日志筛选行未受影响）。
 - 资源版本 `?v=console-redesign-84`。
+
+## 101. 第九十八轮（2026-12-29 晚）：调用日志状态行显示窗口统计（成功 / 失败 / p50 / p95）
+
+- 后端：`get_usage_logs_page` 的总数查询改为单条聚合（`COUNT(*)`、`SUM(success = 1)`、`SUM(success = 0)`），在已排序的耗时
+  数组上同时计算 p50 与 p95；返回新增 `success_count`、`failed_count`、`p50_ms`（均按当前过滤条件全部记录统计，不受分页截断；
+  无耗时数据时 `p50_ms` / `p95_ms` 为 `None`）。
+- 前端：`loadUsageLogs` 状态行在有记录时拼接窗口统计：`共 N 条记录 · 成功 A · 失败 B · p50 X ms · p95 Y ms。`（缺字段 / null
+  时对应项省略，兼容旧 payload；无记录仍为「当前筛选没有记录。」）。
+- 测试：`tests/test_usage_logs_page.py` 断言成功 / 失败计数（含 `result=failed` 过滤）、p50 / p95 不受分页截断、空结果计数为 0
+  且分位为 `None`；`tests/test_console_usage_logs.py` 新增 `test_status_line_includes_window_stats`（含分位为 null 时省略）并更新
+  既有 p95 状态断言；全量 **Ran 1632 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py`
+  150/150；Playwright 预览走查（状态行显示「共 94 条记录 · 成功 85 · 失败 9 · p50 569 ms · p95 7,344 ms。」，筛选失败后计数随之变化）。
+- 资源版本 `?v=console-redesign-85`。

@@ -174,7 +174,7 @@ assert.equal(elements['usage-logs-page-label'].textContent, '第 1 / 1 页');
 assert.equal(elements['usage-logs-prev'].disabled, true);
 assert.equal(elements['usage-logs-next'].disabled, true);
 assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=7&service=tavily');
-assert.equal(statusCalls[statusCalls.length - 1][1], '共 3 条记录。');
+assert.equal(statusCalls[statusCalls.length - 1][1], '共 3 条记录 · p95 800 ms。', 'p95 is shown even when counts are absent');
 assert.equal(elements['usage-logs-body'].attrs['aria-busy'], 'false');
 """)
 
@@ -244,6 +244,19 @@ applyUsageLogsFilters();
 assert.equal(usageLogsState.service, 'mysearch', 'filters keep mysearch scope regardless of select');
 await flush();
 assert.ok(apiCalls[apiCalls.length - 1][1].includes('service=mysearch'));
+""")
+
+    def test_status_line_includes_window_stats(self) -> None:
+        self.run_console(r"""
+apiPayloads.push({hours: 168, total: 5, success_count: 4, failed_count: 1, p50_ms: 200, p95_ms: 900, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs();
+await flush();
+assert.equal(statusCalls[statusCalls.length - 1][1], '共 5 条记录 · 成功 4 · 失败 1 · p50 200 ms · p95 900 ms。');
+
+apiPayloads.push({hours: 168, total: 2, success_count: 2, failed_count: 0, p50_ms: null, p95_ms: null, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+loadUsageLogs();
+await flush();
+assert.equal(statusCalls[statusCalls.length - 1][1], '共 2 条记录 · 成功 2 · 失败 0。', 'latency percentiles are omitted when null');
 """)
 
     def test_close_and_error_handling(self) -> None:

@@ -5739,7 +5739,20 @@ async function loadUsageLogs() {
     renderUsageLogs(payload);
     renderUsageLogsReasons(payload.reasons);
     syncLogsHash();
-    setStatus('usage-logs-status', Number(payload.total) > 0 ? `共 ${fmtNum(payload.total)} 条记录。` : '当前筛选没有记录。');
+    const total = Number(payload.total) || 0;
+    let statusText = total > 0 ? `共 ${fmtNum(total)} 条记录` : '当前筛选没有记录。';
+    if (total > 0) {
+      const stats = [];
+      if (typeof payload.success_count === 'number' && Number.isFinite(payload.success_count)
+        && typeof payload.failed_count === 'number' && Number.isFinite(payload.failed_count)) {
+        stats.push(`成功 ${fmtNum(payload.success_count)}`, `失败 ${fmtNum(payload.failed_count)}`);
+      }
+      if (typeof payload.p50_ms === 'number' && Number.isFinite(payload.p50_ms)) stats.push(`p50 ${fmtNum(payload.p50_ms)} ms`);
+      if (typeof payload.p95_ms === 'number' && Number.isFinite(payload.p95_ms)) stats.push(`p95 ${fmtNum(payload.p95_ms)} ms`);
+      if (stats.length) statusText += ` · ${stats.join(' · ')}`;
+      statusText += '。';
+    }
+    setStatus('usage-logs-status', statusText);
   } catch (error) {
     if (generation !== usageLogsGeneration || error.message === 'Unauthorized') return;
     setStatus('usage-logs-status', '读取调用日志失败，请重试。已有内容可能不是最新状态。', true);

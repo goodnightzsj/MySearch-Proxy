@@ -1456,9 +1456,10 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     token_id / endpoint 范围内出现过的非空失败原因及次数（按次数倒序，最多 50 个；不受
     result / q / reason 影响，供筛选下拉稳定展示）。
     sort: "newest"（id 倒序）、"slowest"（latency_ms 倒序，无耗时排最后）或 "oldest"（id 正序）。
-    返回 {"hours", "total", "page", "page_size", "pages", "rows", "p95_ms", "reasons"}；page 越界会被夹到
-    [1, pages]，pages 至少为 1；rows 字段与 get_recent_usage_logs 相同，不含凭证与请求内容；
-    p95_ms 是当前过滤条件下全部记录（不受分页截断）的耗时 p95，无耗时数据为 None。
+    返回 {"hours", "total", "success_count", "failed_count", "page", "page_size", "pages", "rows", "p50_ms",
+    "p95_ms", "reasons"}；page 越界会被夹到 [1, pages]，pages 至少为 1；rows 字段与
+    get_recent_usage_logs 相同，不含凭证与请求内容；success_count / failed_count 与 p50_ms / p95_ms 均按
+    当前过滤条件下全部记录（不受分页截断）统计，无耗时数据时 p50_ms / p95_ms 为 None。
     """
     hours = max(1, min(int(hours), USAGE_LOGS_PAGE_HOURS_MAX))
     page_size = max(1, min(int(page_size), USAGE_LOGS_PAGE_SIZE_MAX))
@@ -1515,12 +1516,23 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         filters.append("u.failure_reason = ?")
         params.append(reason_filter)
     where = " WHERE " + " AND ".join(filters)
-    total = int(conn.execute("SELECT COUNT(*) FROM usage_logs u" + where, params).fetchone()[0] or 0)
+    totals = conn.execute(
+        "SELECT COUNT(*) AS total,"
+        " COALESCE(SUM(CASE WHEN u.success = 1 THEN 1 ELSE 0 END), 0) AS success_count,"
+        " COALESCE(SUM(CASE WHEN u.success = 0 THEN 1 ELSE 0 END), 0) AS failed_count"
+        " FROM usage_logs u" + where,
+        params,
+    ).fetchone()
+    total = int(totals["total"] or 0)
+    success_count = int(totals["success_count"] or 0)
+    failed_count = int(totals["failed_count"] or 0)
     latency_rows = conn.execute(
         "SELECT u.latency_ms FROM usage_logs u" + where + " AND u.latency_ms IS NOT NULL",
         params,
     ).fetchall()
-    p95_ms = _percentile(sorted(int(row["latency_ms"]) for row in latency_rows), 0.95)
+    latencies = sorted(int(row["latency_ms"]) for row in latency_rows)
+    p50_ms = _percentile(latencies, 0.5)
+    p95_ms = _percentile(latencies, 0.95)
     pages = max(1, (total + page_size - 1) // page_size)
     page = min(page, pages)
     if normalized_sort == "slowest":
@@ -1546,9 +1558,12 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     return {
         "hours": hours,
         "total": total,
+        "success_count": success_count,
+        "failed_count": failed_count,
         "page": page,
         "page_size": page_size,
         "pages": pages,
+        "p50_ms": p50_ms,
         "p95_ms": p95_ms,
         "reasons": [{"reason": row["reason"], "count": int(row["count"])} for row in reason_rows],
         "rows": [

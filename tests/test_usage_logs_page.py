@@ -94,6 +94,10 @@ class UsageLogsPageTests(unittest.TestCase):
 
         self.assertEqual(self.db.get_usage_logs_page(service="all")["total"], 5)
         self.assertEqual(self.db.get_usage_logs_page(service=None)["total"], 5)
+        counts = self.db.get_usage_logs_page(service="all")
+        self.assertEqual((counts["success_count"], counts["failed_count"]), (3, 2))
+        failed_only = self.db.get_usage_logs_page(service="all", result="failed")
+        self.assertEqual((failed_only["success_count"], failed_only["failed_count"]), (0, 2))
         self.assertEqual(
             {row["endpoint"] for row in self.db.get_usage_logs_page(service="firecrawl")["rows"]},
             {"v2/search"},
@@ -213,8 +217,14 @@ class UsageLogsPageTests(unittest.TestCase):
             self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="search", latency=latency)
         payload = self.db.get_usage_logs_page(hours=168)
         self.assertEqual(payload["p95_ms"], 900)
-        self.assertEqual(self.db.get_usage_logs_page(hours=168, page_size=1)["p95_ms"], 900, "p95 is not truncated by pagination")
-        self.assertEqual(self.db.get_usage_logs_page(service="firecrawl")["p95_ms"], None)
+        self.assertEqual(payload["p50_ms"], 200)
+        self.assertEqual((payload["success_count"], payload["failed_count"]), (4, 0))
+        page_one = self.db.get_usage_logs_page(hours=168, page_size=1)
+        self.assertEqual((page_one["p50_ms"], page_one["p95_ms"]), (200, 900), "p50/p95 are not truncated by pagination")
+        self.assertEqual((page_one["success_count"], page_one["failed_count"]), (4, 0))
+        empty = self.db.get_usage_logs_page(service="firecrawl")
+        self.assertEqual((empty["p50_ms"], empty["p95_ms"]), (None, None))
+        self.assertEqual((empty["success_count"], empty["failed_count"]), (0, 0))
 
     def test_hours_window_and_empty_mysearch_scope(self) -> None:
         self._log("tavily", 1, self.now - timedelta(hours=2), endpoint="recent")
