@@ -2559,7 +2559,7 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 ## 140. 第一百三十三轮/三十五轮（2026-12-30 凌晨）：生产 QA v85 复扫 r131–r134（受宿主 IO 争用阻塞）
 
 - `raw/prod_qa_r102.py` 在 v84 基础上：资源版本断言 `console-redesign-111`；调用日志空状态断言 `.usage-logs-empty`
-  为 flex 容器且含 `onclick="resetUsageLogsFilter()"` 的「重置筛选」按钮，点击后 `q/result/hours` 恢复默认并重新加载行；
+  为 flex 容器且含 `onclick="resetUsageLogsFilters()"` 的「重置筛选」按钮，点击后 `q/result/hours` 恢复默认并重新加载行；
   诊断抽屉按 `/` 聚焦 `diagnostics-q`；诊断关键字无匹配时出现 `.diagnostics-clear-filters`「清除筛选」按钮，点击清空
   outcome/q 且按钮消失；快捷键说明断言更新为「在调用日志或请求诊断中聚焦关键字搜索」。
 - 脚本修复（均非产品缺陷）：更新 r132 文案断言；点击诊断 chip 后等待 `#diagnostics-content[aria-busy]` 结束替代固定 700ms；
