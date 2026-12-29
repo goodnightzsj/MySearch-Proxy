@@ -16,6 +16,7 @@ TEMPLATES = REPO_ROOT / "proxy/templates"
 HARNESS = r"""
 const assert = require('node:assert/strict');
 const overlayCalls = [];
+const OVERLAY_PRIORITY = ['command-palette', 'shortcut-help', 'app-dialog', 'usage-logs', 'detail-drawer', 'settings-modal'];
 function makeElement(id, {hidden = false} = {}) {
   const classes = new Set(hidden ? ['hidden'] : []);
   return {
@@ -28,9 +29,16 @@ function makeElement(id, {hidden = false} = {}) {
     },
   };
 }
+const logSearchCalls = [];
 const elements = {
   dashboard: makeElement('dashboard'),
+  'command-palette': makeElement('command-palette', {hidden: true}),
   'shortcut-help': makeElement('shortcut-help', {hidden: true}),
+  'usage-logs': makeElement('usage-logs', {hidden: true}),
+  'usage-logs-q': {
+    focus: () => { logSearchCalls.push('focus'); },
+    select: () => { logSearchCalls.push('select'); },
+  },
   'settings-modal': makeElement('settings-modal', {hidden: true}),
 };
 const document = {
@@ -50,11 +58,13 @@ const loadSystemInfo = () => {};
 
 FUNCTIONS = (
     "isShellVisible",
+    "getTopOpenOverlayId",
     "isEditableTarget",
     "openShortcutHelp",
     "closeShortcutHelp",
     "toggleShortcutHelp",
     "openSettingsModal",
+    "focusUsageLogsSearch",
 )
 
 
@@ -138,6 +148,29 @@ assert.equal(elements['settings-modal'].classList.contains('hidden'), false);
         self.assertIn("if (!isShellVisible('dashboard') || OVERLAY_PRIORITY.some((id) => isShellVisible(id))) return;", js)
         self.assertIn("if (isShellVisible('shortcut-help')) {\n    closeShortcutHelp();", js)
         self.assertIn("id: 'action-shortcuts'", js)
+        self.assertIn(
+            "if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {\n    if (focusUsageLogsSearch()) event.preventDefault();\n    return;\n  }",
+            js,
+        )
+
+    def test_slash_focuses_usage_logs_search_only_when_logs_on_top(self) -> None:
+        self.run_console(r"""
+assert.equal(focusUsageLogsSearch(), false, 'closed logs modal is not focused');
+assert.deepEqual(logSearchCalls, []);
+
+elements['usage-logs'].classList.remove('hidden');
+assert.equal(focusUsageLogsSearch(), true);
+assert.deepEqual(logSearchCalls, ['focus', 'select']);
+
+logSearchCalls.length = 0;
+elements['command-palette'].classList.remove('hidden');
+assert.equal(focusUsageLogsSearch(), false, 'palette on top blocks logs search focus');
+assert.deepEqual(logSearchCalls, []);
+
+elements['command-palette'].classList.add('hidden');
+elements['usage-logs-q'] = null;
+assert.equal(focusUsageLogsSearch(), false, 'missing input is safe');
+""")
 
     def test_templates_include_shortcut_help_dialog(self) -> None:
         for name in ("console.html", "mysearch.html"):
@@ -151,6 +184,8 @@ assert.equal(elements['settings-modal'].classList.contains('hidden'), false);
                 self.assertIn('<kbd class="palette-kbd">⌘K</kbd>', html)
                 self.assertIn('<kbd>L</kbd>', html)
                 self.assertIn('打开调用日志', html)
+                self.assertIn('<kbd>/</kbd>', html)
+                self.assertIn('在调用日志中聚焦关键字搜索', html)
                 self.assertIn('class="shortcut-list"', html)
 
     def test_console_rail_note_renders_code_not_literal_backticks(self) -> None:

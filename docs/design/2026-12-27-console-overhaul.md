@@ -2507,3 +2507,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   全量 **Ran 1654 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查
   （小时柱 tooltip `12-29 06:00（UTC 12-28 22:00） · 共 2 次 …` 且 UTC 与 onclick hourKey 一致；点击仍下钻该 UTC 小时；日视图 tooltip 不含 UTC）。
 - 资源版本 `?v=console-redesign-107`。
+
+## 135. 第一百二十九轮（2026-12-30 凌晨）：调用日志 `/` 聚焦关键字搜索
+
+- 前端：新增 `focusUsageLogsSearch()`（仅当 `getTopOpenOverlayId() === 'usage-logs'` 时聚焦并全选 `usage-logs-q`，输入缺失或上层有其他弹层时返回 false）；
+  `keydown` 在 `L` 之后新增 `/` 分支（无修饰键且非可编辑目标），聚焦成功才 `preventDefault`，在输入框内输入 `/` 仍正常输入。
+- 快捷键说明：`console.html` 与 `mysearch.html` 的快捷键列表新增 `/`「在调用日志中聚焦关键字搜索」；资源版本 `?v=console-redesign-108`。
+- 测试：`tests/test_console_shortcut_help.py` 新增 `test_slash_focuses_usage_logs_search_only_when_logs_on_top`（关闭/顶层/命令面板遮挡/输入缺失四种状态）
+  并断言 keydown 接线与两模板行；全量 **Ran 1655 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
+  Playwright 预览走查（`?` 帮助含 `/` 行；`L` 打开日志后 `/` 聚焦并全选既有值、键入写入输入框、输入框内 `/` 不被拦截；命令面板置顶时 `/` 不抢焦点；`Esc` 依次关闭面板与日志）。

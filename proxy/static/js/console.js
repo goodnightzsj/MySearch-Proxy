@@ -5863,6 +5863,16 @@ function closeUsageLogs() {
   restorePageHash();
 }
 
+// `/` 仅在调用日志弹层位于最顶层时聚焦关键字输入框。
+function focusUsageLogsSearch() {
+  if (getTopOpenOverlayId() !== 'usage-logs') return false;
+  const input = document.getElementById('usage-logs-q');
+  if (!input) return false;
+  input.focus();
+  if (typeof input.select === 'function') input.select();
+  return true;
+}
+
 function applyUsageLogsFilters() {
   const read = (id, fallback) => document.getElementById(id)?.value ?? fallback;
   const hours = Number(read('usage-logs-hours', '168'));
@@ -7694,6 +7704,10 @@ document.addEventListener('keydown', (event) => {
     if (!isShellVisible('dashboard') || OVERLAY_PRIORITY.some((id) => isShellVisible(id))) return;
     event.preventDefault();
     openUsageLogs();
+    return;
+  }
+  if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {
+    if (focusUsageLogsSearch()) event.preventDefault();
     return;
   }
   if (handleSegmentedControlKey(event)) {
