@@ -16,7 +16,7 @@ FUNCTIONS = (
     "escapeHtml", "fmtNum", "formatTime", "drawerMetric", "drawerSection", "setStatus",
     "diagnosticDuration", "renderDiagnosticDistribution", "renderDiagnosticSummary",
     "renderDiagnosticUsage", "renderDiagnosticAttempt", "renderDiagnosticRequest",
-    "renderRequestDiagnostics", "applyDiagnosticOutcome", "applyDiagnosticReason", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openRequestDiagnostics",
+    "renderRequestDiagnostics", "applyDiagnosticOutcome", "applyDiagnosticReason", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openDiagnosticsUsageLogs", "openRequestDiagnostics",
     "openDetailDrawer", "closeDetailDrawer",
 )
 
@@ -207,7 +207,11 @@ node('diagnostics-hours').value = '168';
 await openRequestDiagnostics();
 let actions = node('detail-drawer-actions').innerHTML;
 assert.ok(actions.includes('id="diagnostics-failed-logs"'));
+assert.ok(actions.includes('id="diagnostics-all-logs"'), 'diagnostics drawer exposes an all-results log shortcut');
+assert.ok(actions.includes("openDiagnosticsUsageLogs('tavily')"), 'all-logs action passes the drawer service');
 assert.ok(actions.includes("openDiagnosticsFailedLogs('tavily')"), 'provider drawer passes its own service');
+openDiagnosticsUsageLogs('tavily');
+assert.deepEqual(usageLogCalls.at(-1), {service: 'tavily', hours: 168}, 'all-logs action keeps hours but drops result filter');
 openDiagnosticsFailedLogs('tavily');
 assert.deepEqual(usageLogCalls.at(-1), {service: 'tavily', result: 'failed', hours: 168});
 
@@ -232,6 +236,12 @@ activeService = 'overview';
 await openRequestDiagnostics();
 actions = node('detail-drawer-actions').innerHTML;
 assert.ok(actions.includes("openDiagnosticsFailedLogs('mysearch')"), 'mysearch drawer keeps mysearch scope');
+assert.ok(actions.includes("openDiagnosticsUsageLogs('mysearch')"), 'mysearch all-logs action keeps mysearch scope');
+node('diagnostics-hours').value = '999';
+openDiagnosticsUsageLogs('mysearch');
+assert.deepEqual(usageLogCalls.at(-1), {service: 'mysearch'}, 'unsupported hours are omitted for all-logs action');
+openDiagnosticsUsageLogs('');
+assert.deepEqual(usageLogCalls.at(-1), {service: 'all'});
 """)
 
     def test_distribution_chips_apply_filters_and_reload(self) -> None:

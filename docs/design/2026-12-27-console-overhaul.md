@@ -2366,3 +2366,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   - 重置状态断言补充 `dateInput` 为空；
   - 资源版本断言更新为 `v=console-redesign-99`。
 - 无代码改动；资源版本保持 `?v=console-redesign-100`（r117 已升）。
+
+## 124. 第一百一十九轮（2026-12-30 凌晨）：请求诊断抽屉「调用日志」直达（不限结果）
+
+- 前端：新增 `openDiagnosticsUsageLogs(service)`（与 `openDiagnosticsFailedLogs` 同构：读取 `#diagnostics-hours`，合法则带
+  `hours`，否则省略；不设 `result`，保持全部结果）；`openRequestDiagnostics` 动作区在「失败日志」前新增
+  `<button id="diagnostics-all-logs" onclick="openDiagnosticsUsageLogs('<logService>')">调用日志</button>`（总览 `all`、
+  工作台各自服务、`/mysearch` 为 `mysearch`）；README 同步。
+- 测试：`tests/test_console_diagnostics.py` FUNCTIONS 增 `openDiagnosticsUsageLogs`，断言按钮 id / onclick（tavily / mysearch）、
+  调用参数 `{service, hours}` 且无 `result`、不支持的小时省略、空服务回落 `all`；全量 **Ran 1645 tests OK**；`ruff check .`、
+  `node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（总览 / Firecrawl / `/mysearch`
+  诊断抽屉点击「调用日志」→ 日志 `service` / `hours=24` / `result=all`）。
+- 资源版本 `?v=console-redesign-101`。
