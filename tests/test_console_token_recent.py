@@ -64,9 +64,14 @@ renderTokenRecentCalls({rows: [
   {id: 2, endpoint: '/api/search', success: false, latency_ms: 880, created_at: '2026-12-29T01:00:00Z', failure_reason: 'rate_limited'},
   {id: 1, endpoint: '/api/extract', success: true, latency_ms: 120, created_at: '2026-12-29T00:00:00Z', failure_reason: ''},
   {id: 3, endpoint: '<img src=x>', success: true, latency_ms: null, created_at: '', failure_reason: ''},
-]}, 7, 'tavily');
+], total: 12, success_count: 10, failed_count: 2, p50_ms: 120, p95_ms: 880}, 7, 'tavily');
 const html = elements['token-recent-calls'].innerHTML;
 assert.ok(html.includes('token-recent-list'));
+assert.equal((html.match(/class="token-recent-summary"/g) || []).length, 1, 'summary line renders above the recent list');
+assert.ok(html.includes('近 7 天共 <b>12</b> 次'), 'summary carries 7-day total');
+assert.ok(html.includes('成功 <b>10</b>') && html.includes('失败 <b>2</b>'), 'summary carries success/failed counts');
+assert.ok(html.includes('p50 <b>120</b> ms') && html.includes('p95 <b>880</b> ms'), 'summary carries percentiles');
+assert.ok(html.indexOf('token-recent-summary') < html.indexOf('token-recent-list'), 'summary appears before the row list');
 assert.equal((html.match(/class="token-recent-row"/g) || []).length, 3);
 assert.ok(html.includes('rate_limited') && html.includes('880 ms'));
 assert.equal((html.match(/title="在调用日志中按此端点筛选"/g) || []).length, 3, 'endpoint cells drill into logs');
@@ -89,15 +94,20 @@ assert.equal((html.match(/token-recent-reason/g) || []).length, 1, 'only failed 
 renderTokenRecentCalls({rows: [{id: 4, endpoint: '/x', success: true, latency_ms: 5, created_at: '', failure_reason: ''}]}, null, 'tavily');
 assert.ok(elements['token-recent-calls'].innerHTML.includes('token-recent-endpoint">/x</span>'), 'missing token id falls back to plain endpoint text');
 assert.ok(!elements['token-recent-calls'].innerHTML.includes('在调用日志中按此结果筛选'), 'missing token id keeps result as plain text');
-renderTokenRecentCalls({rows: []});
+assert.ok(!elements['token-recent-calls'].innerHTML.includes('token-recent-summary'), 'missing stats omits the summary line');
+renderTokenRecentCalls({rows: [], total: 0, success_count: 0, failed_count: 0});
 assert.ok(elements['token-recent-calls'].innerHTML.includes('近 7 天没有该 Token 的调用记录'));
+assert.ok(!elements['token-recent-calls'].innerHTML.includes('token-recent-summary'), 'empty state omits the summary line');
 renderTokenRecentCalls(null);
 assert.ok(elements['token-recent-calls'].innerHTML.includes('近 7 天没有该 Token 的调用记录'));
 
 renderTokenRecentCalls({rows: [
   {id: 9, endpoint: '/api/scrape', success: false, latency_ms: 2100, created_at: '2026-12-29T02:00:00Z', failure_reason: 'timeout'},
-]}, 214, 'firecrawl', 'key');
+], total: 1, success_count: 0, failed_count: 1, p50_ms: 2100, p95_ms: null}, 214, 'firecrawl', 'key');
 const keyHtml = elements['key-recent-calls'].innerHTML;
+assert.ok(keyHtml.includes('近 7 天共 <b>1</b> 次'), 'key summary carries 7-day total');
+assert.ok(keyHtml.includes('p50 <b>2,100</b> ms'), 'key summary formats percentiles');
+assert.ok(!keyHtml.includes('p95 <b>'), 'null p95 is omitted from the key summary');
 assert.ok(keyHtml.includes("openUsageLogs({ service: 'firecrawl', keyId: 214, endpoint: &quot;/api/scrape&quot;, result: 'all' })"), 'key endpoint drill uses keyId');
 assert.ok(keyHtml.includes("openUsageLogs({ service: 'firecrawl', keyId: 214, result: 'failed' })"), 'key failed drill uses keyId');
 assert.ok(keyHtml.includes("openUsageLogs({ service: 'firecrawl', keyId: 214, result: 'failed', reason: &quot;timeout&quot; })"), 'key reason drill uses keyId');
@@ -154,6 +164,8 @@ assert.ok(elements['key-recent-calls'].innerHTML.includes('读取最近调用失
         self.assertIn("const scopeQuery = `${isKey ? 'key_id' : 'token_id'}=${encodeURIComponent(tokenId)}`;", source)
         self.assertIn("/api/usage/logs?hours=168&service=all&${scopeQuery}&sort=newest&page=1&page_size=5", source)
         css = CSS.read_text(encoding="utf-8")
+        self.assertIn('近 7 天共 <b>${fmtNum(total)}</b> 次', source)
+        self.assertIn(".token-recent-summary {", css)
         self.assertIn(".token-recent-list {", css)
         self.assertIn(".token-recent-row {", css)
         self.assertIn(".token-recent-reason {", css)

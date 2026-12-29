@@ -6681,7 +6681,19 @@ function renderTokenRecentCalls(payload, tokenId, service = 'all', scope = 'toke
   const tokenIdValue = Number(tokenId);
   const hasToken = tokenId !== null && tokenId !== undefined && Number.isFinite(tokenIdValue);
   const scopeField = isKey ? 'keyId' : 'tokenId';
-  container.innerHTML = `<div class="token-recent-list">${rows.map((row) => {
+  const summaryParts = [];
+  const total = Number(payload?.total);
+  if (Number.isFinite(total) && total >= 0) summaryParts.push(`近 7 天共 <b>${fmtNum(total)}</b> 次`);
+  if (typeof payload?.success_count === 'number' && Number.isFinite(payload.success_count)
+    && typeof payload?.failed_count === 'number' && Number.isFinite(payload.failed_count)) {
+    summaryParts.push(`成功 <b>${fmtNum(payload.success_count)}</b>`, `失败 <b>${fmtNum(payload.failed_count)}</b>`);
+  }
+  if (typeof payload?.p50_ms === 'number' && Number.isFinite(payload.p50_ms)) summaryParts.push(`p50 <b>${fmtNum(payload.p50_ms)}</b> ms`);
+  if (typeof payload?.p95_ms === 'number' && Number.isFinite(payload.p95_ms)) summaryParts.push(`p95 <b>${fmtNum(payload.p95_ms)}</b> ms`);
+  const summary = summaryParts.length
+    ? `<div class="token-recent-summary">${summaryParts.map((part) => `<span>${part}</span>`).join('')}</div>`
+    : '';
+  container.innerHTML = `${summary}<div class="token-recent-list">${rows.map((row) => {
     const ok = row.success === true || row.success === 1;
     const latency = typeof row.latency_ms === 'number' && Number.isFinite(row.latency_ms) ? `${fmtNum(row.latency_ms)} ms` : '—';
     const reason = row.failure_reason

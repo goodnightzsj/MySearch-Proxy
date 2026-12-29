@@ -2403,3 +2403,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 生产：部署到 122 `mysearch-stack`（`console-redesign-101`，最终 docs-only 提交见部署记录）；本窗口部署中 r114 遇宿主磁盘 IO 严重争用
   （load 20–40、io 64–90%、docker root 与数据同在 `/mnt/usb1-1` USB 盘），stop 停滞 100s、启动后 `/health` 间歇超时，
   负载回落后自行恢复 200 / 406；其余各轮 stop 1–42 秒。
+
+## 127. 第一百二十一轮（2026-12-30 凌晨）：Token / Key 抽屉「最近调用」汇总行
+
+- 前端：`renderTokenRecentCalls` 在有记录时于列表上方渲染 `.token-recent-summary` 汇总行：读取同一 `/api/usage/logs` 响应的
+  `total` / `success_count` / `failed_count` / `p50_ms` / `p95_ms`，输出「近 7 天共 N 次」「成功 A」「失败 B」「p50 X ms」
+  「p95 Y ms」（分位为 null / 缺失时省略；无记录或缺失统计时不渲染汇总行）；Token 与 Key 两种 scope 共用。
+- 样式：`.token-recent-summary`（flex 换行、12px muted、`b` 用正文色加粗、下边距 8px）。
+- 测试：`tests/test_console_token_recent.py` 断言汇总行内容 / 顺序 / 缺失统计与空态不渲染 / Key 范围千分位与 null p95 省略，
+  样式与源码接线断言；全量 **Ran 1645 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、
+  `ui_sweep.py` 150/150；Playwright 预览走查（Key / Token 抽屉汇总行与 API 统计一致）。
+- 资源版本 `?v=console-redesign-102`。

@@ -2965,6 +2965,20 @@ body.theme-dark .usage-logs-filters input[type="date"] { color-scheme: dark; }
   font-size: 12px;
 }
 
+.token-recent-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.token-recent-summary b {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .token-recent-list {
   display: flex;
   flex-direction: column;
