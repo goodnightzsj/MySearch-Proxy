@@ -2132,3 +2132,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   **Ran 1632 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查
   （点击 Social / X 行服务 → 服务下拉变 `social`、请求 `service=social`；点击 Tavily 行 → `tavily`；`/mysearch` 页服务列为纯文本）。
 - 资源版本 `?v=console-redesign-87`。
+
+## 104. 第一百零一轮（2026-12-29 晚）：生产 QA v76（诊断表单 / 日志统计 / 结果与服务下钻）
+
+- 生产 QA（`raw/prod_qa_r93.py`，v76）：220 状态 → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+  新增断言：诊断表单在 >720px 时三个下拉同一行、关键字输入框整行（≥200px），≤720px 单列堆叠；调用日志状态行匹配
+  `共 N 条记录 · 成功 A · 失败 B · p50 X ms · p95 Y ms。`；点击结果单元格后 `usageLogsState.result` 与「结果」下拉同步为对应值；
+  点击服务单元格后 `usageLogsState.service` 与「服务」下拉同步为对应值（含 `social/search` → `social` 映射）；`/mysearch` 日志
+  弹层服务列为纯文本（0 个服务按钮）；失败原因下钻断言在窗口内无失败行时自动跳过（当前生产 168h 无失败）。其余沿用 v75。
+- README API 文档同步：`/api/usage/logs` 返回补充 `success_count` / `failed_count` / `p50_ms` / `p95_ms`，`/api/system` 的
+  `backups` 补充 `items`。
+- 无代码改动；资源版本保持 `?v=console-redesign-87`。
