@@ -2282,3 +2282,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（Firecrawl Key #4 抽屉最近调用 5 条、端点 / 结果 /
   原因下钻带 `keyId`）。
 - 资源版本 `?v=console-redesign-95`。
+
+## 117. 第一百一十二轮（2026-12-29 深夜）：生产 QA v79（覆盖 r109–r111）
+
+- 生产 QA 脚本 `raw/prod_qa_r96.py`（v79，248 状态 0 问题 0 pageerror）：在 v78 基础上新增
+  - 趋势图日柱子点击下钻（`usageLogsState.date` / hash / chip / 导出链接）、移除日期 chip、聚焦柱子按 Enter 打开同一日日志、小时视图 0 可点击柱子；
+  - 调用日志重置状态断言补充 `keyId: null` 与 `date: ''`；
+  - Key 详情抽屉「最近调用」区块（`#key-recent-calls` 行数 ≤5 / 空态文案 / 不出现 `tokenId`）、端点下钻带 `keyId`、
+    Key chip（`Key #id ×`）与导出 / hash `key_id`、移除 chip 清除过滤、「查看失败日志」按钮预置 `keyId` + `result=failed`；
+  - 资源版本断言更新为 `v=console-redesign-95`。
+- 无代码改动；资源版本保持 `?v=console-redesign-95`。
