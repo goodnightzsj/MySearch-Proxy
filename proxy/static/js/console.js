@@ -1606,7 +1606,7 @@ async function openRequestDiagnostics() {
     kicker: 'Request Diagnostics',
     title,
     subtitle: '区分工具调用与上游尝试；不展示搜索词、页面地址或凭证。',
-    bodyHtml: `<div class="drawer-grid drawer-grid-compact">
+    bodyHtml: `<div class="drawer-grid drawer-form-grid">
       <label for="diagnostics-hours">时间范围<select id="diagnostics-hours" onchange="loadRequestDiagnostics('${service}')">
         <option value="1">近 1 小时</option><option value="24" selected>近 24 小时</option><option value="168">近 7 天</option><option value="720">近 30 天</option>
       </select></label>
@@ -1616,7 +1616,7 @@ async function openRequestDiagnostics() {
       <label for="diagnostics-limit">显示条数<select id="diagnostics-limit" onchange="loadRequestDiagnostics('${service}')">
         <option value="20" selected>20 条</option><option value="50">50 条</option><option value="100">100 条</option>
       </select></label>
-      <label for="diagnostics-q">关键字（tool / request_id / 失败原因）<input id="diagnostics-q" type="search" placeholder="回车筛选，如 search / rate_limited" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadRequestDiagnostics('${service}'); }"></label>
+      <label class="drawer-field-wide" for="diagnostics-q">关键字（tool / request_id / 失败原因）<input id="diagnostics-q" type="search" placeholder="回车筛选，如 search / rate_limited" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadRequestDiagnostics('${service}'); }"></label>
     </div><div id="diagnostics-status" class="settings-status" role="status" aria-live="polite" aria-atomic="true"></div><div id="diagnostics-content" class="drawer-section-body"></div>`,
     actionsHtml: `<button id="diagnostics-failed-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsFailedLogs('${logService}')">失败日志</button><button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics('${service}')">刷新诊断</button>`,
   });

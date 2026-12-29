@@ -2082,3 +2082,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 本窗口最终完成十四轮（r81–r95）另加收尾 docs（r92、r94、r96）。r95 请求诊断新增「显示条数」（20 / 50 / 100，默认 20，
   非法值回退 20），测试 **Ran 1630 tests OK**，部署 `772c0fc`（见 `raw/deploy-772c0fc.md`）；r96 生产 QA v75（216 状态
   0 问题 0 pageerror）与 docs 收尾。最终生产 revision 见 `raw/deploy-*.md`，资源版本 `?v=console-redesign-83`。
+
+## 100. 第九十七轮（2026-12-29 晚）：请求诊断抽屉表单布局修复
+
+- 背景：r95 新增「显示条数」后诊断抽屉变为 2×2 网格，关键字 `input[type="search"]` 未纳入基础输入框样式，输入框退化为
+  浏览器原生小控件且标签折行；改为三列选择器 + 关键字整行。
+- 前端：`openRequestDiagnostics` 表单容器改用 `drawer-grid drawer-form-grid`，关键字 label 加 `drawer-field-wide`；CSS 新增
+  `.drawer-grid label`（纵向标签 / 小号大写标签字）、`.drawer-grid label select/input`（统一 38px 高、圆角、边框、背景、字体）、
+  `.drawer-grid label input[type="search"]`（`appearance: none`）、`.drawer-form-grid`（3 列）与 `.drawer-field-wide`（整行）；
+  720px 以下媒体查询中 `.drawer-form-grid` 单列。全局基础输入选择器未改，调用日志筛选行保持原样。
+- 测试：`tests/test_console_diagnostics.py` 断言 `drawer-form-grid` / `drawer-field-wide` 与 CSS 规则（含移动端单列），新增
+  `test_drawer_form_grid_styles`；全量 **Ran 1631 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、
+  `ui_sweep.py` 150/150；Playwright 预览走查（桌面：3 个下拉 130px 一行、关键字整行 414px；移动 390px：单列无横向溢出；
+  调用日志筛选行未受影响）。
+- 资源版本 `?v=console-redesign-84`。

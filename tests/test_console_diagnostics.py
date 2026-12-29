@@ -11,6 +11,7 @@ from jinja2 import Environment, FileSystemLoader
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CSS = ROOT / "proxy/static/css/console.css"
 FUNCTIONS = (
     "escapeHtml", "fmtNum", "formatTime", "drawerMetric", "drawerSection", "setStatus",
     "diagnosticDuration", "renderDiagnosticDistribution", "renderDiagnosticSummary",
@@ -165,6 +166,8 @@ assert.ok(body.includes('id="diagnostics-q"'), 'drawer exposes keyword input');
 assert.ok(body.includes("event.key === 'Enter'"), 'Enter triggers reload');
 assert.ok(body.includes('关键字（tool / request_id / 失败原因）'));
 assert.ok(body.includes('id="diagnostics-limit"'), 'drawer exposes limit select');
+assert.ok(body.includes('drawer-form-grid'), 'drawer uses three-column form grid');
+assert.ok(body.includes('class="drawer-field-wide"'), 'keyword field spans full width');
 assert.ok(body.includes('<option value="100">100 条</option>'), 'drawer exposes 100-row option');
 node('diagnostics-limit').value = '50';
 await loadRequestDiagnostics('exa');
@@ -296,6 +299,14 @@ late.resolve(stale);
 await pending;
 assert.equal(node('detail-drawer-body').innerHTML, 'token-fixture');
 """)
+
+    def test_drawer_form_grid_styles(self) -> None:
+        css = CSS.read_text(encoding="utf-8")
+        self.assertIn(".drawer-grid label {", css)
+        self.assertIn(".drawer-form-grid {", css)
+        self.assertIn(".drawer-form-grid .drawer-field-wide {", css)
+        self.assertIn('input[type="search"] {', css)
+        self.assertIn(".drawer-form-grid {\n    grid-template-columns: 1fr;", css)
 
     def test_both_pages_render_one_accessible_diagnostics_button(self) -> None:
         class Buttons(HTMLParser):
