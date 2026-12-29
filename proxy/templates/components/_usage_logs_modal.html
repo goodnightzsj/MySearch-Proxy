@@ -5,7 +5,7 @@
       <div>
         <div class="settings-kicker">Usage Logs</div>
         <h2 id="usage-logs-title">调用日志</h2>
-        <p class="usage-logs-desc">分页浏览本地 usage_logs 明细，可按时间范围或日期（UTC）、服务、结果与耗时筛选；不含凭证与请求内容，时间按本地时区显示。</p>
+        <p class="usage-logs-desc">分页浏览本地 usage_logs 明细，可按时间范围或日期（UTC）、服务、结果、耗时下限与关键字筛选；不含凭证与请求内容，时间按本地时区显示。</p>
       </div>
       <button class="btn btn-soft" type="button" data-overlay-autofocus="true" onclick="closeUsageLogs()">关闭</button>
     </div>
@@ -48,6 +48,15 @@
           <option value="newest">最新优先</option>
           <option value="oldest">最早优先</option>
           <option value="slowest">最慢优先</option>
+        </select>
+      </label>
+      <label for="usage-logs-min-ms">耗时
+        <select id="usage-logs-min-ms" onchange="applyUsageLogsFilters()">
+          <option value="0">全部耗时</option>
+          <option value="500">≥ 500 ms</option>
+          <option value="1000">≥ 1 秒</option>
+          <option value="3000">≥ 3 秒</option>
+          <option value="10000">≥ 10 秒</option>
         </select>
       </label>
       <form class="usage-logs-search" onsubmit="applyUsageLogsFilters(); return false;">

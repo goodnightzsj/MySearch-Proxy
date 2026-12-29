@@ -896,6 +896,8 @@ function parseLogsHash(hash) {
   if (Number.isInteger(keyId) && keyId > 0) options.keyId = keyId;
   const endpoint = (params.get('endpoint') || '').trim();
   if (endpoint) options.endpoint = endpoint;
+  const minMs = Number(params.get('min_ms'));
+  if (USAGE_LOGS_MIN_MS_OPTIONS.includes(minMs) && minMs > 0) options.minMs = minMs;
   const hour = (params.get('hour') || '').trim();
   const parsedHour = /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(hour) ? new Date(`${hour}:00:00Z`) : null;
   if (parsedHour && !Number.isNaN(parsedHour.getTime()) && parsedHour.toISOString().slice(0, 13) === hour) {
@@ -929,6 +931,7 @@ function buildLogsHash() {
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   if (usageLogsState.date) params.set('date', usageLogsState.date);
   if (usageLogsState.hour) params.set('hour', usageLogsState.hour);
+  if (usageLogsState.minMs > 0) params.set('min_ms', String(usageLogsState.minMs));
   return `#/logs?${params.toString()}`;
 }
 
@@ -5601,8 +5604,9 @@ function renderRecentUsage(service, recent) {
 const USAGE_LOGS_PAGE_SIZE = 50;
 const USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
+const USAGE_LOGS_MIN_MS_OPTIONS = [0, 500, 1000, 3000, 10000];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '' };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '', minMs: 0 };
 let usageLogsGeneration = 0;
 
 function usageLogsDefaultService() {
@@ -5735,6 +5739,7 @@ function resetUsageLogsFilters() {
     endpoint: '',
     date: '',
     hour: '',
+    minMs: 0,
   };
   const setValue = (id, value) => {
     const element = document.getElementById(id);
@@ -5746,6 +5751,7 @@ function resetUsageLogsFilters() {
   setValue('usage-logs-reason', '');
   setValue('usage-logs-sort', usageLogsState.sort);
   setValue('usage-logs-page-size', String(usageLogsState.pageSize));
+  setValue('usage-logs-min-ms', String(usageLogsState.minMs || 0));
   setValue('usage-logs-q', '');
   setValue('usage-logs-date', '');
   renderUsageLogsScope();
@@ -5769,6 +5775,7 @@ function usageLogsQueryString() {
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   if (usageLogsState.date) params.set('date', usageLogsState.date);
   if (usageLogsState.hour) params.set('hour', usageLogsState.hour);
+  if (usageLogsState.minMs > 0) params.set('min_ms', String(usageLogsState.minMs));
   params.set('page', String(usageLogsState.page || 1));
   params.set('page_size', String(usageLogsState.pageSize || USAGE_LOGS_PAGE_SIZE));
   return params.toString();
@@ -5804,6 +5811,7 @@ function openUsageLogs(options = {}) {
     endpoint: String(options.endpoint || '').trim(),
     date,
     hour,
+    minMs: USAGE_LOGS_MIN_MS_OPTIONS.includes(Number(options.minMs)) ? Number(options.minMs) : 0,
   };
   const serviceField = document.getElementById('usage-logs-service-field');
   if (serviceField) serviceField.classList.toggle('hidden', PAGE_KIND === 'mysearch');
@@ -5818,6 +5826,7 @@ function openUsageLogs(options = {}) {
   setValue('usage-logs-q', usageLogsState.q);
   setValue('usage-logs-page-size', String(usageLogsState.pageSize));
   setValue('usage-logs-date', usageLogsState.date);
+  setValue('usage-logs-min-ms', String(usageLogsState.minMs || 0));
   const reasonSelect = document.getElementById('usage-logs-reason');
   if (reasonSelect) reasonSelect.value = usageLogsState.reason;
   renderUsageLogsScope();
@@ -5850,6 +5859,8 @@ function applyUsageLogsFilters() {
   usageLogsState.pageSize = USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(pageSize) ? pageSize : USAGE_LOGS_PAGE_SIZE;
   const rawDate = String(read('usage-logs-date', '')).trim();
   usageLogsState.date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+  const minMsValue = Number(read('usage-logs-min-ms', '0'));
+  usageLogsState.minMs = USAGE_LOGS_MIN_MS_OPTIONS.includes(minMsValue) ? minMsValue : 0;
   usageLogsState.page = 1;
   renderUsageLogsScope();
   loadUsageLogs();
@@ -5943,6 +5954,7 @@ function renderUsageLogs(payload) {
     if (payload?.endpoint) exportParams.set('endpoint', payload.endpoint);
     if (payload?.date) exportParams.set('date', payload.date);
     if (payload?.hour) exportParams.set('hour', payload.hour);
+    if (payload?.min_ms) exportParams.set('min_ms', String(payload.min_ms));
     if (payload?.key_id !== null && payload?.key_id !== undefined) exportParams.set('key_id', String(payload.key_id));
     exportLink.href = `/api/usage/export.csv?${exportParams.toString()}`;
   }

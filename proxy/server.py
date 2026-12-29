@@ -2803,9 +2803,10 @@ async def export_usage_csv(
     date: str = "",
     hour: str = "",
     key_id: int | None = None,
+    min_ms: int | None = None,
     _=Depends(verify_admin),
 ):
-    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint / date / hour / key_id 与调用日志同口径。"""
+    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint / date / hour / key_id / min_ms 与调用日志同口径。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
@@ -2814,6 +2815,9 @@ async def export_usage_csv(
         raise HTTPException(status_code=400, detail="unsupported result")
     date_filter = _usage_logs_date_filter(date)
     hour_filter = _usage_logs_hour_filter(hour)
+    if min_ms is not None and min_ms < 0:
+        raise HTTPException(status_code=400, detail="unsupported min_ms")
+    min_ms_filter = min_ms if min_ms and min_ms > 0 else None
     export = db.export_usage_logs(
         days=days,
         service=normalized or None,
@@ -2826,6 +2830,7 @@ async def export_usage_csv(
         date=date_filter or None,
         key_id=key_id,
         hour=hour_filter or None,
+        min_ms=min_ms_filter,
     )
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -2870,9 +2875,10 @@ async def usage_logs_page(
     date: str = "",
     hour: str = "",
     key_id: int | None = None,
+    min_ms: int | None = None,
     _=Depends(verify_admin),
 ):
-    """分页浏览 usage_logs 明细（控制台「调用日志」）；service / date / hour / key_id 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
+    """分页浏览 usage_logs 明细（控制台「调用日志」）；service / date / hour / key_id / min_ms 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
@@ -2886,6 +2892,9 @@ async def usage_logs_page(
     reason_filter = (reason or "").strip()
     date_filter = _usage_logs_date_filter(date)
     hour_filter = _usage_logs_hour_filter(hour)
+    if min_ms is not None and min_ms < 0:
+        raise HTTPException(status_code=400, detail="unsupported min_ms")
+    min_ms_filter = min_ms if min_ms and min_ms > 0 else None
     payload = db.get_usage_logs_page(
         hours=max(1, min(int(hours), db.USAGE_LOGS_PAGE_HOURS_MAX)),
         service=normalized or None,
@@ -2900,6 +2909,7 @@ async def usage_logs_page(
         date=date_filter or None,
         key_id=key_id,
         hour=hour_filter or None,
+        min_ms=min_ms_filter,
     )
     payload.update({
         "service": normalized or "all",
@@ -2912,6 +2922,7 @@ async def usage_logs_page(
         "date": date_filter,
         "hour": hour_filter,
         "key_id": key_id,
+        "min_ms": min_ms_filter or 0,
     })
     return payload
 

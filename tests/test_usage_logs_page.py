@@ -285,6 +285,22 @@ class UsageLogsPageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.get_usage_logs_page(hour="2026-13-40T25")
 
+    def test_min_ms_filter_excludes_fast_and_null_latency(self) -> None:
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="fast", latency=120)
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="slow", latency=1500)
+        self._log("tavily", 0, self.now - timedelta(hours=1), endpoint="slow-fail", latency=3000, failure_reason="timeout")
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="no-latency", latency=None)
+        payload = self.db.get_usage_logs_page(min_ms=1000)
+        self.assertEqual(payload["min_ms"], 1000)
+        self.assertEqual(payload["total"], 2)
+        self.assertEqual({row["endpoint"] for row in payload["rows"]}, {"slow", "slow-fail"})
+        self.assertEqual((payload["success_count"], payload["failed_count"]), (1, 1))
+        self.assertEqual(payload["reasons"], [{"reason": "timeout", "count": 1}], "reasons scope honors min_ms")
+        slow = self.db.get_usage_logs_page(min_ms=1000, sort="slowest")
+        self.assertEqual([row["endpoint"] for row in slow["rows"]], ["slow-fail", "slow"])
+        self.assertEqual(self.db.get_usage_logs_page(min_ms=0)["min_ms"], 0)
+        self.assertEqual(self.db.get_usage_logs_page()["total"], 4)
+
     def test_hours_window_and_empty_mysearch_scope(self) -> None:
         self._log("tavily", 1, self.now - timedelta(hours=2), endpoint="recent")
         self._log("tavily", 1, self.now - timedelta(hours=30), endpoint="old")
@@ -450,6 +466,26 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([row["endpoint"] for row in payload["rows"]], ["in-hour"])
         bad = await self._get("/api/usage/logs?hour=2026-13-40T25", headers)
         self.assertEqual(bad.status_code, 400)
+
+    async def test_min_ms_filter_echoed_and_scoped(self) -> None:
+        conn = server.db.get_conn()
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        for endpoint, latency in (("fast", 120), ("slow", 2500)):
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+                " VALUES ('tavily', NULL, ?, 1, ?, ?, '', NULL)",
+                (endpoint, latency, now),
+            )
+        conn.commit()
+        headers = {"X-Admin-Password": "admin-test"}
+        payload = (await self._get("/api/usage/logs?min_ms=1000", headers)).json()
+        self.assertEqual(payload["min_ms"], 1000)
+        self.assertEqual([row["endpoint"] for row in payload["rows"]], ["slow"])
+        negative = await self._get("/api/usage/logs?min_ms=-1", headers)
+        self.assertEqual(negative.status_code, 400)
+        zero = (await self._get("/api/usage/logs?min_ms=0", headers)).json()
+        self.assertEqual(zero["min_ms"], 0)
+        self.assertEqual(zero["total"], 2)
 
     async def test_token_and_endpoint_filters_echoed(self) -> None:
         conn = server.db.get_conn()

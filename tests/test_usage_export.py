@@ -185,6 +185,16 @@ class ExportUsageLogsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.export_usage_logs(hour="2026-13-40T25")
 
+    def test_export_min_ms_filter_excludes_fast_and_null_latency(self) -> None:
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="fast", latency=120)
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="slow", latency=1500)
+        self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="no-latency", latency=None)
+        exported = self.db.export_usage_logs(days=1, min_ms=1000)
+        self.assertEqual(exported["min_ms"], 1000)
+        self.assertEqual([row["endpoint"] for row in exported["rows"]], ["slow"])
+        self.assertEqual(self.db.export_usage_logs(days=1)["min_ms"], 0)
+        self.assertEqual(len(self.db.export_usage_logs(days=1)["rows"]), 3)
+
     def test_export_days_window_includes_whole_days(self) -> None:
         self._log("tavily", 1, self.now, endpoint="search")
         self._log("tavily", 1, self.now - timedelta(days=1), endpoint="extract")
@@ -229,6 +239,8 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         response = await self._get("/api/usage/export.csv?date=2026-13-40", {"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 400)
         response = await self._get("/api/usage/export.csv?hour=2026-13-40T25", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(response.status_code, 400)
+        response = await self._get("/api/usage/export.csv?min_ms=-5", {"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 400)
 
     async def test_returns_csv_with_bom_headers_and_rows(self) -> None:
@@ -295,6 +307,9 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f"mysearch-usage-all-{current_hour.replace('T', '-')}-", by_hour.headers["content-disposition"])
         by_hour_rows = list(csv.reader(io.StringIO(by_hour.text.lstrip("﻿"))))
         self.assertEqual(len(by_hour_rows), 4)
+        by_min_ms = await self._get("/api/usage/export.csv?days=7&min_ms=100", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(by_min_ms.status_code, 200)
+        self.assertEqual(len(list(csv.reader(io.StringIO(by_min_ms.text.lstrip("﻿"))))), 3, "50 ms fixture row is excluded by min_ms=100")
 
     async def test_export_result_and_keyword_filters(self) -> None:
         conn = server.db.get_conn()

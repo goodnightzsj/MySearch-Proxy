@@ -27,8 +27,9 @@ const USAGE_MIX_META = {
 const USAGE_LOGS_PAGE_SIZE = 50;
 const USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
+const USAGE_LOGS_MIN_MS_OPTIONS = [0, 500, 1000, 3000, 10000];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '' };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '', minMs: 0 };
 let usageLogsGeneration = 0;
 let latestServices = {};
 let latestMySearch = {};
@@ -87,6 +88,7 @@ elements['usage-logs-service'] = makeEl('usage-logs-service', {value: 'all'});
 elements['usage-logs-result'] = makeEl('usage-logs-result', {value: 'all'});
 elements['usage-logs-reason'] = makeEl('usage-logs-reason', {value: ''});
 elements['usage-logs-sort'] = makeEl('usage-logs-sort', {value: 'newest'});
+elements['usage-logs-min-ms'] = makeEl('usage-logs-min-ms', {value: '0'});
 elements['usage-logs-q'] = makeEl('usage-logs-q', {value: ''});
 elements['usage-logs-page-size'] = makeEl('usage-logs-page-size', {value: '50'});
 elements['usage-logs-status'] = makeEl('usage-logs-status');
@@ -404,6 +406,51 @@ assert.equal(usageLogsState.hour, '');
 assert.equal(elements['usage-logs-date'].disabled, false, 'date mode keeps the date input enabled');
 """)
 
+    def test_min_ms_filter_query_hash_and_export(self) -> None:
+        self.run_console(r"""
+globalThis.window = {
+  location: {hash: ''},
+  history: {replaceState: (state, title, url) => { window.location.hash = url; }},
+};
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.isShellVisible = id => id === 'usage-logs' && !elements['usage-logs'].classList.contains('hidden');
+apiPayloads.push({hours: 168, total: 2, min_ms: 1000, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'all', minMs: 1000 });
+await flush();
+assert.equal(usageLogsState.minMs, 1000);
+assert.equal(elements['usage-logs-min-ms'].value, '1000');
+assert.ok(apiCalls.at(-1)[1].includes('min_ms=1000'), apiCalls.at(-1)[1]);
+assert.ok(window.location.hash.includes('min_ms=1000'), window.location.hash);
+assert.ok(elements['usage-logs-export'].href.includes('min_ms=1000'), elements['usage-logs-export'].href);
+
+elements['usage-logs-min-ms'].value = '3000';
+apiPayloads.push({hours: 168, total: 1, min_ms: 3000, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.minMs, 3000);
+assert.ok(apiCalls.at(-1)[1].includes('min_ms=3000'), apiCalls.at(-1)[1]);
+assert.ok(elements['usage-logs-export'].href.includes('min_ms=3000'), elements['usage-logs-export'].href);
+
+elements['usage-logs-min-ms'].value = '123';
+apiPayloads.push({hours: 168, total: 2, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.minMs, 0, 'unsupported threshold falls back to all');
+assert.ok(!apiCalls.at(-1)[1].includes('min_ms='), apiCalls.at(-1)[1]);
+assert.ok(!window.location.hash.includes('min_ms='), window.location.hash);
+
+elements['usage-logs-min-ms'].value = '500';
+apiPayloads.push({hours: 168, total: 2, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsFilters();
+await flush();
+apiPayloads.push({hours: 168, total: 2, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+resetUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.minMs, 0);
+assert.equal(elements['usage-logs-min-ms'].value, '0');
+assert.ok(!apiCalls.at(-1)[1].includes('min_ms='), apiCalls.at(-1)[1]);
+""")
+
     def test_status_line_includes_window_stats(self) -> None:
         self.run_console(r"""
 apiPayloads.push({hours: 168, total: 5, success_count: 4, failed_count: 1, p50_ms: 200, p95_ms: 900, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
@@ -612,7 +659,7 @@ resetUsageLogsFilters();
 await flush();
 const query = apiCalls[apiCalls.length - 1][1];
 assert.equal(query, '/api/usage/logs?hours=168&service=tavily&result=all&sort=newest&page=1&page_size=50', 'reset restores defaults and clears q/token/endpoint');
-assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '' });
+assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '', minMs: 0 });
 assert.equal(elements['usage-logs-hours'].value, '168');
 assert.equal(elements['usage-logs-service'].value, 'tavily');
 assert.equal(elements['usage-logs-result'].value, 'all');
@@ -753,7 +800,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
             'onclick="closeUsageLogs()"',
             'id="usage-logs-hours"', '<option value="1">近 1 小时</option>', 'type="date" id="usage-logs-date" onchange="applyUsageLogsFilters()"', 'id="usage-logs-service"', 'id="usage-logs-result"',
             'id="usage-logs-reason" onchange="applyUsageLogsFilters()"', '<option value="">全部原因</option>',
-            'id="usage-logs-sort"', '<option value="oldest">最早优先</option>', 'id="usage-logs-q"', 'id="usage-logs-body"',
+            'id="usage-logs-sort"', '<option value="oldest">最早优先</option>', 'id="usage-logs-min-ms" onchange="applyUsageLogsFilters()"', '<option value="1000">≥ 1 秒</option>', 'id="usage-logs-q"', 'id="usage-logs-body"',
             'id="usage-logs-page-size" onchange="applyUsageLogsFilters()"', '<option value="100">100</option>',
             'id="usage-logs-prev"', 'id="usage-logs-next"', 'id="usage-logs-export"',
             'id="usage-logs-scope" class="usage-logs-scope hidden"',

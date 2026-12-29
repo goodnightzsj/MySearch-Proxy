@@ -2445,3 +2445,20 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   - 点击小时柱子 → 日志 `hour` / `date: ''` / `service: 'all'`、`小时 … UTC` chip、时间范围下拉与日期输入均禁用、hash 与导出带
     `hour=` 且无 `date=`；移除 chip 后恢复；数据表小时单元格下钻同样进入该小时。
 - 无代码改动；资源版本保持 `?v=console-redesign-103`。
+
+## 130. 第一百二十四轮（2026-12-30 凌晨）：调用日志耗时下限筛选（`min_ms`）
+
+- 后端：`get_usage_logs_page(..., min_ms=None)` 与 `export_usage_logs(..., min_ms=None)` 新增耗时下限（毫秒）：>0 时只保留
+  `latency_ms IS NOT NULL AND latency_ms >= min_ms` 的记录（无耗时记录被排除），`reasons` 范围同步限定；响应新增 `min_ms`
+  （0 表示不限）；`/api/usage/logs` 与 `/api/usage/export.csv` 新增 `min_ms` 参数（负数返回 400 `unsupported min_ms`）。
+- 前端：`USAGE_LOGS_MIN_MS_OPTIONS = [0, 500, 1000, 3000, 10000]`；`usageLogsState.minMs`；日志弹层筛选行「排序」后新增
+  「耗时」下拉 `#usage-logs-min-ms`（全部耗时 / ≥ 500 ms / ≥ 1 秒 / ≥ 3 秒 / ≥ 10 秒）；`applyUsageLogsFilters` /
+  `openUsageLogs({ minMs })` / `parseLogsHash` / `buildLogsHash` / `usageLogsQueryString` / 导出链接 / 重置 全联动
+  （`min_ms` 仅 >0 写入 query / hash / 导出）；弹层描述补充「耗时下限」。
+- 测试：`tests/test_usage_logs_page.py` +2（DB min_ms 排除快 / 无耗时并收窄 reasons、端点回显 / 负数 400 / 0 不限）、
+  `tests/test_usage_export.py` +1 与端点断言、`tests/test_console_usage_logs.py` +1（选择 / query / hash / 导出 / 非法回退 /
+  重置）与模板选项断言、`tests/test_console_hash_routing.py` min_ms 解析 / 构建断言；全量 **Ran 1653 tests OK**；
+  `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（预览库 87 条中
+  ≥1 秒 19 条：选择后请求 / chip 无 / hash / 导出 / 状态行 / 行耗时均 ≥1000 ms；重置恢复；`minMs: 3000` 深链回填；负数 400；
+  390px 高度 44px 无溢出）。
+- 资源版本 `?v=console-redesign-104`。

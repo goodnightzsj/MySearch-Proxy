@@ -1443,7 +1443,7 @@ def _usage_logs_like_pattern(value):
 
 
 def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newest", page=1, page_size=50,
-                        token_id=None, endpoint=None, reason=None, date=None, key_id=None, hour=None):
+                        token_id=None, endpoint=None, reason=None, date=None, key_id=None, hour=None, min_ms=None):
     """分页浏览 usage_logs 明细（控制台「调用日志」），按时间倒序或耗时倒序。
 
     过滤语义与 export_usage_logs 对齐：service=None/""/"all" 不过滤；"social" 取
@@ -1460,7 +1460,8 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     ValueError）；reasons 范围同步限定在该日。hour 为 "YYYY-MM-DDTHH"（UTC 小时）时按该小时
     [HH:00, HH+1:00) 过滤并覆盖 hours / date（非法格式抛 ValueError）；reasons 范围同步限定在该小时。
     key_id 精确过滤某个 API Key（usage_logs.api_key_id），与 token_id / endpoint 一样计入 reasons 范围。
-    返回 {"hours", "date", "hour", "total", "success_count", "failed_count", "page", "page_size", "pages", "rows",
+    min_ms 为耗时下限（毫秒）：>0 时只保留 latency_ms >= min_ms 的记录（无耗时记录被排除），并计入 reasons 范围。
+    返回 {"hours", "date", "hour", "min_ms", "total", "success_count", "failed_count", "page", "page_size", "pages", "rows",
     "p50_ms", "p95_ms", "reasons"}；page 越界会被夹到 [1, pages]，pages 至少为 1；rows 字段与
     get_recent_usage_logs 相同，不含凭证与请求内容；success_count / failed_count 与 p50_ms / p95_ms 均按
     当前过滤条件下全部记录（不受分页截断）统计，无耗时数据时 p50_ms / p95_ms 为 None。
@@ -1535,6 +1536,12 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         params.append(int(key_id))
         scope_filters.append("u.api_key_id = ?")
         scope_params.append(int(key_id))
+    min_ms_filter = None if min_ms is None else max(0, int(min_ms))
+    if min_ms_filter:
+        filters.append("u.latency_ms IS NOT NULL AND u.latency_ms >= ?")
+        params.append(min_ms_filter)
+        scope_filters.append("u.latency_ms IS NOT NULL AND u.latency_ms >= ?")
+        scope_params.append(min_ms_filter)
     keyword = str(q or "").strip()
     if keyword:
         pattern = _usage_logs_like_pattern(keyword)
@@ -1588,6 +1595,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         "hours": hours,
         "date": date_filter,
         "hour": hour_filter,
+        "min_ms": min_ms_filter or 0,
         "total": total,
         "success_count": success_count,
         "failed_count": failed_count,
@@ -1847,7 +1855,7 @@ def get_token_breakdown(hours=168, limit=5, token_ids=None):
     }
 
 
-def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, reason=None, token_id=None, endpoint=None, date=None, key_id=None, hour=None):
+def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, reason=None, token_id=None, endpoint=None, date=None, key_id=None, hour=None, min_ms=None):
     """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
 
     只返回对账需要的字段，不含任何凭证、请求内容或上游响应；token 只带名称。
@@ -1860,8 +1868,8 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     （三者可与其余过滤组合，与 get_usage_logs_page 一致）。date 为 "YYYY-MM-DD"（UTC 自然日）时
     只导出该日并覆盖 days 窗口（非法格式抛 ValueError）；hour 为 "YYYY-MM-DDTHH"（UTC 小时）时
     只导出该小时并覆盖 days / date（非法格式抛 ValueError）。key_id 精确过滤某个 API Key
-    （usage_logs.api_key_id）。
-    返回 {"days", "date", "hour", "since", "rows": [...]}，最多 limit 行。
+    （usage_logs.api_key_id）。min_ms 为耗时下限（毫秒）：>0 时只导出 latency_ms >= min_ms 的记录。
+    返回 {"days", "date", "hour", "min_ms", "since", "rows": [...]}，最多 limit 行。
     """
     days = max(1, min(int(days), 90))
     limit = max(1, min(int(limit), 100000))
@@ -1920,6 +1928,10 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     if key_id is not None:
         filters.append("u.api_key_id = ?")
         params.append(int(key_id))
+    min_ms_filter = None if min_ms is None else max(0, int(min_ms))
+    if min_ms_filter:
+        filters.append("u.latency_ms IS NOT NULL AND u.latency_ms >= ?")
+        params.append(min_ms_filter)
     conn = get_conn()
     rows = conn.execute(
         "SELECT u.id, strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at, u.service, u.endpoint,"
@@ -1934,6 +1946,7 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
         "days": days,
         "date": date_filter,
         "hour": hour_filter,
+        "min_ms": min_ms_filter or 0,
         "since": start,
         "rows": [
             {
