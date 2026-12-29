@@ -2307,3 +2307,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   **Ran 1645 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright
   预览走查（填入 2026-11-30 → 请求 / chip / hash / 导出带 date；移除 chip 与清空输入均恢复；重置清空；390px 宽 44px 高无溢出）。
 - 资源版本 `?v=console-redesign-96`。
+
+## 119. 第一百一十四轮（2026-12-29 深夜）：命令面板今日 / 昨日日志 + 日期筛选时置灰时间范围
+
+- 前端：新增 `utcDateString(offsetDays)` 辅助；`getCommandPaletteItems` 增加 `action-usage-logs-today`（「打开今日调用日志」，
+  hint `UTC <today>`）与 `action-usage-logs-yesterday`（「打开昨日调用日志」，hint `UTC <yesterday>`），执行
+  `openUsageLogs({ date })`（控制台与 `/mysearch` 均可用）；`renderUsageLogsScope` 在存在 `date` 时禁用 `#usage-logs-hours`
+  并设置 title「已按日期筛选，移除日期后恢复时间范围」，移除日期（chip / 清空输入 / 重置）后恢复。
+- 模板：日志弹层描述补充「日期（UTC）」，导出链接 title 改为「按当前筛选条件导出 CSV（排序不参与导出）」。
+- 样式：`.usage-logs-filters select:disabled { opacity: 0.55; cursor: not-allowed; }`。
+- 测试：`tests/test_console_command_palette.py` FUNCTIONS 增 `utcDateString`，断言今日 / 昨日命令 id、hint 与 `run()` 参数；
+  `tests/test_console_usage_logs.py` 日期输入测试断言 hours 下拉禁用 / title / 恢复与清空输入恢复，模板断言导出 title；全量
+  **Ran 1645 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查
+  （命令面板搜索今日 / 昨日 → 打开日志带 date chip、hours 置灰 opacity 0.55 与 title、清除后恢复；`/mysearch` 面板同样暴露两条命令）。
+- 资源版本 `?v=console-redesign-97`。

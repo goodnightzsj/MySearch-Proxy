@@ -309,10 +309,14 @@ apiPayloads.push({hours: 168, total: 1, date: '2026-12-28', page: 1, page_size: 
 openUsageLogs({ service: 'all', date: '2026-12-28' });
 await flush();
 assert.equal(elements['usage-logs-date'].value, '2026-12-28', 'deep-linked date fills the date input');
+assert.equal(elements['usage-logs-hours'].disabled, true, 'date filter disables the hours select');
+assert.ok(elements['usage-logs-hours'].title.includes('移除日期'), 'disabled hours select explains why');
 apiPayloads.push({hours: 168, total: 0, date: '', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
 clearUsageLogsScope('date');
 await flush();
 assert.equal(elements['usage-logs-date'].value, '', 'chip removal clears the date input');
+assert.equal(elements['usage-logs-hours'].disabled, false, 'removing date re-enables hours select');
+assert.equal(elements['usage-logs-hours'].title, '');
 
 elements['usage-logs-date'].value = '2026-12-20';
 apiPayloads.push({hours: 168, total: 2, date: '2026-12-20', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
@@ -323,6 +327,7 @@ assert.ok(apiCalls.at(-1)[1].includes('date=2026-12-20'), apiCalls.at(-1)[1]);
 assert.ok(elements['usage-logs-scope'].innerHTML.includes('日期 2026-12-20'), 'date chip appears from the input');
 assert.ok(elements['usage-logs-export'].href.includes('date=2026-12-20'), elements['usage-logs-export'].href);
 assert.ok(window.location.hash.includes('date=2026-12-20'), window.location.hash);
+assert.equal(elements['usage-logs-hours'].disabled, true, 'typed date also disables hours select');
 
 elements['usage-logs-date'].value = '';
 apiPayloads.push({hours: 168, total: 0, date: '', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
@@ -331,6 +336,7 @@ await flush();
 assert.equal(usageLogsState.date, '');
 assert.ok(!apiCalls.at(-1)[1].includes('date='), apiCalls.at(-1)[1]);
 assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), true, 'empty date input hides the chip');
+assert.equal(elements['usage-logs-hours'].disabled, false, 'clearing the date input re-enables hours select');
 
 elements['usage-logs-date'].value = '2026-12-20';
 apiPayloads.push({hours: 168, total: 0, date: '', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
@@ -696,6 +702,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
             'onchange="applyUsageLogsFilters()"', 'onclick="setUsageLogsPage(-1)"', 'onclick="setUsageLogsPage(1)"',
             'onclick="resetUsageLogsFilters()"',
             'id="usage-logs-copy-link" onclick="copyLogsLink()"',
+            'title="按当前筛选条件导出 CSV（排序不参与导出）"',
         ):
             self.assertIn(needle, modal, needle)
         for name in ("console.html", "mysearch.html"):

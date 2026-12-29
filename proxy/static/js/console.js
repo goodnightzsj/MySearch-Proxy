@@ -381,6 +381,10 @@ function isMacPlatform() {
   return /Mac|iPhone|iPad|iPod/i.test(platform);
 }
 
+function utcDateString(offsetDays = 0) {
+  return new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
+}
+
 function getCommandPaletteItems() {
   const items = [];
   if (PAGE_KIND === 'console') {
@@ -508,6 +512,22 @@ function getCommandPaletteItems() {
     hint: '只看失败的调用日志',
     keywords: 'failed failures 失败 错误 日志 调用日志',
     run: () => openUsageLogs({ result: 'failed' }),
+  });
+  items.push({
+    id: 'action-usage-logs-today',
+    group: '动作',
+    label: '打开今日调用日志',
+    hint: `UTC ${utcDateString(0)}`,
+    keywords: 'logs today 今日 今天 日志 调用日志',
+    run: () => openUsageLogs({ date: utcDateString(0) }),
+  });
+  items.push({
+    id: 'action-usage-logs-yesterday',
+    group: '动作',
+    label: '打开昨日调用日志',
+    hint: `UTC ${utcDateString(-1)}`,
+    keywords: 'logs yesterday 昨日 昨天 日志 调用日志',
+    run: () => openUsageLogs({ date: utcDateString(-1) }),
   });
   items.push({
     id: 'action-settings',
@@ -5614,6 +5634,11 @@ function renderUsageLogsScope() {
   }
   container.innerHTML = chips.join('');
   container.classList.toggle('hidden', chips.length === 0);
+  const hoursSelect = document.getElementById('usage-logs-hours');
+  if (hoursSelect) {
+    hoursSelect.disabled = Boolean(usageLogsState.date);
+    hoursSelect.title = usageLogsState.date ? '已按日期筛选，移除日期后恢复时间范围' : '';
+  }
 }
 
 function clearUsageLogsScope(kind) {

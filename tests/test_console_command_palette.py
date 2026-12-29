@@ -91,6 +91,7 @@ FUNCTIONS = (
     "isShellVisible",
     "autoRefreshIntervalLabel",
     "getServiceDisplayLabel",
+    "utcDateString",
     "getCommandPaletteItems",
     "getRecentPaletteIds",
     "rememberPaletteItem",
@@ -245,6 +246,17 @@ assert.deepEqual(calls, [['openUsageLogs', undefined]]);
 calls.length = 0;
 byId['action-usage-logs-failed'].run();
 assert.deepEqual(calls, [['openUsageLogs', {result: 'failed'}]]);
+const todayUtc = new Date().toISOString().slice(0, 10);
+const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+assert.ok(ids.includes('action-usage-logs-today') && ids.includes('action-usage-logs-yesterday'), 'date log commands exist');
+assert.equal(byId['action-usage-logs-today'].hint, `UTC ${todayUtc}`);
+assert.equal(byId['action-usage-logs-yesterday'].hint, `UTC ${yesterdayUtc}`);
+calls.length = 0;
+byId['action-usage-logs-today'].run();
+assert.deepEqual(calls, [['openUsageLogs', {date: todayUtc}]]);
+calls.length = 0;
+byId['action-usage-logs-yesterday'].run();
+assert.deepEqual(calls, [['openUsageLogs', {date: yesterdayUtc}]]);
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 
