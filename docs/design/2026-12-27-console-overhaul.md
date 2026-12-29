@@ -2535,3 +2535,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（无匹配筛选出现空状态
   flex 容器与 35px 高按钮，点击后筛选恢复默认、关键字输入清空并重新加载 50 行）。
 - 资源版本 `?v=console-redesign-109`。
+
+## 138. 第一百三十二轮（2026-12-30 凌晨）：`/` 快捷键扩展到请求诊断关键字
+
+- 前端：`focusUsageLogsSearch()` 改名为 `focusOverlaySearch()`；按顶层弹层选择目标输入框（`usage-logs` → `usage-logs-q`，
+  `detail-drawer` → `diagnostics-q`），Token / Key 抽屉等无 `diagnostics-q` 时返回 false；命令面板、设置弹窗等更高优先级弹层遮挡时不抢焦点。
+- 快捷键说明：两模板 `/` 行改为「在调用日志或请求诊断中聚焦关键字搜索」；资源版本 `?v=console-redesign-110`。
+- 测试：`tests/test_console_shortcut_help.py` 改为 `test_slash_focuses_overlay_search_only_when_overlay_on_top`（无弹层 / 日志 / 命令面板遮挡 /
+  诊断抽屉 / 日志优先于抽屉 / 无关键字输入框六种状态）并更新源码接线与模板文案断言；全量 **Ran 1655 tests OK**；`ruff check .`、
+  `node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；Playwright 预览走查（诊断抽屉 `/` 全选 `search` 后输入替换为 `rate`、`Esc` 关闭；
+  日志弹层 `/` 仍聚焦全选；`?` 帮助显示新文案）。

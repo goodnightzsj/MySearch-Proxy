@@ -5863,10 +5863,12 @@ function closeUsageLogs() {
   restorePageHash();
 }
 
-// `/` 仅在调用日志弹层位于最顶层时聚焦关键字输入框。
-function focusUsageLogsSearch() {
-  if (getTopOpenOverlayId() !== 'usage-logs') return false;
-  const input = document.getElementById('usage-logs-q');
+// `/` 在顶层弹层（调用日志 / 请求诊断）中聚焦对应关键字输入框。
+function focusOverlaySearch() {
+  const overlayId = getTopOpenOverlayId();
+  const targetId = overlayId === 'usage-logs' ? 'usage-logs-q' : (overlayId === 'detail-drawer' ? 'diagnostics-q' : '');
+  if (!targetId) return false;
+  const input = document.getElementById(targetId);
   if (!input) return false;
   input.focus();
   if (typeof input.select === 'function') input.select();
@@ -7707,7 +7709,7 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {
-    if (focusUsageLogsSearch()) event.preventDefault();
+    if (focusOverlaySearch()) event.preventDefault();
     return;
   }
   if (handleSegmentedControlKey(event)) {

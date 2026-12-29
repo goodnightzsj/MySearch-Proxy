@@ -30,6 +30,7 @@ function makeElement(id, {hidden = false} = {}) {
   };
 }
 const logSearchCalls = [];
+const diagSearchCalls = [];
 const elements = {
   dashboard: makeElement('dashboard'),
   'command-palette': makeElement('command-palette', {hidden: true}),
@@ -38,6 +39,11 @@ const elements = {
   'usage-logs-q': {
     focus: () => { logSearchCalls.push('focus'); },
     select: () => { logSearchCalls.push('select'); },
+  },
+  'detail-drawer': makeElement('detail-drawer', {hidden: true}),
+  'diagnostics-q': {
+    focus: () => { diagSearchCalls.push('focus'); },
+    select: () => { diagSearchCalls.push('select'); },
   },
   'settings-modal': makeElement('settings-modal', {hidden: true}),
 };
@@ -64,7 +70,7 @@ FUNCTIONS = (
     "closeShortcutHelp",
     "toggleShortcutHelp",
     "openSettingsModal",
-    "focusUsageLogsSearch",
+    "focusOverlaySearch",
 )
 
 
@@ -149,27 +155,46 @@ assert.equal(elements['settings-modal'].classList.contains('hidden'), false);
         self.assertIn("if (isShellVisible('shortcut-help')) {\n    closeShortcutHelp();", js)
         self.assertIn("id: 'action-shortcuts'", js)
         self.assertIn(
-            "if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {\n    if (focusUsageLogsSearch()) event.preventDefault();\n    return;\n  }",
+            "if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {\n    if (focusOverlaySearch()) event.preventDefault();\n    return;\n  }",
             js,
         )
 
-    def test_slash_focuses_usage_logs_search_only_when_logs_on_top(self) -> None:
+    def test_slash_focuses_overlay_search_only_when_overlay_on_top(self) -> None:
         self.run_console(r"""
-assert.equal(focusUsageLogsSearch(), false, 'closed logs modal is not focused');
+assert.equal(focusOverlaySearch(), false, 'no overlay open is not focused');
 assert.deepEqual(logSearchCalls, []);
+assert.deepEqual(diagSearchCalls, []);
 
 elements['usage-logs'].classList.remove('hidden');
-assert.equal(focusUsageLogsSearch(), true);
+assert.equal(focusOverlaySearch(), true);
 assert.deepEqual(logSearchCalls, ['focus', 'select']);
+assert.deepEqual(diagSearchCalls, []);
 
 logSearchCalls.length = 0;
 elements['command-palette'].classList.remove('hidden');
-assert.equal(focusUsageLogsSearch(), false, 'palette on top blocks logs search focus');
+assert.equal(focusOverlaySearch(), false, 'palette on top blocks overlay search focus');
 assert.deepEqual(logSearchCalls, []);
 
 elements['command-palette'].classList.add('hidden');
+elements['usage-logs'].classList.add('hidden');
+elements['detail-drawer'].classList.remove('hidden');
+assert.equal(focusOverlaySearch(), true, 'diagnostics drawer focuses diagnostics keyword');
+assert.deepEqual(diagSearchCalls, ['focus', 'select']);
+assert.deepEqual(logSearchCalls, []);
+
+diagSearchCalls.length = 0;
+elements['usage-logs'].classList.remove('hidden');
+assert.equal(focusOverlaySearch(), true, 'usage-logs has higher priority than drawer');
+assert.deepEqual(logSearchCalls, ['focus', 'select']);
+assert.deepEqual(diagSearchCalls, []);
+
+elements['usage-logs'].classList.add('hidden');
+elements['diagnostics-q'] = null;
+assert.equal(focusOverlaySearch(), false, 'drawer without diagnostics input is safe');
+
+elements['usage-logs'].classList.remove('hidden');
 elements['usage-logs-q'] = null;
-assert.equal(focusUsageLogsSearch(), false, 'missing input is safe');
+assert.equal(focusOverlaySearch(), false, 'missing logs input is safe');
 """)
 
     def test_templates_include_shortcut_help_dialog(self) -> None:
@@ -185,7 +210,7 @@ assert.equal(focusUsageLogsSearch(), false, 'missing input is safe');
                 self.assertIn('<kbd>L</kbd>', html)
                 self.assertIn('打开调用日志', html)
                 self.assertIn('<kbd>/</kbd>', html)
-                self.assertIn('在调用日志中聚焦关键字搜索', html)
+                self.assertIn('在调用日志或请求诊断中聚焦关键字搜索', html)
                 self.assertIn('class="shortcut-list"', html)
 
     def test_console_rail_note_renders_code_not_literal_backticks(self) -> None:
