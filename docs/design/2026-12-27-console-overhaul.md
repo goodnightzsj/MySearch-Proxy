@@ -2516,3 +2516,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_console_shortcut_help.py` 新增 `test_slash_focuses_usage_logs_search_only_when_logs_on_top`（关闭/顶层/命令面板遮挡/输入缺失四种状态）
   并断言 keydown 接线与两模板行；全量 **Ran 1655 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
   Playwright 预览走查（`?` 帮助含 `/` 行；`L` 打开日志后 `/` 聚焦并全选既有值、键入写入输入框、输入框内 `/` 不被拦截；命令面板置顶时 `/` 不抢焦点；`Esc` 依次关闭面板与日志）。
+
+## 136. 第一百三十轮（2026-12-30 凌晨）：生产 QA v84 复扫 r127–r129
+
+- `raw/prod_qa_r101.py` 在 v83 基础上：资源版本断言 `console-redesign-108`；24 小时趋势柱子 `data-tip` 断言含
+  `（UTC MM-DD HH:00）` 且与 `onclick` 的 `hourKey` 一致、日视图不含 UTC；快捷键说明含 `/` 行；诊断展开后
+  `.diagnostics-copy-id` 按钮存在且标题为「复制 Request ID / 复制 Call ID」；调用日志弹层内 `/` 聚焦 `usage-logs-q`。
+- 首轮发现 1 个 `diagnostics-outcome-chip-active` 失败：点击诊断结果 chip 后脚本固定等待 700ms，生产诊断重载偶发超过
+  700ms，读到了重载前的旧 DOM（两个摘要区的 chip 都未激活）。改为点击后等待 `#diagnostics-content[aria-busy]` 结束再读取，
+  非产品缺陷。
+- 复跑结果：**289 状态 0 问题 0 pageerror**（生产 revision `2c25ca4`）。
