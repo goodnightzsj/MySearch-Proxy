@@ -896,9 +896,15 @@ function parseLogsHash(hash) {
   if (Number.isInteger(keyId) && keyId > 0) options.keyId = keyId;
   const endpoint = (params.get('endpoint') || '').trim();
   if (endpoint) options.endpoint = endpoint;
-  const date = (params.get('date') || '').trim();
-  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
-  if (parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date) options.date = date;
+  const hour = (params.get('hour') || '').trim();
+  const parsedHour = /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(hour) ? new Date(`${hour}:00:00Z`) : null;
+  if (parsedHour && !Number.isNaN(parsedHour.getTime()) && parsedHour.toISOString().slice(0, 13) === hour) {
+    options.hour = hour;
+  } else {
+    const date = (params.get('date') || '').trim();
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
+    if (parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date) options.date = date;
+  }
   return options;
 }
 
@@ -922,6 +928,7 @@ function buildLogsHash() {
   }
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   if (usageLogsState.date) params.set('date', usageLogsState.date);
+  if (usageLogsState.hour) params.set('hour', usageLogsState.hour);
   return `#/logs?${params.toString()}`;
 }
 
@@ -4901,7 +4908,7 @@ function renderUsageTrend(service, payload) {
       const success = Math.max(0, Number(item?.success) || 0);
       const failed = Math.max(0, Number(item?.failed) || 0);
       const hour = String(item?.hour || '');
-      return { stamp: formatTrendHourStamp(hour), axis: formatTrendHour(hour), success, failed, total: success + failed };
+      return { stamp: formatTrendHourStamp(hour), axis: formatTrendHour(hour), hourKey: hour.slice(0, 13), success, failed, total: success + failed };
     });
     series = allHours.slice(-24);
     // 上期：后端给满 48 小时时，用紧邻的前 24 小时做环比与空心柱对照。
@@ -4984,21 +4991,23 @@ function renderUsageTrend(service, payload) {
     const previousNote = previous ? `，上期${previousUnit} ${fmtNum(previous.total)} 次` : '';
     const label = `${hourlyMode ? item.stamp : item.axis}：成功 ${fmtNum(item.success)}，失败 ${fmtNum(item.failed)}${previousNote}`;
     const tip = `${item.stamp} · 共 ${fmtNum(item.total)} 次 · 成功 ${fmtNum(item.success)} · 失败 ${fmtNum(item.failed)}${previous ? ` · 上期${previousUnit} ${fmtNum(previous.total)} 次` : ''}`;
-    const clickable = hourlyMode ? '' : ' is-clickable';
-    const clickAttr = hourlyMode ? '' : ` onclick="openUsageLogs({ service: '${escapeHtml(logService)}', date: '${escapeHtml(item.stamp)}' })"`;
+    const clickable = ' is-clickable';
+    const clickAttr = hourlyMode
+      ? ` onclick="openUsageLogs({ service: '${escapeHtml(logService)}', hour: '${escapeHtml(item.hourKey)}' })"`
+      : ` onclick="openUsageLogs({ service: '${escapeHtml(logService)}', date: '${escapeHtml(item.stamp)}' })"`;
     return `<div class="trend-col${edge}${clickable}" tabindex="${index === 0 ? '0' : '-1'}" role="img" aria-label="${escapeHtml(label)}" data-tip="${escapeHtml(tip)}"${clickAttr} onmouseenter="showTrendTip(this)" onmouseleave="hideTrendTip(this)" onfocus="showTrendTip(this)" onblur="hideTrendTip(this)">${ghost}<div class="trend-stack" style="height: ${height}%">${segments.join('')}</div></div>`;
   }).join('');
   const rows = series.map((item, index) => {
     const previous = showPrevious ? previousSeries[index] : null;
     const previousCell = showPrevious ? `<td>${fmtNum(previous ? previous.total : 0)}</td>` : '';
     const stampCell = hourlyMode
-      ? escapeHtml(item.stamp)
+      ? `<button type="button" class="usage-logs-cell-link trend-table-date" title="查看该小时调用日志" onclick="openUsageLogs({ service: '${escapeHtml(logService)}', hour: '${escapeHtml(item.hourKey)}' })">${escapeHtml(item.stamp)}</button>`
       : `<button type="button" class="usage-logs-cell-link trend-table-date" title="查看当日调用日志" onclick="openUsageLogs({ service: '${escapeHtml(logService)}', date: '${escapeHtml(item.stamp)}' })">${escapeHtml(item.stamp)}</button>`;
     return `<tr><td>${stampCell}</td><td>${fmtNum(item.success)}</td><td>${fmtNum(item.failed)}</td><td>${fmtNum(item.total)}</td>${previousCell}</tr>`;
   }).join('');
   const middle = series[Math.floor(series.length / 2)];
   const desc = (hourlyMode
-    ? `按 UTC 小时汇总${scopePart}，时间按本地时区显示；柱高为该小时调用总数，自下而上为成功与失败。`
+    ? `按 UTC 小时汇总${scopePart}，时间按本地时区显示；柱高为该小时调用总数，自下而上为成功与失败；点击柱子查看该小时调用日志。`
     : `按 UTC 日期汇总${scopePart}；柱高为该日调用总数，自下而上为成功与失败；点击柱子查看当日调用日志。`)
     + (showPrevious ? (hourlyMode ? ' 空心柱为前 24 小时同时段调用量。' : ' 空心柱为上一周期同日调用量。') : '');
   const summary = `<span>${windowSize} ${unitLabel}合计 <b>${fmtNum(totals)}</b> 次</span>${deltaHtml}`;
@@ -5593,7 +5602,7 @@ const USAGE_LOGS_PAGE_SIZE = 50;
 const USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '' };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '' };
 let usageLogsGeneration = 0;
 
 function usageLogsDefaultService() {
@@ -5642,12 +5651,22 @@ function renderUsageLogsScope() {
   if (usageLogsState.date) {
     chips.push(`<span class="usage-logs-scope-chip"><span class="mono">日期 ${escapeHtml(usageLogsState.date)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除日期过滤" onclick="clearUsageLogsScope('date')">×</button></span>`);
   }
+  if (usageLogsState.hour) {
+    chips.push(`<span class="usage-logs-scope-chip"><span class="mono">小时 ${escapeHtml(usageLogsState.hour)} UTC</span><button type="button" class="usage-logs-scope-remove" aria-label="移除小时过滤" onclick="clearUsageLogsScope('hour')">×</button></span>`);
+  }
   container.innerHTML = chips.join('');
   container.classList.toggle('hidden', chips.length === 0);
   const hoursSelect = document.getElementById('usage-logs-hours');
   if (hoursSelect) {
-    hoursSelect.disabled = Boolean(usageLogsState.date);
-    hoursSelect.title = usageLogsState.date ? '已按日期筛选，移除日期后恢复时间范围' : '';
+    hoursSelect.disabled = Boolean(usageLogsState.date || usageLogsState.hour);
+    hoursSelect.title = usageLogsState.hour
+      ? '已按小时筛选，移除小时后恢复时间范围'
+      : (usageLogsState.date ? '已按日期筛选，移除日期后恢复时间范围' : '');
+  }
+  const dateInput = document.getElementById('usage-logs-date');
+  if (dateInput) {
+    dateInput.disabled = Boolean(usageLogsState.hour);
+    dateInput.title = usageLogsState.hour ? '已按小时筛选，移除小时后可改选日期' : '';
   }
 }
 
@@ -5660,6 +5679,7 @@ function clearUsageLogsScope(kind) {
     const dateInput = document.getElementById('usage-logs-date');
     if (dateInput) dateInput.value = '';
   }
+  if (kind === 'hour') usageLogsState.hour = '';
   usageLogsState.page = 1;
   renderUsageLogsScope();
   loadUsageLogs();
@@ -5714,6 +5734,7 @@ function resetUsageLogsFilters() {
     keyId: null,
     endpoint: '',
     date: '',
+    hour: '',
   };
   const setValue = (id, value) => {
     const element = document.getElementById(id);
@@ -5747,6 +5768,7 @@ function usageLogsQueryString() {
   }
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   if (usageLogsState.date) params.set('date', usageLogsState.date);
+  if (usageLogsState.hour) params.set('hour', usageLogsState.hour);
   params.set('page', String(usageLogsState.page || 1));
   params.set('page_size', String(usageLogsState.pageSize || USAGE_LOGS_PAGE_SIZE));
   return params.toString();
@@ -5762,6 +5784,12 @@ function openUsageLogs(options = {}) {
     ? null : Number(options.tokenId);
   const keyId = options.keyId === null || options.keyId === undefined || Number.isNaN(Number(options.keyId))
     ? null : Number(options.keyId);
+  const rawHour = String(options.hour || '').trim();
+  const parsedHour = /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(rawHour) ? new Date(`${rawHour}:00:00Z`) : null;
+  const hour = parsedHour && !Number.isNaN(parsedHour.getTime()) && parsedHour.toISOString().slice(0, 13) === rawHour ? rawHour : '';
+  const rawDate = String(options.date || '').trim();
+  const parsedDate = hour ? null : (/^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? new Date(`${rawDate}T00:00:00Z`) : null);
+  const date = parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === rawDate ? rawDate : '';
   usageLogsState = {
     hours: USAGE_LOGS_HOURS_OPTIONS.includes(requestedHours) ? requestedHours : 168,
     service: options.service || usageLogsDefaultService(),
@@ -5774,11 +5802,8 @@ function openUsageLogs(options = {}) {
     tokenId,
     keyId,
     endpoint: String(options.endpoint || '').trim(),
-    date: (() => {
-      const raw = String(options.date || '').trim();
-      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00Z`) : null;
-      return parsed && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === raw ? raw : '';
-    })(),
+    date,
+    hour,
   };
   const serviceField = document.getElementById('usage-logs-service-field');
   if (serviceField) serviceField.classList.toggle('hidden', PAGE_KIND === 'mysearch');
@@ -5917,6 +5942,7 @@ function renderUsageLogs(payload) {
     if (payload?.token_id !== null && payload?.token_id !== undefined) exportParams.set('token_id', String(payload.token_id));
     if (payload?.endpoint) exportParams.set('endpoint', payload.endpoint);
     if (payload?.date) exportParams.set('date', payload.date);
+    if (payload?.hour) exportParams.set('hour', payload.hour);
     if (payload?.key_id !== null && payload?.key_id !== undefined) exportParams.set('key_id', String(payload.key_id));
     exportLink.href = `/api/usage/export.csv?${exportParams.toString()}`;
   }

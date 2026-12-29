@@ -282,16 +282,17 @@ assert.ok(hourly.includes('aria-label="近 24 小时每小时调用量柱状图"
 assert.ok(hourly.includes('aria-label="12-27 05:00：成功 8，失败 2"'));
 assert.ok(hourly.includes('data-tip="12-27 05:00 · 共 10 次 · 成功 8 · 失败 2"'));
 assert.ok(hourly.includes('<th scope="col">时间</th>'));
-assert.ok(hourly.includes('<tr><td>12-27 05:00</td><td>8</td><td>2</td><td>10</td></tr>'));
+assert.ok(hourly.includes('<tr><td><button type="button" class="usage-logs-cell-link trend-table-date" title="查看该小时调用日志" onclick="openUsageLogs({ service: \'tavily\', hour: \'2026-12-27T05\' })">12-27 05:00</button></td><td>8</td><td>2</td><td>10</td></tr>'));
 assert.ok(!hourly.includes('较前'), 'hourly view has no day-over-day delta');
 assert.ok(hourly.includes('aria-pressed="true" onclick="setUsageTrendMode(\'hourly\')"'));
 assert.ok(hourly.includes('aria-pressed="false" onclick="setUsageTrendDays(14)"'));
 assert.ok(hourly.includes('<span>00:00</span><span>12:00</span><span>23:00</span>'), 'local hour axis labels');
-assert.equal((hourly.match(/is-clickable/g) || []).length, 0, 'hourly columns stay non-clickable');
-assert.ok(!hourly.includes('openUsageLogs('), 'hourly bars do not drill into date logs');
-assert.ok(!hourly.includes('trend-table-date'), 'hourly table dates stay plain text');
+assert.equal((hourly.match(/is-clickable/g) || []).length, 24, 'hourly columns are clickable');
+assert.ok(hourly.includes(`onclick="openUsageLogs({ service: 'tavily', hour: '2026-12-27T05' })"`), 'hourly bars drill into that UTC hour logs');
+assert.equal((hourly.match(/class="usage-logs-cell-link trend-table-date"/g) || []).length, 24, 'hourly table dates are clickable');
 assert.ok(!hourly.includes('NaN') && !hourly.includes('undefined'));
 assert.ok(containers['trend-overview'].innerHTML.includes('全站近 24 小时用量'), 'all visible cards follow mode');
+assert.ok(containers['trend-overview'].innerHTML.includes(`onclick="openUsageLogs({ service: 'all', hour: '2026-12-27T05' })"`), 'overview hourly bars open all-service logs');
 assert.ok(containers['trend-overview'].innerHTML.includes('24 小时合计 <b>13</b> 次'));
 
 setUsageTrendDays(7);

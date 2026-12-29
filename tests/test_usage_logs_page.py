@@ -262,6 +262,29 @@ class UsageLogsPageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.get_usage_logs_page(date="2026-13-40")
 
+    def test_hour_filter_scopes_utc_hour_and_overrides_date(self) -> None:
+        hour_dt = (self.now - timedelta(hours=5)).replace(minute=0, second=0, microsecond=0)
+        hour_str = hour_dt.strftime("%Y-%m-%dT%H")
+        date_str = hour_dt.strftime("%Y-%m-%d")
+        self._log("tavily", 1, hour_dt.replace(minute=10), endpoint="in-hour", latency=300)
+        self._log("tavily", 0, hour_dt.replace(minute=59, second=59, microsecond=0), endpoint="last-second",
+                  latency=100, failure_reason="rate_limited")
+        self._log("tavily", 1, hour_dt + timedelta(hours=1), endpoint="next-hour", latency=900)
+        self._log("tavily", 1, hour_dt - timedelta(minutes=1), endpoint="prev-hour", latency=900)
+        payload = self.db.get_usage_logs_page(hour=hour_str, hours=1, date=date_str)
+        self.assertEqual(payload["hour"], hour_str)
+        self.assertEqual(payload["date"], "", "hour overrides date")
+        self.assertEqual(payload["total"], 2)
+        self.assertEqual({row["endpoint"] for row in payload["rows"]}, {"in-hour", "last-second"})
+        self.assertEqual((payload["success_count"], payload["failed_count"]), (1, 1))
+        self.assertEqual(payload["p95_ms"], 300)
+        self.assertEqual(payload["reasons"], [{"reason": "rate_limited", "count": 1}])
+        failed = self.db.get_usage_logs_page(hour=hour_str, result="failed")
+        self.assertEqual([row["endpoint"] for row in failed["rows"]], ["last-second"])
+        self.assertEqual(self.db.get_usage_logs_page(hours=24)["hour"], "")
+        with self.assertRaises(ValueError):
+            self.db.get_usage_logs_page(hour="2026-13-40T25")
+
     def test_hours_window_and_empty_mysearch_scope(self) -> None:
         self._log("tavily", 1, self.now - timedelta(hours=2), endpoint="recent")
         self._log("tavily", 1, self.now - timedelta(hours=30), endpoint="old")
@@ -405,6 +428,27 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["date"], date_str)
         self.assertEqual([row["endpoint"] for row in payload["rows"]], ["in-day"])
         bad = await self._get("/api/usage/logs?date=2026-13-40", headers)
+        self.assertEqual(bad.status_code, 400)
+
+    async def test_hour_filter_echoed_and_scoped(self) -> None:
+        conn = server.db.get_conn()
+        hour_dt = (datetime.now(timezone.utc) - timedelta(hours=4)).replace(minute=0, second=0, microsecond=0)
+        hour_str = hour_dt.strftime("%Y-%m-%dT%H")
+        for endpoint, stamp in (
+            ("in-hour", hour_dt.strftime("%Y-%m-%d %H:30:00")),
+            ("next-hour", (hour_dt + timedelta(hours=1)).strftime("%Y-%m-%d %H:00:00")),
+        ):
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+                " VALUES ('tavily', NULL, ?, 1, 100, ?, '', NULL)",
+                (endpoint, stamp),
+            )
+        conn.commit()
+        headers = {"X-Admin-Password": "admin-test"}
+        payload = (await self._get(f"/api/usage/logs?hour={hour_str}&hours=1", headers)).json()
+        self.assertEqual(payload["hour"], hour_str)
+        self.assertEqual([row["endpoint"] for row in payload["rows"]], ["in-hour"])
+        bad = await self._get("/api/usage/logs?hour=2026-13-40T25", headers)
         self.assertEqual(bad.status_code, 400)
 
     async def test_token_and_endpoint_filters_echoed(self) -> None:

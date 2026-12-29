@@ -171,6 +171,20 @@ class ExportUsageLogsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.export_usage_logs(date="2026-13-40")
 
+    def test_export_hour_filter_scopes_utc_hour(self) -> None:
+        hour_dt = (self.now - timedelta(hours=4)).replace(minute=0, second=0, microsecond=0)
+        hour_str = hour_dt.strftime("%Y-%m-%dT%H")
+        self._log("tavily", 1, hour_dt.replace(minute=15), endpoint="in-hour")
+        self._log("tavily", 1, hour_dt + timedelta(hours=1), endpoint="next-hour")
+        self._log("tavily", 1, hour_dt - timedelta(minutes=1), endpoint="prev-hour")
+        exported = self.db.export_usage_logs(days=1, hour=hour_str)
+        self.assertEqual(exported["hour"], hour_str)
+        self.assertEqual(exported["date"], "", "hour overrides date")
+        self.assertEqual([row["endpoint"] for row in exported["rows"]], ["in-hour"])
+        self.assertEqual(self.db.export_usage_logs(days=7)["hour"], "")
+        with self.assertRaises(ValueError):
+            self.db.export_usage_logs(hour="2026-13-40T25")
+
     def test_export_days_window_includes_whole_days(self) -> None:
         self._log("tavily", 1, self.now, endpoint="search")
         self._log("tavily", 1, self.now - timedelta(days=1), endpoint="extract")
@@ -213,6 +227,8 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         response = await self._get("/api/usage/export.csv?service=nope", {"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 400)
         response = await self._get("/api/usage/export.csv?date=2026-13-40", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(response.status_code, 400)
+        response = await self._get("/api/usage/export.csv?hour=2026-13-40T25", {"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 400)
 
     async def test_returns_csv_with_bom_headers_and_rows(self) -> None:
@@ -273,6 +289,12 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f"mysearch-usage-all-{today}-", by_date.headers["content-disposition"])
         by_date_rows = list(csv.reader(io.StringIO(by_date.text.lstrip("﻿"))))
         self.assertEqual(len(by_date_rows), 4)
+        current_hour = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")
+        by_hour = await self._get(f"/api/usage/export.csv?days=7&hour={current_hour}", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(by_hour.status_code, 200)
+        self.assertIn(f"mysearch-usage-all-{current_hour.replace('T', '-')}-", by_hour.headers["content-disposition"])
+        by_hour_rows = list(csv.reader(io.StringIO(by_hour.text.lstrip("﻿"))))
+        self.assertEqual(len(by_hour_rows), 4)
 
     async def test_export_result_and_keyword_filters(self) -> None:
         conn = server.db.get_conn()

@@ -2414,3 +2414,22 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   样式与源码接线断言；全量 **Ran 1645 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、
   `ui_sweep.py` 150/150；Playwright 预览走查（Key / Token 抽屉汇总行与 API 统计一致）。
 - 资源版本 `?v=console-redesign-102`。
+
+## 128. 第一百二十二轮（2026-12-30 凌晨）：24 小时趋势柱 / 数据表按 UTC 小时下钻（`hour` 过滤）
+
+- 后端：`get_usage_logs_page(..., hour=None)` 与 `export_usage_logs(..., hour=None)` 新增 `hour`（`YYYY-MM-DDTHH` UTC 小时，
+  按 `[HH:00, HH+1:00)` 过滤并覆盖 `hours` / `date`，非法抛 ValueError；`reasons` 范围同步限定；响应新增 `hour`）；
+  `/api/usage/logs` 与 `/api/usage/export.csv` 新增 `hour` 参数（`_usage_logs_hour_filter` 非法 400，导出文件名
+  `mysearch-usage-<scope>-YYYY-MM-DD-HH-<today>.csv`，日志响应回显 `hour`）。
+- 前端：`usageLogsState.hour`；`openUsageLogs({ hour })`（与 `date` 互斥，`hour` 优先）/ `parseLogsHash` / `buildLogsHash` /
+  `usageLogsQueryString` / 导出链接支持 `hour`；筛选栏下方新增可移除的「小时 YYYY-MM-DDTHH UTC」chip
+  （`clearUsageLogsScope('hour')`）；小时筛选时时间范围下拉与日期输入均置灰并给出 title 说明，移除后恢复；重置清空；
+  `renderUsageTrend` 小时视图每项新增 `hourKey`（`hour.slice(0, 13)`），柱子与数据表时间单元格均可点击
+  `openUsageLogs({ service: logService, hour: hourKey })`（title「查看该小时调用日志」），`handleTrendChartKey` Enter / 空格
+  沿用 onclick；小时视图描述补充「点击柱子查看该小时调用日志」。
+- 测试：`tests/test_usage_logs_page.py` +2（DB 小时过滤覆盖 date / reasons / 非法、端点回显 / 400）、
+  `tests/test_usage_export.py` +1 与端点断言（DB hour 过滤、端点文件名、400）、`tests/test_console_usage_logs.py` +1
+  （hour chip / query / hash / 导出 / 置灰 / 清除 / 非法小时 / 与 date 互斥）、`tests/test_console_hash_routing.py`
+  hour 解析 / 构建与源码断言、`tests/test_console_usage_trend.py` 小时柱子 / 数据表下钻断言；全量 **Ran 1649 tests OK**；
+  `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（见下）。
+- 资源版本 `?v=console-redesign-103`。

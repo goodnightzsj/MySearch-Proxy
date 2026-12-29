@@ -210,6 +210,11 @@ assert.deepEqual(parseLogsHash('#/logs?date=2026-12-28&endpoint=%2Fapi%2Fsearch'
 assert.deepEqual(parseLogsHash('#/logs?date=2026-13-40'), {});
 assert.deepEqual(parseLogsHash('#/logs?date=2026-02-31'), {});
 assert.deepEqual(parseLogsHash('#/logs?date=not-a-date'), {});
+assert.deepEqual(parseLogsHash('#/logs?hour=2026-12-29T14'), {hour: '2026-12-29T14'});
+assert.deepEqual(parseLogsHash('#/logs?hour=2026-12-29T14&date=2026-12-28'), {hour: '2026-12-29T14'});
+assert.deepEqual(parseLogsHash('#/logs?hour=2026-12-29T25'), {});
+assert.deepEqual(parseLogsHash('#/logs?hour=2026-02-31T10'), {});
+assert.deepEqual(parseLogsHash('#/logs?hour=bad'), {});
 assert.equal(parseLogsHash('#/tavily'), null);
 assert.equal(parseLogsHash('#/logs/extra'), null);
 assert.equal(parseLogsHash(''), null);
@@ -226,6 +231,8 @@ globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', s
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&date=2026-12-28');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: 11, endpoint: '', date: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&key_id=11');
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: '', date: '', hour: '2026-12-29T14'};
+assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&hour=2026-12-29T14');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'oldest', page: 1, pageSize: 50, tokenId: null, endpoint: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&sort=oldest');
 """)
@@ -425,6 +432,7 @@ assert.equal(prevented, 7);
         self.assertIn("tabindex=\"${index === 0 ? '0' : '-1'}\" role=\"img\"", source)
         self.assertIn('onkeydown="handleTrendChartKey(event)"', source)
         self.assertIn("onclick=\"openUsageLogs({ service: '${escapeHtml(logService)}', date: '${escapeHtml(item.stamp)}' })\"", source)
+        self.assertIn("onclick=\"openUsageLogs({ service: '${escapeHtml(logService)}', hour: '${escapeHtml(item.hourKey)}' })\"", source)
         self.assertIn("const logService = service === 'overview' ? 'all' : service;", source)
         self.assertIn("initWorkspaceHash();", source)
         self.assertIn("window.addEventListener('popstate', () => {", source)
