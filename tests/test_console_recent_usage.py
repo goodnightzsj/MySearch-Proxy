@@ -66,6 +66,9 @@ assert.ok(html.includes("openUsageLogs({ service: 'tavily', result: 'failed', re
 assert.equal((html.match(/title="在调用日志中按此失败原因筛选"/g) || []).length, 1, 'only failed rows get a reason drill button');
 assert.equal((html.match(/title="在调用日志中按此端点筛选"/g) || []).length, 2, 'every row endpoint drills into usage logs');
 assert.ok(html.includes("openUsageLogs({ service: 'tavily', endpoint: &quot;/api/search&quot; })"), 'endpoint drill keeps card service scope');
+assert.equal((html.match(/title="在调用日志中按此结果筛选"/g) || []).length, 2, 'every row result drills into usage logs');
+assert.ok(html.includes("openUsageLogs({ service: 'tavily', result: 'failed' })"), 'failed row result opens failed logs in card scope');
+assert.ok(html.includes("openUsageLogs({ service: 'tavily', result: 'success' })"), 'success row result opens success logs in card scope');
 assert.ok(html.includes('demo-bot'));
 assert.ok(html.includes('onclick="openRequestDiagnostics()"'), 'header links to request diagnostics');
 assert.ok(html.includes("openUsageLogs({ service: 'tavily' })"), 'header opens usage logs in current scope');
@@ -92,11 +95,13 @@ renderRecentUsage('overview', {hours: 168, rows: [
    failure_reason: 'rate_limited', upstream_status: 429, token_id: null, token_name: ''},
 ]});
 assert.ok(containers['recent-usage-overview'].innerHTML.includes("openUsageLogs({ service: 'all', result: 'failed', reason: &quot;rate_limited&quot; })"), 'overview card drills with all services');
+assert.ok(containers['recent-usage-overview'].innerHTML.includes("openUsageLogs({ service: 'all', result: 'failed' })"), 'overview result drill keeps all services');
 renderRecentUsage('mysearch', {hours: 168, rows: [
   {id: 6, endpoint: '/api/search', success: false, latency_ms: 10, created_at: '2026-12-22T00:00:00Z',
    failure_reason: 'quota_exhausted', upstream_status: 429, token_id: 2, token_name: 'mcp'},
 ]});
 assert.ok(containers['recent-usage-mysearch'].innerHTML.includes("openUsageLogs({ service: 'mysearch', result: 'failed', reason: &quot;quota_exhausted&quot; })"), 'mysearch card drills with mysearch scope');
+assert.ok(containers['recent-usage-mysearch'].innerHTML.includes("openUsageLogs({ service: 'mysearch', result: 'failed' })"), 'mysearch result drill keeps mysearch scope');
 assert.ok(xss.includes('#7'), 'falls back to token id when name is empty');
 assert.ok(xss.includes('未同步'), 'invalid time uses placeholder');
 assert.ok(xss.includes('—'), 'missing latency uses placeholder');

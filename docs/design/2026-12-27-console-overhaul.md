@@ -2143,3 +2143,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - README API 文档同步：`/api/usage/logs` 返回补充 `success_count` / `failed_count` / `p50_ms` / `p95_ms`，`/api/system` 的
   `backups` 补充 `items`。
 - 无代码改动；资源版本保持 `?v=console-redesign-87`。
+
+## 105. 第一百零二轮（2026-12-29 晚）：「最近调用」卡结果单元格点击下钻调用日志
+
+- 前端：`renderRecentUsage` 结果单元格由纯文本改为 `button.usage-logs-cell-link`（内含原有状态点与文案，`title="在调用日志中按此结果筛选"`，
+  onclick `openUsageLogs({ service: <exportService>, result: 'success' | 'failed' })`，沿用卡片服务范围：总览 `all`、provider / Social
+  各自范围、`/mysearch` 为 `mysearch`）；端点与失败原因下钻保持不变。
+- 测试：`tests/test_console_recent_usage.py` 断言结果按钮标题计数 2、成功 / 失败行分别生成 `result: 'success'` / `result: 'failed'`，
+  总览 `service: 'all'` 与 mysearch `service: 'mysearch'` 保持范围；全量 **Ran 1632 tests OK**；`ruff check .`、`node --check`、
+  `check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（总览卡成功行结果 → 日志弹层 `service=all`、`result=success`；
+  合成失败行结果 → `service=tavily`、`result=failed`）。
+- 资源版本 `?v=console-redesign-88`。
