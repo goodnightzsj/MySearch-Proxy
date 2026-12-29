@@ -2068,3 +2068,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `limit=20`；全量 **Ran 1630 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；
   Playwright 走查预览与生产（3 个条数选项；选 50 请求 `limit=50` 状态「诊断已更新。」；选 100 请求 `limit=100`；重开抽屉默认 20）。
 - 资源版本 `?v=console-redesign-83`。
+
+## 98. 第九十六轮（2026-12-29 清晨）：生产 QA v75（诊断显示条数）
+
+- 生产 QA（`raw/prod_qa_r92.py`，v75）：216 状态 → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+  新增断言：诊断抽屉 `#diagnostics-limit` 选项为 `["20", "50", "100"]`；选择 `50` 后请求 `limit=50`、状态「诊断已更新。」、
+  下拉保持 `50`（随后恢复 `20` 再走其余断言）；其余沿用 v74（诊断近 30 天、分布标签、失败日志、Token 最近调用端点下钻、每页条数、
+  导出 reason、精确原因下钻、失败原因 chip、备份列表、自动刷新间隔等）。
+- 无代码改动；资源版本保持 `?v=console-redesign-83`。
+
+## 99. 窗口最终收尾（2026-12-29 05:04–09:04）
+
+- 本窗口最终完成十四轮（r81–r95）另加收尾 docs（r92、r94、r96）。r95 请求诊断新增「显示条数」（20 / 50 / 100，默认 20，
+  非法值回退 20），测试 **Ran 1630 tests OK**，部署 `772c0fc`（见 `raw/deploy-772c0fc.md`）；r96 生产 QA v75（216 状态
+  0 问题 0 pageerror）与 docs 收尾。最终生产 revision 见 `raw/deploy-*.md`，资源版本 `?v=console-redesign-83`。
