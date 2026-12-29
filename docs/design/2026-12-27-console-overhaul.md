@@ -2217,3 +2217,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（选择结果 `error` 后
   对应标签高亮、摘要显示当前 limit；切换显示条数 50 后提示变为「明细最多 50 条」）。
 - 资源版本 `?v=console-redesign-92`。
+
+## 112. 第一百零八轮（2026-12-29 晚）：生产 QA v78（诊断激活标签与动态明细条数提示）
+
+- 生产 QA（`raw/prod_qa_r95.py`，v78）：228 状态 → 0 溢出、0 异常文本、0 pageerror、axe 0 违规（含 settings light/dark）。
+  新增断言：诊断摘要提示含「明细最多 20 条」，选择显示条数 50 后变为「明细最多 50 条」；点击结果分布标签后所有同名标签带
+  `is-active` 且 `aria-pressed="true"`、其余标签 `aria-pressed="false"`。其余沿用 v77。
+- 无代码改动；资源版本保持 `?v=console-redesign-92`。
+
+## 113. 窗口最终收尾（2026-12-29 19:29–23:29）
+
+- 本窗口（2026-12-29 19:29–23:29）完成十一轮（r97–r107）+ 收尾 docs（r101、r106、r108）：r97 诊断抽屉表单布局修复、r98 调用日志
+  状态行窗口统计（成功 / 失败 / p50 / p95）、r99 日志结果单元格下钻、r100 日志服务单元格下钻、r102 最近调用卡结果单元格下钻、
+  r103 Token 抽屉最近调用结果 / 原因下钻、r104 最近调用卡 Token 单元格下钻、r105 接入台 Provider Readiness 卡片链接到控制台
+  工作台、r107 诊断抽屉当前筛选标签高亮与动态明细条数提示；r101 QA v76、r106 QA v77、r108 QA v78。测试 **Ran 1635 tests OK**，
+  资源版本 `?v=console-redesign-92`，最终生产 revision 见 `raw/deploy-*.md`。
