@@ -2353,3 +2353,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `ui_sweep.py` 150/150；Playwright 预览走查（总览 / Firecrawl / `/mysearch` 数据表日期点击 → 日志带对应 `date` 与
   服务范围、日期 chip 与 hash；小时视图 0 个按钮）。
 - 资源版本 `?v=console-redesign-100`。
+
+## 123. 第一百一十八轮（2026-12-30 凌晨）：生产 QA v80（覆盖 r113–r116）
+
+- 生产 QA 脚本 `raw/prod_qa_r97.py`（v80，261 状态 0 问题 0 pageerror；运行于生产 revision `cff21fb` / 资源版本
+  `console-redesign-99`）：在 v79 基础上新增
+  - 趋势日柱子点击 / Enter 之后：`palette-date-logs-hints` 断言命令面板今日 / 昨日日志命令 hint 为当前 UTC 日期，
+    运行今日命令打开日志带 `date=<today>`、日期输入回填、时间范围下拉禁用 + title「移除日期」；
+  - 快捷键 `L` 打开日志（无弹层、无日期过滤、`service=all`），`/mysearch` 页 `L` 打开 `service=mysearch`；
+  - 日志弹层日期输入（`#usage-logs-date` type=date）：填入趋势日柱子日期后 state / 输入 / chip / hash / 导出 / 小时下拉
+    disabled + title + opacity < 1，清空输入恢复并隐藏 chip；
+  - 重置状态断言补充 `dateInput` 为空；
+  - 资源版本断言更新为 `v=console-redesign-99`。
+- 无代码改动；资源版本保持 `?v=console-redesign-100`（r117 已升）。
