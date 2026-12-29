@@ -2545,3 +2545,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   诊断抽屉 / 日志优先于抽屉 / 无关键字输入框六种状态）并更新源码接线与模板文案断言；全量 **Ran 1655 tests OK**；`ruff check .`、
   `node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；Playwright 预览走查（诊断抽屉 `/` 全选 `search` 后输入替换为 `rate`、`Esc` 关闭；
   日志弹层 `/` 仍聚焦全选；`?` 帮助显示新文案）。
+
+## 139. 第一百三十四轮（2026-12-30 凌晨）：请求诊断空结果「清除筛选」按钮
+
+- 前端：`renderRequestDiagnostics` 最近逻辑请求为空时在提示后渲染 `onclick="resetDiagnosticFilters()"` 的「清除筛选」按钮；
+  新增 `resetDiagnosticFilters()` 清空 `diagnostics-outcome` 与 `diagnostics-q` 后按当前 `diagnosticsService` 重载诊断；
+  CSS 新增 `.diagnostics-clear-filters`（与 `.diagnostics-copy-id` 同款内联小按钮样式）。
+- 测试：`tests/test_console_diagnostics.py` 新增 `test_empty_requests_offer_clear_filters_action`（空提示与按钮标记、清空两项筛选并
+  以当前 service 重载且不带 `outcome=` / `q=`）；全量 **Ran 1656 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、
+  `ui_sweep.py` 150/150；Playwright 预览走查（无匹配关键字出现空提示与「清除筛选」，点击后两个筛选清空、按钮消失、请求列表恢复）。
+- 资源版本 `?v=console-redesign-111`。

@@ -2977,6 +2977,13 @@ body.theme-dark .usage-logs-filters input[type="date"] { color-scheme: dark; }
   vertical-align: middle;
 }
 
+.diagnostics-clear-filters {
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-size: 11px;
+  vertical-align: middle;
+}
+
 .token-recent-summary {
   display: flex;
   flex-wrap: wrap;

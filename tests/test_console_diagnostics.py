@@ -16,7 +16,7 @@ FUNCTIONS = (
     "escapeHtml", "fmtNum", "formatTime", "drawerMetric", "drawerSection", "setStatus",
     "diagnosticDuration", "renderDiagnosticDistribution", "renderDiagnosticSummary",
     "renderDiagnosticUsage", "renderDiagnosticAttempt", "renderDiagnosticRequest",
-    "renderRequestDiagnostics", "applyDiagnosticOutcome", "applyDiagnosticReason", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openDiagnosticsUsageLogs", "openRequestDiagnostics",
+    "renderRequestDiagnostics", "applyDiagnosticOutcome", "applyDiagnosticReason", "resetDiagnosticFilters", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openDiagnosticsUsageLogs", "openRequestDiagnostics",
     "openDetailDrawer", "closeDetailDrawer",
 )
 
@@ -276,6 +276,28 @@ applyDiagnosticReason('rate_limited');
 await flush();
 assert.equal(node('diagnostics-q').value, 'rate_limited');
 assert.ok(calls.at(-1)[1].includes('q=rate_limited'), calls.at(-1)[1]);
+""")
+
+    def test_empty_requests_offer_clear_filters_action(self) -> None:
+        self.run_console(r"""
+const data = payload();
+data.outcome = 'error';
+data.q = 'rate_limited';
+const html = renderRequestDiagnostics(data);
+assert.ok(html.includes('当前筛选暂无记录。'), 'empty requests hint stays');
+assert.ok(html.includes('onclick="resetDiagnosticFilters()"'), 'empty hint offers clear filters');
+assert.ok(html.includes('清除筛选'));
+const calls = [];
+api = async (...args) => { calls.push(args); return payload(); };
+node('diagnostics-outcome').value = 'error';
+node('diagnostics-q').value = 'rate_limited';
+diagnosticsService = 'firecrawl';
+resetDiagnosticFilters();
+await flush();
+assert.equal(node('diagnostics-outcome').value, '', 'outcome cleared');
+assert.equal(node('diagnostics-q').value, '', 'keyword cleared');
+assert.ok(calls.at(-1)[1].includes('/api/diagnostics?service=firecrawl'), calls.at(-1)[1]);
+assert.ok(!calls.at(-1)[1].includes('outcome=') && !calls.at(-1)[1].includes('q='), calls.at(-1)[1]);
 """)
 
     def test_active_filter_chips_and_limit_hint(self) -> None:
