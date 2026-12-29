@@ -2204,3 +2204,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   窗口统计（成功 / 失败 / p50 / p95）、r99 日志结果单元格下钻、r100 日志服务单元格下钻、r102 最近调用卡结果单元格下钻、r103 Token
   抽屉最近调用结果 / 原因下钻、r104 最近调用卡 Token 单元格下钻、r105 接入台 Provider Readiness 卡片链接到控制台工作台；
   r101 QA v76、r106 QA v77。测试 **Ran 1634 tests OK**，资源版本 `?v=console-redesign-91`，最终生产 revision 见 `raw/deploy-*.md`。
+
+## 111. 第一百零七轮（2026-12-29 晚）：诊断抽屉当前筛选标签高亮与动态明细条数提示
+
+- 后端：`get_diagnostics` 返回补充 `"limit"`（回显请求条数）。
+- 前端：`renderDiagnosticDistribution(values, emptyText, options)` 支持 `options.active`，匹配当前筛选的标签加 `is-active` 类与
+  `aria-pressed="true"`（其余 `aria-pressed="false"`）；`renderDiagnosticSummary(..., options)` 透传 `outcome` / `q`；
+  `renderRequestDiagnostics` 将 `payload.outcome` / `payload.q` 传入两类汇总，并把「明细最多 20 条」改为按
+  `payload.limit || 20` 动态显示；CSS `button.tag-button.is-active`（accent 边框 / 加粗）。
+- 测试：`tests/test_console_diagnostics.py` 新增 `test_active_filter_chips_and_limit_hint`（激活 / 未激活标签、明细条数随 limit、
+  缺省回退 20、无筛选无高亮）与 CSS 断言；`tests/test_proxy_diagnostics.py` 断言返回 `limit`；全量 **Ran 1635 tests OK**；
+  `ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（选择结果 `error` 后
+  对应标签高亮、摘要显示当前 limit；切换显示条数 50 后提示变为「明细最多 50 条」）。
+- 资源版本 `?v=console-redesign-92`。

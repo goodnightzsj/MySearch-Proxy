@@ -262,6 +262,27 @@ assert.equal(node('diagnostics-q').value, 'rate_limited');
 assert.ok(calls.at(-1)[1].includes('q=rate_limited'), calls.at(-1)[1]);
 """)
 
+    def test_active_filter_chips_and_limit_hint(self) -> None:
+        self.run_console(r"""
+const data = payload();
+data.limit = 50;
+data.outcome = 'error';
+data.q = 'rate_limited';
+data.logical_requests = summary(3, 100, 200);
+data.logical_requests.outcomes = {success: 2, error: 1};
+data.logical_requests.failure_reasons = {rate_limited: 1, timeout: 2};
+const html = renderRequestDiagnostics(data);
+assert.ok(html.includes('明细最多 50 条'), 'limit hint follows payload');
+assert.ok(html.includes('class="tag tag-button is-active" aria-pressed="true" title="按此结果筛选逻辑请求" onclick="applyDiagnosticOutcome(&quot;error&quot;)"'), 'active outcome chip');
+assert.ok(html.includes('class="tag tag-button" aria-pressed="false" title="按此结果筛选逻辑请求" onclick="applyDiagnosticOutcome(&quot;success&quot;)"'), 'inactive outcome chip');
+assert.ok(html.includes('class="tag tag-button is-active" aria-pressed="true" title="按此失败原因筛选逻辑请求" onclick="applyDiagnosticReason(&quot;rate_limited&quot;)"'), 'active reason chip');
+assert.ok(html.includes('class="tag tag-button" aria-pressed="false" title="按此失败原因筛选逻辑请求" onclick="applyDiagnosticReason(&quot;timeout&quot;)"'), 'inactive reason chip');
+assert.equal((html.match(/tag-button is-active/g) || []).length, 2, 'one active chip per dimension');
+const plain = renderRequestDiagnostics(payload());
+assert.ok(plain.includes('明细最多 20 条'), 'missing limit falls back to 20');
+assert.ok(!plain.includes('tag-button is-active'), 'no active chip without filters');
+""")
+
     def test_load_error_retry_and_old_generation_do_not_replace_new_content(self) -> None:
         self.run_console(r"""
 const first = deferred();
@@ -307,6 +328,7 @@ assert.equal(node('detail-drawer-body').innerHTML, 'token-fixture');
         self.assertIn(".drawer-form-grid .drawer-field-wide {", css)
         self.assertIn('input[type="search"] {', css)
         self.assertIn(".drawer-form-grid {\n    grid-template-columns: 1fr;", css)
+        self.assertIn("button.tag-button.is-active {", css)
 
     def test_both_pages_render_one_accessible_diagnostics_button(self) -> None:
         class Buttons(HTMLParser):

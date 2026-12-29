@@ -1458,17 +1458,21 @@ function renderDiagnosticDistribution(values, emptyText, options = {}) {
   if (!entries.length) return `<span class="hint">${escapeHtml(emptyText)}</span>`;
   return entries.map(([name, count]) => {
     const content = `${escapeHtml(name)} · ${escapeHtml(fmtNum(count))}`;
+    const active = options.active !== undefined && options.active !== null && String(options.active) !== ''
+      && String(options.active) === String(name);
+    const buttonClass = `tag tag-button${active ? ' is-active' : ''}`;
+    const pressed = active ? 'true' : 'false';
     if (options.kind === 'outcome') {
-      return `<button type="button" class="tag tag-button" title="按此结果筛选逻辑请求" onclick="applyDiagnosticOutcome(${escapeHtml(JSON.stringify(String(name)))})">${content}</button>`;
+      return `<button type="button" class="${buttonClass}" aria-pressed="${pressed}" title="按此结果筛选逻辑请求" onclick="applyDiagnosticOutcome(${escapeHtml(JSON.stringify(String(name)))})">${content}</button>`;
     }
     if (options.kind === 'reason') {
-      return `<button type="button" class="tag tag-button" title="按此失败原因筛选逻辑请求" onclick="applyDiagnosticReason(${escapeHtml(JSON.stringify(String(name)))})">${content}</button>`;
+      return `<button type="button" class="${buttonClass}" aria-pressed="${pressed}" title="按此失败原因筛选逻辑请求" onclick="applyDiagnosticReason(${escapeHtml(JSON.stringify(String(name)))})">${content}</button>`;
     }
     return `<span class="tag">${content}</span>`;
   }).join(' ');
 }
 
-function renderDiagnosticSummary(title, summary, hint) {
+function renderDiagnosticSummary(title, summary, hint, options = {}) {
   return drawerSection(title, `
     <p class="hint">${escapeHtml(hint)}</p>
     <div class="drawer-grid drawer-grid-compact">
@@ -1477,8 +1481,8 @@ function renderDiagnosticSummary(title, summary, hint) {
       ${drawerMetric('p50', diagnosticDuration(summary.p50_ms))}
       ${drawerMetric('p95', diagnosticDuration(summary.p95_ms))}
     </div>
-    <div><strong>结果分布</strong><p>${renderDiagnosticDistribution(summary.outcomes, '暂无样本', {kind: 'outcome'})}</p></div>
-    <div><strong>失败原因</strong><p>${renderDiagnosticDistribution(summary.failure_reasons, '暂无已记录的失败原因', {kind: 'reason'})}</p></div>
+    <div><strong>结果分布</strong><p>${renderDiagnosticDistribution(summary.outcomes, '暂无样本', {kind: 'outcome', active: options.outcome})}</p></div>
+    <div><strong>失败原因</strong><p>${renderDiagnosticDistribution(summary.failure_reasons, '暂无已记录的失败原因', {kind: 'reason', active: options.q})}</p></div>
   `);
 }
 
@@ -1533,10 +1537,10 @@ function renderRequestDiagnostics(payload) {
   const requests = payload.recent_requests || [];
   const attempts = payload.recent_attempts || [];
   return [
-    `<p class="hint">近 ${escapeHtml(fmtNum(payload.hours))} 小时 · 汇总从 ${escapeHtml(payload.since)}（UTC）起。明细最多 20 条；用量仅展示各条已报告值，不估算窗口总额。</p>`,
+    `<p class="hint">近 ${escapeHtml(fmtNum(payload.hours))} 小时 · 汇总从 ${escapeHtml(payload.since)}（UTC）起。明细最多 ${escapeHtml(fmtNum(payload.limit || 20))} 条；用量仅展示各条已报告值，不估算窗口总额。</p>`,
     drawerSection('最近逻辑请求', `<p class="hint">结果与关键字筛选仅影响此列表，汇总和物理尝试按时间范围统计。</p>${requests.length ? requests.map(renderDiagnosticRequest).join('') : '<p class="hint">当前筛选暂无记录。</p>'}`),
-    renderDiagnosticSummary('逻辑请求', payload.logical_requests, '一次 MCP 工具调用计一次；成功包含空结果，降级单列。Provider 筛选保留请求整体耗时。'),
-    renderDiagnosticSummary('物理尝试', payload.physical_attempts, '代理每次实际发送计一次，包括重试与回退；仅统计当前 Provider 范围。'),
+    renderDiagnosticSummary('逻辑请求', payload.logical_requests, '一次 MCP 工具调用计一次；成功包含空结果，降级单列。Provider 筛选保留请求整体耗时。', {outcome: payload.outcome || '', q: payload.q || ''}),
+    renderDiagnosticSummary('物理尝试', payload.physical_attempts, '代理每次实际发送计一次，包括重试与回退；仅统计当前 Provider 范围。', {outcome: payload.outcome || '', q: payload.q || ''}),
     drawerSection('最近物理尝试', attempts.length ? `<ol class="drawer-section-body">${attempts.map(renderDiagnosticAttempt).join('')}</ol>` : '<p class="hint">当前范围暂无已记录的物理尝试。</p>'),
   ].join('');
 }

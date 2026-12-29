@@ -3583,6 +3583,13 @@ button.tag-button:focus-visible {
   outline-offset: 2px;
 }
 
+button.tag-button.is-active {
+  border-color: var(--accent);
+  background: var(--surface-strong);
+  color: var(--text);
+  font-weight: 700;
+}
+
 .tag-ok {
   color: var(--ok);
   background: rgba(28, 122, 77, 0.12);

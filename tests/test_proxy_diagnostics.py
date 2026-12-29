@@ -116,6 +116,9 @@ class ProxyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
     async def test_hours_window_accepts_30_days_and_rejects_beyond(self) -> None:
         data = await self.diagnostics(hours=720)
         self.assertEqual(data["hours"], 720)
+        self.assertEqual(data["limit"], 20)
+        limited = await self.diagnostics(limit=50)
+        self.assertEqual(limited["limit"], 50)
         with patch.object(server, "get_admin_password", return_value="admin-test"):
             response = await self.client.get("/api/diagnostics?hours=721",
                                             headers={"X-Admin-Password": "admin-test"})

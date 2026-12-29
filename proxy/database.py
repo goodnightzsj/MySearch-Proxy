@@ -1132,7 +1132,7 @@ def get_diagnostics(service="", limit=20, hours=24, outcome="", q=""):
         record["attempts"] = record["attempts"][:1000]
         requests.append(record)
     return {
-        "hours": hours, "service": service or "mysearch", "since": since, "outcome": outcome, "q": keyword,
+        "hours": hours, "limit": limit, "service": service or "mysearch", "since": since, "outcome": outcome, "q": keyword,
         "logical_requests": summarize("tool_requests t", request_filter, request_params, logical=True),
         "physical_attempts": summarize("request_attempts", attempt_filter, attempt_params),
         "recent_requests": requests,
