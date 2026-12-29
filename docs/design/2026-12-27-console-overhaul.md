@@ -2555,3 +2555,31 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   以当前 service 重载且不带 `outcome=` / `q=`）；全量 **Ran 1656 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、
   `ui_sweep.py` 150/150；Playwright 预览走查（无匹配关键字出现空提示与「清除筛选」，点击后两个筛选清空、按钮消失、请求列表恢复）。
 - 资源版本 `?v=console-redesign-111`。
+
+## 140. 第一百三十三轮/三十五轮（2026-12-30 凌晨）：生产 QA v85 复扫 r131–r134（受宿主 IO 争用阻塞）
+
+- `raw/prod_qa_r102.py` 在 v84 基础上：资源版本断言 `console-redesign-111`；调用日志空状态断言 `.usage-logs-empty`
+  为 flex 容器且含 `onclick="resetUsageLogsFilter()"` 的「重置筛选」按钮，点击后 `q/result/hours` 恢复默认并重新加载行；
+  诊断抽屉按 `/` 聚焦 `diagnostics-q`；诊断关键字无匹配时出现 `.diagnostics-clear-filters`「清除筛选」按钮，点击清空
+  outcome/q 且按钮消失；快捷键说明断言更新为「在调用日志或请求诊断中聚焦关键字搜索」。
+- 脚本修复（均非产品缺陷）：更新 r132 文案断言；点击诊断 chip 后等待 `#diagnostics-content[aria-busy]` 结束替代固定 700ms；
+  打开日志后等待 hash 以 `#/logs?` 开头替代固定 600ms；把等待超时提升到 30s 以应对宿主抖动。
+- 结果：**未能完成绿色复跑**。2026-12-30 04:50 起生产宿主（192.168.31.122）出现持续 IO 争用：load 27→6、`/health`
+  间歇 000（最长 >30s 超时）、`docker stats` 超过 60s 才返回；容器始终 `status=running restarts=0 revision=0d5888f`，
+  CPU 0.57% / 内存 0.31%，其它容器与共享 USB 盘为主要负载。QA v85 分别在诊断重载等待、`/mysearch` 趋势卡等待与
+  `page.goto` 30s 超时处中断。待宿主恢复后重跑 `raw/prod_qa_r102.py` 确认 297 状态。
+
+## 141. 窗口总结（2026-12-30 02:08–06:08）：r121–r134
+
+- 交付（revision 序列）：r121 `c9675c4` Token / Key 抽屉最近调用汇总行；r122 `83723e8` 调用日志 UTC 小时筛选与小时柱下钻；
+  r123 `2f32443` QA v82 docs；r124 `87409ba` 调用日志耗时下限筛选（`min_ms`）；r125 `db81b38` 命令面板慢调用 / 今日失败日志；
+  r126 `1053412` QA v83 docs；r127 `ae3f565` 诊断 Request / Call ID 复制按钮；r128 `1ae9880` 小时趋势 tooltip UTC 标注；
+  r129 `2c25ca4` 调用日志 `/` 聚焦关键字搜索（r128+r129 合并部署）；r130 `2578ddb` QA v84 docs；r131 `ee7231b` 调用日志
+  空状态「重置筛选」；r132 `a9283b0` `/` 扩展到请求诊断关键字；r134 `0d5888f` 请求诊断空结果「清除筛选」；r135 docs
+  修正 README 日志深链参数并记录本窗口。
+- 测试与 QA：全量测试 1645 → **1656 tests**；资源版本 `console-redesign-101` → `console-redesign-111`；本地每轮 `ruff`、
+  `node --check`、`check_sync`、`ui_sweep` 150/150 与 Playwright 预览走查；生产 QA v82 277 / v83 289 / v84 289 状态均
+  0 问题 0 pageerror；QA v85（297 状态）因 04:50 起宿主 IO 争用未完成绿色复跑（见 §140）。
+- 部署：r121–r132、r134 均推送 main → CI 成功 → 备份 SQLite → 替换容器 → 生产冒烟 → 清理 rollback。多次 `docker stop`
+  停滞：r125 ~7 分钟、r127 ~13 分钟、r130 ~15 分钟；04:41 起宿主 load 升至 27 后 `/health` 间歇超时，r134 部署本身
+  在争用初期完成（stop 20 秒）。窗口终态生产 revision `0d5888f`（`console-redesign-111`，1656 tests）。
