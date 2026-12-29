@@ -6585,14 +6585,21 @@ function renderTokenRecentCalls(payload, tokenId, service = 'all') {
   container.innerHTML = `<div class="token-recent-list">${rows.map((row) => {
     const ok = row.success === true || row.success === 1;
     const latency = typeof row.latency_ms === 'number' && Number.isFinite(row.latency_ms) ? `${fmtNum(row.latency_ms)} ms` : '—';
-    const reason = row.failure_reason ? `<span class="mono token-recent-reason">${escapeHtml(row.failure_reason)}</span>` : '';
+    const reason = row.failure_reason
+      ? (hasToken
+        ? `<button type="button" class="usage-logs-cell-link mono token-recent-reason" title="在调用日志中按此失败原因筛选" onclick="openUsageLogs({ service: '${escapeHtml(service || 'all')}', tokenId: ${tokenIdValue}, result: 'failed', reason: ${escapeHtml(JSON.stringify(String(row.failure_reason)))} })">${escapeHtml(row.failure_reason)}</button>`
+        : `<span class="mono token-recent-reason">${escapeHtml(row.failure_reason)}</span>`)
+      : '';
     const endpoint = row.endpoint && hasToken
       ? `<button type="button" class="usage-logs-cell-link mono token-recent-endpoint" title="在调用日志中按此端点筛选" onclick="openUsageLogs({ service: '${escapeHtml(service || 'all')}', tokenId: ${tokenIdValue}, endpoint: ${escapeHtml(JSON.stringify(String(row.endpoint)))}, result: 'all' })">${escapeHtml(row.endpoint)}</button>`
       : `<span class="mono token-recent-endpoint">${escapeHtml(row.endpoint || '—')}</span>`;
+    const status = hasToken
+      ? `<button type="button" class="usage-logs-cell-link" title="在调用日志中按此结果筛选" onclick="openUsageLogs({ service: '${escapeHtml(service || 'all')}', tokenId: ${tokenIdValue}, result: '${ok ? 'success' : 'failed'}' })"><span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span></button>`
+      : `<span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span>`;
     return `<div class="token-recent-row">
       <span class="mono">${escapeHtml(formatTime(row.created_at))}</span>
       ${endpoint}
-      <span class="recent-usage-status ${ok ? 'is-ok' : 'is-fail'}">${ok ? '成功' : '失败'}</span>
+      ${status}
       <span>${latency}</span>
       ${reason}
     </div>`;

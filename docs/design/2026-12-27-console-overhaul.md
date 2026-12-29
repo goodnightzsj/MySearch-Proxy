@@ -2154,3 +2154,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（总览卡成功行结果 → 日志弹层 `service=all`、`result=success`；
   合成失败行结果 → `service=tavily`、`result=failed`）。
 - 资源版本 `?v=console-redesign-88`。
+
+## 106. 第一百零三轮（2026-12-29 晚）：Token 抽屉「最近调用」结果与失败原因点击下钻
+
+- 前端：`renderTokenRecentCalls` 结果单元格与失败原因单元格在存在有效 Token id 时改为 `button.usage-logs-cell-link`：结果按钮
+  `title="在调用日志中按此结果筛选"`，onclick `openUsageLogs({ service, tokenId, result: 'success' | 'failed' })`；失败原因按钮
+  `title="在调用日志中按此失败原因筛选"`，onclick `openUsageLogs({ service, tokenId, result: 'failed', reason: <JSON> })`
+  （值双转义）；缺失 Token id 时保持纯文本；端点下钻与样式类名不变。
+- 测试：`tests/test_console_token_recent.py` 断言结果按钮计数 3、成功 / 失败行 onclick、原因按钮计数 1 与 tokenId / result / reason
+  参数、缺 Token id 时结果保持纯文本，静态源码断言；全量 **Ran 1632 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`
+  （31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（打开 tavily #1 Token 抽屉，点成功结果 → 日志 `tokenId=1`、`result=success`；
+  合成失败行点原因 → `tokenId=1`、`result=failed`、`reason=rate_limited`）。
+- 资源版本 `?v=console-redesign-89`。

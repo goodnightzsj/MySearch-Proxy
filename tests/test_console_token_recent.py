@@ -70,6 +70,11 @@ assert.equal((html.match(/class="token-recent-row"/g) || []).length, 3);
 assert.ok(html.includes('rate_limited') && html.includes('880 ms'));
 assert.equal((html.match(/title="在调用日志中按此端点筛选"/g) || []).length, 3, 'endpoint cells drill into logs');
 assert.ok(html.includes("openUsageLogs({ service: 'tavily', tokenId: 7, endpoint: &quot;/api/search&quot;, result: 'all' })"), 'endpoint drill keeps token and service scope');
+assert.equal((html.match(/title="在调用日志中按此结果筛选"/g) || []).length, 3, 'result cells drill into logs');
+assert.ok(html.includes("openUsageLogs({ service: 'tavily', tokenId: 7, result: 'failed' })"), 'failed result drill keeps token scope');
+assert.ok(html.includes("openUsageLogs({ service: 'tavily', tokenId: 7, result: 'success' })"), 'success result drill keeps token scope');
+assert.equal((html.match(/title="在调用日志中按此失败原因筛选"/g) || []).length, 1, 'only failed rows get a reason drill');
+assert.ok(html.includes("openUsageLogs({ service: 'tavily', tokenId: 7, result: 'failed', reason: &quot;rate_limited&quot; })"), 'reason drill keeps token scope and failed result');
 assert.ok(html.includes('endpoint: &quot;&lt;img src=x&gt;&quot;'), 'endpoint value is JSON+HTML escaped');
 assert.ok(html.includes('recent-usage-status is-fail">失败'));
 assert.ok(html.includes('recent-usage-status is-ok">成功'));
@@ -82,6 +87,7 @@ assert.equal((html.match(/token-recent-reason/g) || []).length, 1, 'only failed 
 
 renderTokenRecentCalls({rows: [{id: 4, endpoint: '/x', success: true, latency_ms: 5, created_at: '', failure_reason: ''}]}, null, 'tavily');
 assert.ok(elements['token-recent-calls'].innerHTML.includes('token-recent-endpoint">/x</span>'), 'missing token id falls back to plain endpoint text');
+assert.ok(!elements['token-recent-calls'].innerHTML.includes('在调用日志中按此结果筛选'), 'missing token id keeps result as plain text');
 renderTokenRecentCalls({rows: []});
 assert.ok(elements['token-recent-calls'].innerHTML.includes('近 7 天没有该 Token 的调用记录'));
 renderTokenRecentCalls(null);
@@ -117,6 +123,9 @@ assert.ok(elements['token-recent-calls'].innerHTML.includes('正在读取最近�
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn('drawerSection(\'最近调用\', `<div id="token-recent-calls" class="token-recent-calls">', source)
         self.assertIn("loadTokenRecentCalls(token.id, service);", source)
+        self.assertIn('title="在调用日志中按此结果筛选"', source)
+        self.assertIn('title="在调用日志中按此失败原因筛选"', source)
+        self.assertIn("tokenId: ${tokenIdValue}, result: 'failed', reason: ${escapeHtml(JSON.stringify(String(row.failure_reason)))}", source)
         self.assertIn("/api/usage/logs?hours=168&service=all&token_id=${encodeURIComponent(tokenId)}&sort=newest&page=1&page_size=5", source)
         css = CSS.read_text(encoding="utf-8")
         self.assertIn(".token-recent-list {", css)
