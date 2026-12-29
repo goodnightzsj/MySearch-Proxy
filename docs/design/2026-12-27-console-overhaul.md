@@ -2378,3 +2378,28 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查（总览 / Firecrawl / `/mysearch`
   诊断抽屉点击「调用日志」→ 日志 `service` / `hours=24` / `result=all`）。
 - 资源版本 `?v=console-redesign-101`。
+
+## 125. 第一百二十轮（2026-12-30 凌晨）：生产 QA v81（覆盖 r117 / r119）
+
+- 生产 QA 脚本 `raw/prod_qa_r98.py`（v81，269 状态 0 问题 0 pageerror；运行于生产 revision `fe9a262` / 资源版本
+  `console-redesign-101`）：在 v80 基础上新增
+  - 诊断抽屉「调用日志」按钮（`#diagnostics-all-logs` onclick `openDiagnosticsUsageLogs('all')`）点击后日志 `service=all`、
+    `result=all`、`hours=24`；
+  - 趋势数据表日期按钮（`#trend-overview .trend-table-date`，title「查看当日调用日志」）点击后日志 `date=<stamp>`、
+    `service=all`、hash 带 `date=`，小时视图 0 个 `trend-table-date`；
+  - 资源版本断言更新为 `v=console-redesign-101`。
+- 无代码改动；资源版本保持 `?v=console-redesign-101`。
+
+## 126. 窗口最终收尾（2026-12-29 22:45–2026-12-30 02:45）
+
+- 本窗口共十二轮（r109–r120，含 r112 / r118 / r120 三次 QA / 收尾 docs-only 部署），revision 序列：
+  `c5a2790` → `a964919` → `a0b86ca` → `8ac2498` → `47cea51` → `43baf23` → `5c04f27` → `cff21fb` → `cafb176` →
+  `d201e74` → `fe9a262` → `pending`。
+- 交付：调用日志 UTC 日期筛选（后端 `date` + 趋势日柱点击 / Enter 下钻 + 原生日期输入 + 命令面板今日 / 昨日日志 +
+  日期筛选置灰时间范围）；API Key 筛选（`key_id` + Key 抽屉日志直达 + Key 抽屉「最近调用」）；日志筛选行布局修复；
+  快捷键 `L` 打开日志；趋势数据表日期单元格下钻；诊断抽屉「调用日志」直达。
+- 测试：1639 → 1645 tests；资源版本 `console-redesign-93` → `101`；生产 QA v79（248 状态）/ v80（261 状态）/
+  v81（269 状态）均 0 问题 0 pageerror；`ui_sweep` 150/150 每轮复跑。
+- 生产：部署到 122 `mysearch-stack` revision `pending`（`console-redesign-101`）；本窗口部署中 r114 遇宿主磁盘 IO 严重争用
+  （load 20–40、io 64–90%、docker root 与数据同在 `/mnt/usb1-1` USB 盘），stop 停滞 100s、启动后 `/health` 间歇超时，
+  负载回落后自行恢复 200 / 406；其余各轮 stop 1–42 秒。
