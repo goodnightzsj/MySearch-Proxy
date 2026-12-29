@@ -2252,3 +2252,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `ui_sweep.py` 150/150；Playwright 预览走查（点击趋势日柱子 → 日志弹层 `date` chip、请求 `date=YYYY-MM-DD`、导出链接带 date、
   移除 chip 恢复；回车激活柱子；小时视图无 onclick）。
 - 资源版本 `?v=console-redesign-93`。
+
+## 115. 第一百一十轮（2026-12-29 深夜）：调用日志按 API Key 筛选（`key_id`）+ Key 抽屉日志直达
+
+- 后端：`get_usage_logs_page(..., key_id=None)` 与 `export_usage_logs(..., key_id=None)` 按 `usage_logs.api_key_id` 精确过滤
+  （`reasons` 范围同步计入 `key_id`）；`/api/usage/logs` 与 `/api/usage/export.csv` 新增 `key_id` 参数，日志响应回显 `key_id`。
+- 前端：`usageLogsState.keyId`；`openUsageLogs({ keyId })` / `parseLogsHash` / `buildLogsHash` / `usageLogsQueryString` / 导出
+  链接支持 `key_id`；筛选栏下方新增可移除的「Key #id ×」scope chip（`clearUsageLogsScope('key')`），重置清空；`openKeyDetail`
+  维护动作新增「查看调用日志」（`openUsageLogs({ service, keyId })`）与「查看失败日志」（额外 `result: 'failed'`）。
+- 测试：`tests/test_usage_logs_page.py` +2（DB key_id 过滤与 reasons 范围、端点回显）、`tests/test_usage_export.py` +2（DB 与端点
+  key_id 过滤）、`tests/test_console_usage_logs.py` +1（Key chip / query / 导出 / 移除）与 reset 断言、
+  `tests/test_console_hash_routing.py` key_id 解析 / 构建断言、`tests/test_console_operations.py` Key 抽屉按钮断言；全量
+  **Ran 1644 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`（31 文件）、`ui_sweep.py` 150/150；Playwright 预览走查
+  （打开 Firecrawl Key 抽屉点「查看调用日志」→ 日志 `service=firecrawl`、`keyId` 与 chip；点「查看失败日志」→ `result=failed`；
+  移除 Key chip 恢复）。
+- 资源版本 `?v=console-redesign-94`。

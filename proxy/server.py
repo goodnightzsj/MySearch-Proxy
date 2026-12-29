@@ -2790,9 +2790,10 @@ async def export_usage_csv(
     token_id: int | None = None,
     endpoint: str = "",
     date: str = "",
+    key_id: int | None = None,
     _=Depends(verify_admin),
 ):
-    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint / date 与调用日志同口径。"""
+    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint / date / key_id 与调用日志同口径。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
@@ -2810,6 +2811,7 @@ async def export_usage_csv(
         token_id=token_id,
         endpoint=(endpoint or "").strip() or None,
         date=date_filter or None,
+        key_id=key_id,
     )
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -2852,9 +2854,10 @@ async def usage_logs_page(
     endpoint: str = "",
     reason: str = "",
     date: str = "",
+    key_id: int | None = None,
     _=Depends(verify_admin),
 ):
-    """分页浏览 usage_logs 明细（控制台「调用日志」）；service / date 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
+    """分页浏览 usage_logs 明细（控制台「调用日志」）；service / date / key_id 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
@@ -2879,6 +2882,7 @@ async def usage_logs_page(
         endpoint=endpoint_filter or None,
         reason=reason_filter or None,
         date=date_filter or None,
+        key_id=key_id,
     )
     payload.update({
         "service": normalized or "all",
@@ -2889,6 +2893,7 @@ async def usage_logs_page(
         "endpoint": endpoint_filter,
         "reason": reason_filter,
         "date": date_filter,
+        "key_id": key_id,
     })
     return payload
 

@@ -203,6 +203,9 @@ assert.deepEqual(parseLogsHash('#/logs?page_size=500'), {});
 assert.deepEqual(parseLogsHash('#/logs?sort=oldest'), {sort: 'oldest'});
 assert.deepEqual(parseLogsHash('#/logs?sort=weird'), {});
 assert.deepEqual(parseLogsHash('#/logs?date=2026-12-28'), {date: '2026-12-28'});
+assert.deepEqual(parseLogsHash('#/logs?key_id=11&token_id=7'), {keyId: 11, tokenId: 7});
+assert.deepEqual(parseLogsHash('#/logs?key_id=abc'), {});
+assert.deepEqual(parseLogsHash('#/logs?key_id=0'), {});
 assert.deepEqual(parseLogsHash('#/logs?date=2026-12-28&endpoint=%2Fapi%2Fsearch'), {date: '2026-12-28', endpoint: '/api/search'});
 assert.deepEqual(parseLogsHash('#/logs?date=2026-13-40'), {});
 assert.deepEqual(parseLogsHash('#/logs?date=2026-02-31'), {});
@@ -221,6 +224,8 @@ globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', s
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: '', date: '2026-12-28'};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&date=2026-12-28');
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: 11, endpoint: '', date: ''};
+assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&key_id=11');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'oldest', page: 1, pageSize: 50, tokenId: null, endpoint: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&sort=oldest');
 """)

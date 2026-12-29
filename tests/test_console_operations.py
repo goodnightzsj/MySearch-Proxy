@@ -145,6 +145,8 @@ for (const service of ['tavily', 'firecrawl', 'exa']) {
   assert.ok(drawer.bodyHtml.includes(escapeHtml(key.disabled_detail.trim())));
   assert.match(drawer.bodyHtml, /SYNC_MARKER &lt;unsafe&gt;/);
   assert.doesNotMatch(drawer.bodyHtml, /<unsafe>/);
+  assert.ok(drawer.actionsHtml.includes(`openUsageLogs({ service: '${service}', keyId: ${key.id} })`), 'key drawer opens usage logs for that key');
+  assert.ok(drawer.actionsHtml.includes(`openUsageLogs({ service: '${service}', keyId: ${key.id}, result: 'failed' })`), 'key drawer opens failed logs for that key');
   const restricted = {...key, active: 1, blocked_operations: {contents: {reason: 'team_blocked', detail: 'ENDPOINT_MARKER <unsafe>'}}, available_operations: ['search']};
   global.getServicePayload = () => ({keys: [restricted]});
   openKeyDetail(service, key.id);

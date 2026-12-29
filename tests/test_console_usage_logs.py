@@ -248,6 +248,27 @@ await flush();
 assert.ok(apiCalls[apiCalls.length - 1][1].includes('service=mysearch'));
 """)
 
+    def test_key_scope_chip_query_hash_and_export(self) -> None:
+        self.run_console(r"""
+apiPayloads.push({hours: 168, total: 1, key_id: 11, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'tavily', keyId: 11 });
+await flush();
+assert.equal(usageLogsState.keyId, 11);
+assert.ok(apiCalls.at(-1)[1].includes('key_id=11'), apiCalls.at(-1)[1]);
+const scope = elements['usage-logs-scope'].innerHTML;
+assert.ok(scope.includes('Key #11'), scope);
+assert.ok(scope.includes("clearUsageLogsScope('key')"), scope);
+assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), false, 'key chip keeps scope visible');
+assert.ok(elements['usage-logs-export'].href.includes('key_id=11'), elements['usage-logs-export'].href);
+
+apiPayloads.push({hours: 168, total: 1, key_id: null, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest', rows: []});
+clearUsageLogsScope('key');
+await flush();
+assert.equal(usageLogsState.keyId, null);
+assert.ok(!apiCalls.at(-1)[1].includes('key_id='), apiCalls.at(-1)[1]);
+assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), true, 'key chip removal hides empty scope');
+""")
+
     def test_date_scope_chip_query_hash_and_export(self) -> None:
         self.run_console(r"""
 apiPayloads.push({hours: 168, total: 1, date: '2026-12-28', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
@@ -483,7 +504,7 @@ resetUsageLogsFilters();
 await flush();
 const query = apiCalls[apiCalls.length - 1][1];
 assert.equal(query, '/api/usage/logs?hours=168&service=tavily&result=all&sort=newest&page=1&page_size=50', 'reset restores defaults and clears q/token/endpoint');
-assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: '', date: '' });
+assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '' });
 assert.equal(elements['usage-logs-hours'].value, '168');
 assert.equal(elements['usage-logs-service'].value, 'tavily');
 assert.equal(elements['usage-logs-result'].value, 'all');

@@ -46,9 +46,9 @@ class ExportUsageLogsTests(unittest.TestCase):
         self._tmpdir.cleanup()
 
     def _log(self, service, success, when, endpoint="/x", latency=100, token_id=None,
-             failure_reason="", upstream_status=None):
+             failure_reason="", upstream_status=None, api_key_id=None):
         self.db.log_usage(
-            token_id, None, endpoint, success, latency, service=service,
+            token_id, api_key_id, endpoint, success, latency, service=service,
             failure_reason=failure_reason, upstream_status=upstream_status,
         )
         conn = self.db.get_conn()
@@ -148,6 +148,13 @@ class ExportUsageLogsTests(unittest.TestCase):
         self.assertEqual(len(combined["rows"]), 1)
         self.assertEqual(combined["rows"][0]["token_id"], token["id"])
         self.assertEqual(self.db.export_usage_logs(days=7, endpoint="/api/search", result="success")["rows"][0]["endpoint"], "/api/search")
+
+    def test_export_key_id_filter(self) -> None:
+        self._log("tavily", 1, self.now, endpoint="search", api_key_id=11)
+        self._log("tavily", 0, self.now, endpoint="extract", failure_reason="rate_limited", api_key_id=22)
+        exported = self.db.export_usage_logs(days=7, key_id=11)
+        self.assertEqual([row["endpoint"] for row in exported["rows"]], ["search"])
+        self.assertEqual(self.db.export_usage_logs(days=7, key_id=999)["rows"], [])
 
     def test_export_date_filter_scopes_utc_day(self) -> None:
         day = (self.now - timedelta(days=4)).date()
@@ -300,6 +307,21 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         by_token = await self._get("/api/usage/export.csv?days=7&token_id=999", headers)
         rows = list(csv.reader(io.StringIO(by_token.text.lstrip("\ufeff"))))
         self.assertEqual(len(rows), 1, 'unknown token_id yields header only')
+
+    async def test_key_id_filter_limits_export_rows(self) -> None:
+        conn = server.db.get_conn()
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        for endpoint, key_id in (("search", 11), ("extract", 22)):
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, api_key_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+                " VALUES ('tavily', NULL, ?, ?, 1, 100, ?, '', NULL)",
+                (key_id, endpoint, now),
+            )
+        conn.commit()
+        response = await self._get("/api/usage/export.csv?days=7&key_id=11", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(response.status_code, 200)
+        rows = list(csv.reader(io.StringIO(response.text.lstrip("﻿"))))
+        self.assertEqual([row[3] for row in rows[1:]], ["search"])
 
     async def test_mysearch_scope_exports_only_mysearch_token_rows(self) -> None:
         conn = server.db.get_conn()

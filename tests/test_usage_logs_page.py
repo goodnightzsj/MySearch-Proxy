@@ -44,9 +44,9 @@ class UsageLogsPageTests(unittest.TestCase):
         self._tmpdir.cleanup()
 
     def _log(self, service, success, when, endpoint="/x", latency=100, token_id=None,
-             failure_reason="", upstream_status=None):
+             failure_reason="", upstream_status=None, api_key_id=None):
         self.db.log_usage(
-            token_id, None, endpoint, success, latency, service=service,
+            token_id, api_key_id, endpoint, success, latency, service=service,
             failure_reason=failure_reason, upstream_status=upstream_status,
         )
         conn = self.db.get_conn()
@@ -211,6 +211,20 @@ class UsageLogsPageTests(unittest.TestCase):
         self.assertEqual(combined["rows"][0]["token_id"], tok["id"])
         self.assertEqual(self.db.get_usage_logs_page(token_id=9999)["total"], 0)
         self.assertEqual(self.db.get_usage_logs_page(endpoint="")["total"], 3, "blank endpoint is ignored")
+
+    def test_key_id_filter_and_reasons_scope(self) -> None:
+        when = self.now - timedelta(hours=1)
+        self._log("tavily", 0, when, endpoint="search", failure_reason="rate_limited", api_key_id=11)
+        self._log("tavily", 1, when, endpoint="search", api_key_id=11)
+        self._log("tavily", 0, when, endpoint="extract", failure_reason="upstream_error", api_key_id=22)
+        by_key = self.db.get_usage_logs_page(key_id=11)
+        self.assertEqual(by_key["total"], 2)
+        self.assertEqual((by_key["success_count"], by_key["failed_count"]), (1, 1))
+        self.assertEqual(by_key["reasons"], [{"reason": "rate_limited", "count": 1}], "reasons scope includes key_id")
+        combined = self.db.get_usage_logs_page(key_id=11, result="failed")
+        self.assertEqual(combined["total"], 1)
+        self.assertEqual(self.db.get_usage_logs_page(key_id=999)["total"], 0)
+        self.assertEqual(self.db.get_usage_logs_page(key_id=11, endpoint="extract")["total"], 0)
 
     def test_p95_ms_covers_filtered_window(self) -> None:
         for latency in (100, 200, 300, 900):
@@ -419,6 +433,24 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         default = (await self._get("/api/usage/logs", headers)).json()
         self.assertIsNone(default["token_id"])
         self.assertEqual(default["endpoint"], "")
+
+    async def test_key_id_filter_echoed_and_scoped(self) -> None:
+        conn = server.db.get_conn()
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        for endpoint, key_id in (("search", 11), ("search", 11), ("extract", 22)):
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, api_key_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+                " VALUES ('tavily', NULL, ?, ?, 1, 100, ?, '', NULL)",
+                (key_id, endpoint, now),
+            )
+        conn.commit()
+        headers = {"X-Admin-Password": "admin-test"}
+        by_key = (await self._get("/api/usage/logs?key_id=11", headers)).json()
+        self.assertEqual(by_key["key_id"], 11)
+        self.assertEqual(by_key["total"], 2)
+        self.assertEqual({row["endpoint"] for row in by_key["rows"]}, {"search"})
+        default = (await self._get("/api/usage/logs", headers)).json()
+        self.assertIsNone(default["key_id"])
 
 
 if __name__ == "__main__":

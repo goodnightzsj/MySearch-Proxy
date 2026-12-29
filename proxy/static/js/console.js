@@ -872,6 +872,8 @@ function parseLogsHash(hash) {
   if (USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(pageSize)) options.pageSize = pageSize;
   const tokenId = Number(params.get('token_id'));
   if (Number.isInteger(tokenId) && tokenId > 0) options.tokenId = tokenId;
+  const keyId = Number(params.get('key_id'));
+  if (Number.isInteger(keyId) && keyId > 0) options.keyId = keyId;
   const endpoint = (params.get('endpoint') || '').trim();
   if (endpoint) options.endpoint = endpoint;
   const date = (params.get('date') || '').trim();
@@ -894,6 +896,9 @@ function buildLogsHash() {
   }
   if (usageLogsState.tokenId !== null && usageLogsState.tokenId !== undefined) {
     params.set('token_id', String(usageLogsState.tokenId));
+  }
+  if (usageLogsState.keyId !== null && usageLogsState.keyId !== undefined) {
+    params.set('key_id', String(usageLogsState.keyId));
   }
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   if (usageLogsState.date) params.set('date', usageLogsState.date);
@@ -5598,6 +5603,9 @@ function renderUsageLogsScope() {
   if (usageLogsState.tokenId !== null && usageLogsState.tokenId !== undefined) {
     chips.push(`<span class="usage-logs-scope-chip"><span class="mono">Token ${escapeHtml(usageLogsTokenLabel(usageLogsState.tokenId))}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除 Token 过滤" onclick="clearUsageLogsScope('token')">×</button></span>`);
   }
+  if (usageLogsState.keyId !== null && usageLogsState.keyId !== undefined) {
+    chips.push(`<span class="usage-logs-scope-chip"><span class="mono">Key #${escapeHtml(usageLogsState.keyId)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除 Key 过滤" onclick="clearUsageLogsScope('key')">×</button></span>`);
+  }
   if (usageLogsState.endpoint) {
     chips.push(`<span class="usage-logs-scope-chip"><span class="mono">端点 ${escapeHtml(usageLogsState.endpoint)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除端点过滤" onclick="clearUsageLogsScope('endpoint')">×</button></span>`);
   }
@@ -5610,6 +5618,7 @@ function renderUsageLogsScope() {
 
 function clearUsageLogsScope(kind) {
   if (kind === 'token') usageLogsState.tokenId = null;
+  if (kind === 'key') usageLogsState.keyId = null;
   if (kind === 'endpoint') usageLogsState.endpoint = '';
   if (kind === 'date') usageLogsState.date = '';
   usageLogsState.page = 1;
@@ -5663,6 +5672,7 @@ function resetUsageLogsFilters() {
     page: 1,
     pageSize: USAGE_LOGS_PAGE_SIZE,
     tokenId: null,
+    keyId: null,
     endpoint: '',
     date: '',
   };
@@ -5692,6 +5702,9 @@ function usageLogsQueryString() {
   if (usageLogsState.tokenId !== null && usageLogsState.tokenId !== undefined) {
     params.set('token_id', String(usageLogsState.tokenId));
   }
+  if (usageLogsState.keyId !== null && usageLogsState.keyId !== undefined) {
+    params.set('key_id', String(usageLogsState.keyId));
+  }
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   if (usageLogsState.date) params.set('date', usageLogsState.date);
   params.set('page', String(usageLogsState.page || 1));
@@ -5707,6 +5720,8 @@ function openUsageLogs(options = {}) {
   const requestedPage = Math.floor(Number(options.page));
   const tokenId = options.tokenId === null || options.tokenId === undefined || Number.isNaN(Number(options.tokenId))
     ? null : Number(options.tokenId);
+  const keyId = options.keyId === null || options.keyId === undefined || Number.isNaN(Number(options.keyId))
+    ? null : Number(options.keyId);
   usageLogsState = {
     hours: USAGE_LOGS_HOURS_OPTIONS.includes(requestedHours) ? requestedHours : 168,
     service: options.service || usageLogsDefaultService(),
@@ -5717,6 +5732,7 @@ function openUsageLogs(options = {}) {
     page: Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1,
     pageSize: USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(Number(options.pageSize)) ? Number(options.pageSize) : USAGE_LOGS_PAGE_SIZE,
     tokenId,
+    keyId,
     endpoint: String(options.endpoint || '').trim(),
     date: (() => {
       const raw = String(options.date || '').trim();
@@ -5857,6 +5873,7 @@ function renderUsageLogs(payload) {
     if (payload?.token_id !== null && payload?.token_id !== undefined) exportParams.set('token_id', String(payload.token_id));
     if (payload?.endpoint) exportParams.set('endpoint', payload.endpoint);
     if (payload?.date) exportParams.set('date', payload.date);
+    if (payload?.key_id !== null && payload?.key_id !== undefined) exportParams.set('key_id', String(payload.key_id));
     exportLink.href = `/api/usage/export.csv?${exportParams.toString()}`;
   }
   if (!rows.length) {
@@ -6696,6 +6713,8 @@ function openKeyDetail(service, keyId) {
       renderDrawerActionGroup('维护动作', `
         <button class="btn btn-soft" type="button" onclick="toggleKey('${service}', ${key.id}, ${availability.schedulable ? 0 : 1}, this)">${escapeHtml(availability.actionLabel)} Key</button>
         ${availability.restricted && availability.schedulable ? `<button class="btn btn-soft" type="button" onclick="toggleKey('${service}', ${key.id}, 1, this)">恢复端点</button>` : ''}
+        <button class="btn btn-soft" type="button" onclick="openUsageLogs({ service: '${service}', keyId: ${key.id} })">查看调用日志</button>
+        <button class="btn btn-soft" type="button" onclick="openUsageLogs({ service: '${service}', keyId: ${key.id}, result: 'failed' })">查看失败日志</button>
       `),
       renderDrawerActionGroup('危险动作', `
         <button class="btn btn-danger" type="button" onclick="delKey('${service}', ${key.id}, this)">删除 Key</button>
