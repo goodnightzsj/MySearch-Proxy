@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MySearch Access Console</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230f172a'/%3E%3Cpath d='M13 14h8l6.5 11L34 14h8L31.5 34h-7L13 14Z' fill='%23f8fafc'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="{{ url_for('static', path='/css/console.css') }}?v=console-redesign-98">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/console.css') }}?v=console-redesign-99">
 </head>
 <body class="console-body">
 
@@ -131,6 +131,7 @@
         <div><dt><kbd>Enter</kbd></dt><dd>执行当前选中的命令</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>关闭命令面板、快捷键说明、抽屉或弹窗</dd></div>
         <div><dt><kbd>?</kbd></dt><dd>打开或关闭本快捷键说明</dd></div>
+        <div><dt><kbd>L</kbd></dt><dd>打开调用日志</dd></div>
         <div><dt><kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd></dt><dd>在趋势图柱 / 热力图格间移动，或切换接入台分区</dd></div>
         <div><dt><kbd>Tab</kbd></dt><dd>在弹层内循环焦点</dd></div>
       </dl>
@@ -144,6 +145,6 @@
   window.PAGE_KIND = "mysearch";
   window.EXA_ENABLED = {{ "true" if exa_enabled else "false" }};
   </script>
-  <script src="{{ url_for('static', path='/js/console.js') }}?v=console-redesign-98"></script>
+  <script src="{{ url_for('static', path='/js/console.js') }}?v=console-redesign-99"></script>
 </body>
 </html>

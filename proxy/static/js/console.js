@@ -7612,6 +7612,12 @@ document.addEventListener('keydown', (event) => {
     toggleShortcutHelp();
     return;
   }
+  if ((event.key === 'l' || event.key === 'L') && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {
+    if (!isShellVisible('dashboard') || OVERLAY_PRIORITY.some((id) => isShellVisible(id))) return;
+    event.preventDefault();
+    openUsageLogs();
+    return;
+  }
   if (handleSegmentedControlKey(event)) {
     return;
   }

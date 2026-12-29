@@ -131,6 +131,11 @@ assert.equal(elements['settings-modal'].classList.contains('hidden'), false);
             "if (event.key === '?' && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {",
             js,
         )
+        self.assertIn(
+            "if ((event.key === 'l' || event.key === 'L') && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {",
+            js,
+        )
+        self.assertIn("if (!isShellVisible('dashboard') || OVERLAY_PRIORITY.some((id) => isShellVisible(id))) return;", js)
         self.assertIn("if (isShellVisible('shortcut-help')) {\n    closeShortcutHelp();", js)
         self.assertIn("id: 'action-shortcuts'", js)
 
@@ -144,6 +149,8 @@ assert.equal(elements['settings-modal'].classList.contains('hidden'), false);
                 self.assertIn('onclick="closeShortcutHelp()"', html)
                 self.assertIn('data-overlay-autofocus="true"', html)
                 self.assertIn('<kbd class="palette-kbd">⌘K</kbd>', html)
+                self.assertIn('<kbd>L</kbd>', html)
+                self.assertIn('打开调用日志', html)
                 self.assertIn('class="shortcut-list"', html)
 
     def test_console_rail_note_renders_code_not_literal_backticks(self) -> None:
