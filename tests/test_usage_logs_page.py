@@ -285,6 +285,29 @@ class UsageLogsPageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.get_usage_logs_page(hour="2026-13-40T25")
 
+    def test_date_to_filter_scopes_inclusive_utc_range(self) -> None:
+        day = (self.now - timedelta(days=10)).date()
+        date_from = day.strftime("%Y-%m-%d")
+        date_to = (day + timedelta(days=2)).strftime("%Y-%m-%d")
+        self._log("tavily", 1, datetime(day.year, day.month, day.day, 0, 0, tzinfo=timezone.utc), endpoint="start-day")
+        self._log("tavily", 1, datetime(day.year, day.month, day.day + 2, 23, 59, tzinfo=timezone.utc), endpoint="end-day")
+        self._log("tavily", 1, datetime(day.year, day.month, day.day + 3, 0, 0, tzinfo=timezone.utc), endpoint="after-end")
+        self._log("tavily", 1, datetime(day.year, day.month, day.day - 1, 23, 59, tzinfo=timezone.utc), endpoint="before-start")
+        payload = self.db.get_usage_logs_page(date=date_from, date_to=date_to, hours=1)
+        self.assertEqual(payload["date"], date_from)
+        self.assertEqual(payload["date_to"], date_to)
+        self.assertEqual(payload["total"], 2)
+        self.assertEqual({row["endpoint"] for row in payload["rows"]}, {"start-day", "end-day"})
+        self.assertEqual(payload["reasons"], [])
+        with self.assertRaises(ValueError):
+            self.db.get_usage_logs_page(date=date_to, date_to=date_from)
+        with self.assertRaises(ValueError):
+            self.db.get_usage_logs_page(date_to=date_to)
+        with self.assertRaises(ValueError):
+            self.db.get_usage_logs_page(date=date_from, date_to="2026-13-40")
+        single = self.db.get_usage_logs_page(date=date_from)
+        self.assertEqual(single["date_to"], "")
+
     def test_month_filter_scopes_utc_month_and_lower_priority_than_date(self) -> None:
         month_start = (self.now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - timedelta(days=40)).replace(day=1)
         next_month = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
@@ -495,6 +518,33 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([row["endpoint"] for row in payload["rows"]], ["in-hour"])
         bad = await self._get("/api/usage/logs?hour=2026-13-40T25", headers)
         self.assertEqual(bad.status_code, 400)
+
+    async def test_date_to_filter_echoed_and_scoped(self) -> None:
+        conn = server.db.get_conn()
+        day = (datetime.now(timezone.utc) - timedelta(days=10)).date()
+        date_from = day.strftime("%Y-%m-%d")
+        date_to = (day + timedelta(days=2)).strftime("%Y-%m-%d")
+        for endpoint, stamp in (
+            ("start-day", day.strftime("%Y-%m-%d 00:00:00")),
+            ("end-day", (day + timedelta(days=2)).strftime("%Y-%m-%d 23:59:59")),
+            ("after-end", (day + timedelta(days=3)).strftime("%Y-%m-%d 00:00:00")),
+        ):
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+                " VALUES ('tavily', NULL, ?, 1, 100, ?, '', NULL)",
+                (endpoint, stamp),
+            )
+        conn.commit()
+        headers = {"X-Admin-Password": "admin-test"}
+        payload = (await self._get(f"/api/usage/logs?date={date_from}&date_to={date_to}&hours=1", headers)).json()
+        self.assertEqual(payload["date_to"], date_to)
+        self.assertEqual({row["endpoint"] for row in payload["rows"]}, {"start-day", "end-day"})
+        bad_order = await self._get(f"/api/usage/logs?date={date_to}&date_to={date_from}", headers)
+        self.assertEqual(bad_order.status_code, 400)
+        bad_missing = await self._get(f"/api/usage/logs?date_to={date_to}", headers)
+        self.assertEqual(bad_missing.status_code, 400)
+        bad_format = await self._get(f"/api/usage/logs?date={date_from}&date_to=2026-13-40", headers)
+        self.assertEqual(bad_format.status_code, 400)
 
     async def test_month_filter_echoed_and_scoped(self) -> None:
         conn = server.db.get_conn()

@@ -2671,3 +2671,19 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 部署：每轮推送 main → CI 成功 → 备份 SQLite → 替换容器 → 生产冒烟 → 清理 rollback。stop 停滞：r137 ~4m17s、r139 ~12m35s，
   其余 2s–2m09s；r137 曾遇 CI 因 anyio 4.17 依赖漂移失败（本地精确复现并钉版本解决）。窗口终态运行时 `ca75328`
   （`console-redesign-115`，1661 tests），r143 docs-only 部署。
+
+## 149. 第一百四十四轮（2026-12-30 晚）：调用日志 UTC 日期范围（`date_to`）
+
+- 后端：`get_usage_logs_page` / `export_usage_logs` 新增 `date_to=YYYY-MM-DD`（可选结束日，须与 `date` 同时提供且不早于 `date`，
+  否则 ValueError；与 `date` 组成闭区间 `[date 00:00, date_to 次日 00:00)`；hour 优先并清空 date/date_to；返回 `date_to`）。
+  `/api/usage/logs` 与 `/api/usage/export.csv` 新增 `date_to`（`_usage_logs_date_to_filter` 非法 400 `unsupported date_to`；
+  `date_to` 无 `date` 或早于 `date` 返回 400 `unsupported date range`；导出文件名 `mysearch-usage-<scope>-<起>_<止>-<today>.csv`）。
+- 前端：`_usage_logs_modal.html` 新增「结束日期（UTC）」`#usage-logs-date-to`；`usageLogsState.dateTo`；`openUsageLogs({ dateTo })`
+  仅在 `date` 有效且 `dateTo >= date` 时生效；`applyUsageLogsFilters` 读取并校验顺序（早于起始或缺少起始时清空结束输入）；
+  chip 显示「日期 起 ~ 止 UTC」并可一次清除两个输入；hash / query / 导出链接带 `date_to=`；重置清空 dateTo；日期范围生效时
+  时间范围下拉置灰，日期两个输入保持可用（hour / month 生效时两者均置灰）。
+- 测试：`tests/test_usage_logs_page.py` 新增 DB 闭区间 / 顺序 / 缺失 date / 非法格式与端点 400 测试；`tests/test_usage_export.py`
+  新增导出范围与端点文件名 / 400 测试；`tests/test_console_usage_logs.py` 新增 `test_date_range_chip_query_hash_and_export`；
+  hash 路由测试补 `date_to` 解析 / 构建；全量 **Ran 1665 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、
+  `ui_sweep.py` 150/150；Playwright 预览走查（UI 填起止日期、chip / 置灰 / hash / 导出、清除、倒序清空结束输入、深链还原）。
+- 资源版本 `?v=console-redesign-116`。

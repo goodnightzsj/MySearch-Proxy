@@ -935,6 +935,11 @@ function parseLogsHash(hash) {
     const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
     if (parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date) {
       options.date = date;
+      const dateTo = (params.get('date_to') || '').trim();
+      const parsedDateTo = /^\d{4}-\d{2}-\d{2}$/.test(dateTo) ? new Date(`${dateTo}T00:00:00Z`) : null;
+      if (dateTo && parsedDateTo && !Number.isNaN(parsedDateTo.getTime()) && parsedDateTo.toISOString().slice(0, 10) === dateTo && dateTo >= date) {
+        options.dateTo = dateTo;
+      }
     } else {
       const month = (params.get('month') || '').trim();
       const parsedMonth = /^\d{4}-\d{2}$/.test(month) ? new Date(`${month}-01T00:00:00Z`) : null;
@@ -964,6 +969,7 @@ function buildLogsHash() {
   }
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   if (usageLogsState.date) params.set('date', usageLogsState.date);
+  if (usageLogsState.dateTo) params.set('date_to', usageLogsState.dateTo);
   if (usageLogsState.hour) params.set('hour', usageLogsState.hour);
   if (usageLogsState.month) params.set('month', usageLogsState.month);
   if (usageLogsState.minMs > 0) params.set('min_ms', String(usageLogsState.minMs));
@@ -5660,7 +5666,7 @@ const USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const USAGE_LOGS_MIN_MS_OPTIONS = [0, 500, 1000, 3000, 10000];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '', month: '', minMs: 0 };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', dateTo: '', hour: '', month: '', minMs: 0 };
 let usageLogsGeneration = 0;
 
 function usageLogsDefaultService() {
@@ -5707,7 +5713,10 @@ function renderUsageLogsScope() {
     chips.push(`<span class="usage-logs-scope-chip"><span class="mono">端点 ${escapeHtml(usageLogsState.endpoint)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除端点过滤" onclick="clearUsageLogsScope('endpoint')">×</button></span>`);
   }
   if (usageLogsState.date) {
-    chips.push(`<span class="usage-logs-scope-chip"><span class="mono">日期 ${escapeHtml(usageLogsState.date)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除日期过滤" onclick="clearUsageLogsScope('date')">×</button></span>`);
+    const dateLabel = usageLogsState.dateTo
+      ? `日期 ${usageLogsState.date} ~ ${usageLogsState.dateTo} UTC`
+      : `日期 ${usageLogsState.date}`;
+    chips.push(`<span class="usage-logs-scope-chip"><span class="mono">${escapeHtml(dateLabel)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除日期过滤" onclick="clearUsageLogsScope('date')">×</button></span>`);
   }
   if (usageLogsState.hour) {
     chips.push(`<span class="usage-logs-scope-chip"><span class="mono">小时 ${escapeHtml(usageLogsState.hour)} UTC</span><button type="button" class="usage-logs-scope-remove" aria-label="移除小时过滤" onclick="clearUsageLogsScope('hour')">×</button></span>`);
@@ -5719,7 +5728,7 @@ function renderUsageLogsScope() {
   container.classList.toggle('hidden', chips.length === 0);
   const hoursSelect = document.getElementById('usage-logs-hours');
   if (hoursSelect) {
-    hoursSelect.disabled = Boolean(usageLogsState.date || usageLogsState.hour || usageLogsState.month);
+    hoursSelect.disabled = Boolean(usageLogsState.date || usageLogsState.dateTo || usageLogsState.hour || usageLogsState.month);
     hoursSelect.title = usageLogsState.hour
       ? '已按小时筛选，移除小时后恢复时间范围'
       : (usageLogsState.date
@@ -5733,6 +5742,13 @@ function renderUsageLogsScope() {
       ? '已按小时筛选，移除小时后可改选日期'
       : (usageLogsState.month ? '已按月份筛选，移除月份后可改选日期' : '');
   }
+  const dateToInput = document.getElementById('usage-logs-date-to');
+  if (dateToInput) {
+    dateToInput.disabled = Boolean(usageLogsState.hour || usageLogsState.month);
+    dateToInput.title = usageLogsState.hour
+      ? '已按小时筛选，移除小时后可改选结束日期'
+      : (usageLogsState.month ? '已按月份筛选，移除月份后可改选结束日期' : '');
+  }
 }
 
 function clearUsageLogsScope(kind) {
@@ -5741,8 +5757,11 @@ function clearUsageLogsScope(kind) {
   if (kind === 'endpoint') usageLogsState.endpoint = '';
   if (kind === 'date') {
     usageLogsState.date = '';
+    usageLogsState.dateTo = '';
     const dateInput = document.getElementById('usage-logs-date');
     if (dateInput) dateInput.value = '';
+    const dateToInput = document.getElementById('usage-logs-date-to');
+    if (dateToInput) dateToInput.value = '';
   }
   if (kind === 'hour') usageLogsState.hour = '';
   if (kind === 'month') usageLogsState.month = '';
@@ -5800,6 +5819,7 @@ function resetUsageLogsFilters() {
     keyId: null,
     endpoint: '',
     date: '',
+    dateTo: '',
     hour: '',
     month: '',
     minMs: 0,
@@ -5817,6 +5837,7 @@ function resetUsageLogsFilters() {
   setValue('usage-logs-min-ms', String(usageLogsState.minMs || 0));
   setValue('usage-logs-q', '');
   setValue('usage-logs-date', '');
+  setValue('usage-logs-date-to', '');
   renderUsageLogsScope();
   loadUsageLogs();
 }
@@ -5837,6 +5858,7 @@ function usageLogsQueryString() {
   }
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   if (usageLogsState.date) params.set('date', usageLogsState.date);
+  if (usageLogsState.dateTo) params.set('date_to', usageLogsState.dateTo);
   if (usageLogsState.hour) params.set('hour', usageLogsState.hour);
   if (usageLogsState.month) params.set('month', usageLogsState.month);
   if (usageLogsState.minMs > 0) params.set('min_ms', String(usageLogsState.minMs));
@@ -5861,6 +5883,9 @@ function openUsageLogs(options = {}) {
   const rawDate = String(options.date || '').trim();
   const parsedDate = hour ? null : (/^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? new Date(`${rawDate}T00:00:00Z`) : null);
   const date = parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === rawDate ? rawDate : '';
+  const rawDateTo = String(options.dateTo || '').trim();
+  const parsedDateTo = date ? (/^\d{4}-\d{2}-\d{2}$/.test(rawDateTo) ? new Date(`${rawDateTo}T00:00:00Z`) : null) : null;
+  const dateTo = date && parsedDateTo && !Number.isNaN(parsedDateTo.getTime()) && parsedDateTo.toISOString().slice(0, 10) === rawDateTo && rawDateTo >= date ? rawDateTo : '';
   const rawMonth = String(options.month || '').trim();
   const parsedMonth = hour || date ? null : (/^\d{4}-\d{2}$/.test(rawMonth) ? new Date(`${rawMonth}-01T00:00:00Z`) : null);
   const month = parsedMonth && !Number.isNaN(parsedMonth.getTime()) && parsedMonth.toISOString().slice(0, 7) === rawMonth ? rawMonth : '';
@@ -5877,6 +5902,7 @@ function openUsageLogs(options = {}) {
     keyId,
     endpoint: String(options.endpoint || '').trim(),
     date,
+    dateTo,
     hour,
     month,
     minMs: USAGE_LOGS_MIN_MS_OPTIONS.includes(Number(options.minMs)) ? Number(options.minMs) : 0,
@@ -5894,6 +5920,7 @@ function openUsageLogs(options = {}) {
   setValue('usage-logs-q', usageLogsState.q);
   setValue('usage-logs-page-size', String(usageLogsState.pageSize));
   setValue('usage-logs-date', usageLogsState.date);
+  setValue('usage-logs-date-to', usageLogsState.dateTo);
   setValue('usage-logs-min-ms', String(usageLogsState.minMs || 0));
   const reasonSelect = document.getElementById('usage-logs-reason');
   if (reasonSelect) reasonSelect.value = usageLogsState.reason;
@@ -5939,6 +5966,14 @@ function applyUsageLogsFilters() {
   usageLogsState.pageSize = USAGE_LOGS_PAGE_SIZE_OPTIONS.includes(pageSize) ? pageSize : USAGE_LOGS_PAGE_SIZE;
   const rawDate = String(read('usage-logs-date', '')).trim();
   usageLogsState.date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+  const rawDateTo = String(read('usage-logs-date-to', '')).trim();
+  let dateToValue = /^\d{4}-\d{2}-\d{2}$/.test(rawDateTo) ? rawDateTo : '';
+  if (!usageLogsState.date || (dateToValue && dateToValue < usageLogsState.date)) {
+    dateToValue = '';
+    const dateToInput = document.getElementById('usage-logs-date-to');
+    if (dateToInput && dateToInput.value) dateToInput.value = '';
+  }
+  usageLogsState.dateTo = dateToValue;
   const minMsValue = Number(read('usage-logs-min-ms', '0'));
   usageLogsState.minMs = USAGE_LOGS_MIN_MS_OPTIONS.includes(minMsValue) ? minMsValue : 0;
   usageLogsState.page = 1;
@@ -6033,6 +6068,7 @@ function renderUsageLogs(payload) {
     if (payload?.token_id !== null && payload?.token_id !== undefined) exportParams.set('token_id', String(payload.token_id));
     if (payload?.endpoint) exportParams.set('endpoint', payload.endpoint);
     if (payload?.date) exportParams.set('date', payload.date);
+    if (payload?.date_to) exportParams.set('date_to', payload.date_to);
     if (payload?.hour) exportParams.set('hour', payload.hour);
     if (payload?.month) exportParams.set('month', payload.month);
     if (payload?.min_ms) exportParams.set('min_ms', String(payload.min_ms));

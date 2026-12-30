@@ -5,7 +5,7 @@
       <div>
         <div class="settings-kicker">Usage Logs</div>
         <h2 id="usage-logs-title">调用日志</h2>
-        <p class="usage-logs-desc">分页浏览本地 usage_logs 明细，可按时间范围或日期（UTC）、服务、结果、耗时下限与关键字筛选；不含凭证与请求内容，时间按本地时区显示。</p>
+        <p class="usage-logs-desc">分页浏览本地 usage_logs 明细，可按时间范围、日期或日期范围（UTC）、服务、结果、耗时下限与关键字筛选；不含凭证与请求内容，时间按本地时区显示。</p>
       </div>
       <button class="btn btn-soft" type="button" data-overlay-autofocus="true" onclick="closeUsageLogs()">关闭</button>
     </div>
@@ -20,6 +20,9 @@
       </label>
       <label for="usage-logs-date">日期（UTC）
         <input type="date" id="usage-logs-date" onchange="applyUsageLogsFilters()">
+      </label>
+      <label for="usage-logs-date-to">结束日期（UTC）
+        <input type="date" id="usage-logs-date-to" onchange="applyUsageLogsFilters()">
       </label>
       <label for="usage-logs-service" id="usage-logs-service-field">服务
         <select id="usage-logs-service" onchange="applyUsageLogsFilters()">

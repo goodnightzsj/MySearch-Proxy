@@ -2802,6 +2802,17 @@ def _usage_logs_month_filter(value: str) -> str:
     return month_filter
 
 
+def _usage_logs_date_to_filter(value: str) -> str:
+    """校验调用日志 / 导出的 date_to 参数（UTC 结束日 YYYY-MM-DD），非法返回 400。"""
+    date_to_filter = (value or "").strip()
+    if date_to_filter:
+        try:
+            datetime.strptime(date_to_filter, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="unsupported date_to")
+    return date_to_filter
+
+
 @app.get("/api/usage/export.csv")
 async def export_usage_csv(
     days: int = USAGE_EXPORT_DAYS_DEFAULT,
@@ -2812,13 +2823,14 @@ async def export_usage_csv(
     token_id: int | None = None,
     endpoint: str = "",
     date: str = "",
+    date_to: str = "",
     hour: str = "",
     month: str = "",
     key_id: int | None = None,
     min_ms: int | None = None,
     _=Depends(verify_admin),
 ):
-    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint / date / hour / month / key_id / min_ms 与调用日志同口径。"""
+    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint / date / date_to / hour / month / key_id / min_ms 与调用日志同口径。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
@@ -2826,6 +2838,9 @@ async def export_usage_csv(
     if normalized_result not in USAGE_LOGS_RESULT_VALUES:
         raise HTTPException(status_code=400, detail="unsupported result")
     date_filter = _usage_logs_date_filter(date)
+    date_to_filter = _usage_logs_date_to_filter(date_to)
+    if date_to_filter and (not date_filter or date_to_filter < date_filter):
+        raise HTTPException(status_code=400, detail="unsupported date range")
     hour_filter = _usage_logs_hour_filter(hour)
     month_filter = _usage_logs_month_filter(month)
     if min_ms is not None and min_ms < 0:
@@ -2841,6 +2856,7 @@ async def export_usage_csv(
         token_id=token_id,
         endpoint=(endpoint or "").strip() or None,
         date=date_filter or None,
+        date_to=date_to_filter or None,
         key_id=key_id,
         hour=hour_filter or None,
         min_ms=min_ms_filter,
@@ -2859,7 +2875,14 @@ async def export_usage_csv(
             row["upstream_status"], row["token_id"], _csv_cell(row["token_name"]),
         ])
     scope = normalized or "all"
-    suffix = hour_filter.replace("T", "-") if hour_filter else (date_filter if date_filter else (month_filter if month_filter else f"{export['days']}d"))
+    if hour_filter:
+        suffix = hour_filter.replace("T", "-")
+    elif date_filter:
+        suffix = f"{date_filter}_{date_to_filter}" if date_to_filter else date_filter
+    elif month_filter:
+        suffix = month_filter
+    else:
+        suffix = f"{export['days']}d"
     filename = f"mysearch-usage-{scope}-{suffix}-{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
     return Response(
         content="﻿" + buffer.getvalue(),
@@ -2887,13 +2910,14 @@ async def usage_logs_page(
     endpoint: str = "",
     reason: str = "",
     date: str = "",
+    date_to: str = "",
     hour: str = "",
     month: str = "",
     key_id: int | None = None,
     min_ms: int | None = None,
     _=Depends(verify_admin),
 ):
-    """分页浏览 usage_logs 明细（控制台「调用日志」）；service / date / hour / month / key_id / min_ms 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
+    """分页浏览 usage_logs 明细（控制台「调用日志」）；service / date / date_to / hour / month / key_id / min_ms 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
@@ -2906,6 +2930,9 @@ async def usage_logs_page(
     endpoint_filter = (endpoint or "").strip()
     reason_filter = (reason or "").strip()
     date_filter = _usage_logs_date_filter(date)
+    date_to_filter = _usage_logs_date_to_filter(date_to)
+    if date_to_filter and (not date_filter or date_to_filter < date_filter):
+        raise HTTPException(status_code=400, detail="unsupported date range")
     hour_filter = _usage_logs_hour_filter(hour)
     month_filter = _usage_logs_month_filter(month)
     if min_ms is not None and min_ms < 0:
@@ -2923,6 +2950,7 @@ async def usage_logs_page(
         endpoint=endpoint_filter or None,
         reason=reason_filter or None,
         date=date_filter or None,
+        date_to=date_to_filter or None,
         key_id=key_id,
         hour=hour_filter or None,
         min_ms=min_ms_filter,
@@ -2937,6 +2965,7 @@ async def usage_logs_page(
         "endpoint": endpoint_filter,
         "reason": reason_filter,
         "date": date_filter,
+        "date_to": date_to_filter,
         "hour": hour_filter,
         "month": month_filter,
         "key_id": key_id,

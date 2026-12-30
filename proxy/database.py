@@ -1443,7 +1443,8 @@ def _usage_logs_like_pattern(value):
 
 
 def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newest", page=1, page_size=50,
-                        token_id=None, endpoint=None, reason=None, date=None, key_id=None, hour=None, min_ms=None, month=None):
+                        token_id=None, endpoint=None, reason=None, date=None, key_id=None, hour=None, min_ms=None, month=None,
+                        date_to=None):
     """分页浏览 usage_logs 明细（控制台「调用日志」），按时间倒序或耗时倒序。
 
     过滤语义与 export_usage_logs 对齐：service=None/""/"all" 不过滤；"social" 取
@@ -1457,7 +1458,8 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     result / q / reason 影响，供筛选下拉稳定展示）。
     sort: "newest"（id 倒序）、"slowest"（latency_ms 倒序，无耗时排最后）或 "oldest"（id 正序）。
     date 为 "YYYY-MM-DD"（UTC 自然日）时按该日 [00:00, 次日 00:00) 过滤并覆盖 hours 窗口（非法格式抛
-    ValueError）；reasons 范围同步限定在该日。hour 为 "YYYY-MM-DDTHH"（UTC 小时）时按该小时
+    ValueError）；reasons 范围同步限定在该日。date_to 为可选结束日（YYYY-MM-DD，须与 date 同时提供且不早于 date），
+    与 date 组成闭区间 [date 00:00, date_to 次日 00:00)。hour 为 "YYYY-MM-DDTHH"（UTC 小时）时按该小时
     [HH:00, HH+1:00) 过滤并覆盖 hours / date（非法格式抛 ValueError）；reasons 范围同步限定在该小时。
     key_id 精确过滤某个 API Key（usage_logs.api_key_id），与 token_id / endpoint 一样计入 reasons 范围。
     month 为 "YYYY-MM"（UTC 自然月）时按该月 [月初 00:00, 次月月初 00:00) 过滤并覆盖 hours，优先级低于 hour / date
@@ -1483,6 +1485,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     if normalized_sort not in USAGE_LOGS_SORT_VALUES:
         raise ValueError(f"unsupported sort: {sort}")
     date_filter = str(date or "").strip()
+    date_to_filter = str(date_to or "").strip()
     hour_filter = str(hour or "").strip()
     month_filter = str(month or "").strip()
     date_end = None
@@ -1493,12 +1496,20 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         since = hour_start.strftime("%Y-%m-%d %H:%M:%S")
         hour_end = (hour_start + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
         date_filter = ""
+        date_to_filter = ""
         month_filter = ""
     elif date_filter:
         day = datetime.strptime(date_filter, "%Y-%m-%d").date()
         since = day.strftime("%Y-%m-%d 00:00:00")
-        date_end = (day + timedelta(days=1)).strftime("%Y-%m-%d 00:00:00")
+        end_day = day
+        if date_to_filter:
+            end_day = datetime.strptime(date_to_filter, "%Y-%m-%d").date()
+            if end_day < day:
+                raise ValueError(f"unsupported date range: {date_filter}..{date_to_filter}")
+        date_end = (end_day + timedelta(days=1)).strftime("%Y-%m-%d 00:00:00")
         month_filter = ""
+    elif date_to_filter:
+        raise ValueError("unsupported date range: date_to without date")
     elif month_filter:
         month_start = datetime.strptime(month_filter, "%Y-%m")
         since = month_start.strftime("%Y-%m-%d %H:%M:%S")
@@ -1608,6 +1619,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     return {
         "hours": hours,
         "date": date_filter,
+        "date_to": date_to_filter,
         "hour": hour_filter,
         "month": month_filter,
         "min_ms": min_ms_filter or 0,
@@ -1870,7 +1882,7 @@ def get_token_breakdown(hours=168, limit=5, token_ids=None):
     }
 
 
-def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, reason=None, token_id=None, endpoint=None, date=None, key_id=None, hour=None, min_ms=None, month=None):
+def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, reason=None, token_id=None, endpoint=None, date=None, key_id=None, hour=None, min_ms=None, month=None, date_to=None):
     """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
 
     只返回对账需要的字段，不含任何凭证、请求内容或上游响应；token 只带名称。
@@ -1881,7 +1893,8 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     endpoint 或 failure_reason（与 get_usage_logs_page 同口径）。reason 精确匹配
     failure_reason；token_id 精确过滤某个 Token；endpoint 精确过滤某个端点
     （三者可与其余过滤组合，与 get_usage_logs_page 一致）。date 为 "YYYY-MM-DD"（UTC 自然日）时
-    只导出该日并覆盖 days 窗口（非法格式抛 ValueError）；hour 为 "YYYY-MM-DDTHH"（UTC 小时）时
+    只导出该日并覆盖 days 窗口（非法格式抛 ValueError）；date_to 为可选结束日（须与 date 同时提供且不早于 date），
+    与 date 组成闭区间；hour 为 "YYYY-MM-DDTHH"（UTC 小时）时
     只导出该小时并覆盖 days / date（非法格式抛 ValueError）。key_id 精确过滤某个 API Key
     （usage_logs.api_key_id）。min_ms 为耗时下限（毫秒）：>0 时只导出 latency_ms >= min_ms 的记录。
     month 为 "YYYY-MM"（UTC 自然月）时只导出该月并覆盖 days，优先级低于 hour / date（非法格式抛 ValueError）。
@@ -1893,6 +1906,7 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     if normalized_result not in USAGE_LOGS_RESULT_VALUES:
         raise ValueError(f"unsupported result: {result}")
     date_filter = str(date or "").strip()
+    date_to_filter = str(date_to or "").strip()
     hour_filter = str(hour or "").strip()
     month_filter = str(month or "").strip()
     date_end = None
@@ -1901,12 +1915,20 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
         start = hour_start.strftime("%Y-%m-%d %H:%M:%S")
         date_end = (hour_start + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
         date_filter = ""
+        date_to_filter = ""
         month_filter = ""
     elif date_filter:
         day = datetime.strptime(date_filter, "%Y-%m-%d").date()
         start = day.strftime("%Y-%m-%d")
-        date_end = (day + timedelta(days=1)).strftime("%Y-%m-%d")
+        end_day = day
+        if date_to_filter:
+            end_day = datetime.strptime(date_to_filter, "%Y-%m-%d").date()
+            if end_day < day:
+                raise ValueError(f"unsupported date range: {date_filter}..{date_to_filter}")
+        date_end = (end_day + timedelta(days=1)).strftime("%Y-%m-%d")
         month_filter = ""
+    elif date_to_filter:
+        raise ValueError("unsupported date range: date_to without date")
     elif month_filter:
         month_start = datetime.strptime(month_filter, "%Y-%m")
         start = month_start.strftime("%Y-%m-%d %H:%M:%S")
@@ -1969,6 +1991,7 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     return {
         "days": days,
         "date": date_filter,
+        "date_to": date_to_filter,
         "hour": hour_filter,
         "month": month_filter,
         "min_ms": min_ms_filter or 0,
