@@ -6273,7 +6273,11 @@ function renderOverview(service, payload) {
   if (service === 'exa') {
     const todayCount = Number(overview.today_count || 0);
     const todaySuccess = Number(overview.today_success || 0);
+    const todayFailed = Number(overview.today_failed || 0);
     const successRate = todayCount ? `${Math.round((todaySuccess / todayCount) * 100)}%` : '暂无';
+    const successRateOnclick = todayFailed > 0
+      ? `openUsageLogs({ service: '${service}', date: utcDateString(0), result: 'failed' })`
+      : `openUsageLogs({ service: '${service}', date: utcDateString(0) })`;
 
     const overviewEl = document.getElementById(`overview-${service}`);
     overviewEl.innerHTML = `
@@ -6302,11 +6306,11 @@ function renderOverview(service, payload) {
         <div class="value">${fmtNum(overview.month_count || 0)}</div>
         <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}</div>
       </button>
-      <div class="stat-box">
+      <button type="button" class="stat-box stat-box-action" onclick="${successRateOnclick}" title="${todayFailed > 0 ? '查看今日（UTC）失败调用日志' : '查看今日（UTC）代理调用日志'}">
         <div class="label">今日成功率</div>
         <div class="value">${successRate}</div>
         <div class="hint">${payload.usage_sync?.detail || 'Exa 实时额度暂时无法查询，后续如果接入官方读取会补充显示。'}</div>
-      </div>
+      </button>
     `;
     // r5 P2-11: 数字滚动微动效（reduced-motion 时跳过）
     animateNumericChildren(overviewEl);
@@ -6342,6 +6346,11 @@ function renderOverview(service, payload) {
         <div class="label">今日代理调用</div>
         <div class="value">${fmtNum(overview.today_count || 0)}</div>
         <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
+      </button>
+      <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', month: utcMonthString() })" title="查看本月（UTC）代理调用日志">
+        <div class="label">本月代理调用</div>
+        <div class="value">${fmtNum(overview.month_count || 0)}</div>
+        <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}</div>
       </button>
       <div class="stat-box">
         <div class="label">本地回退 Key</div>

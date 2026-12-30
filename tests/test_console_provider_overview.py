@@ -54,6 +54,15 @@ const exa = elements['overview-exa'].innerHTML;
 assert.ok(exa.includes(`<button type="button" class="stat-box stat-box-primary stat-box-action" onclick="openUsageLogs({ service: 'exa', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志">`), 'exa today card drills into today logs');
 assert.ok(exa.includes(`onclick="openUsageLogs({ service: 'exa', month: utcMonthString() })"`), 'exa month card drills into month logs');
 assert.ok(exa.includes('成功 4 / 失败 1'), 'exa month card hint includes month failures');
+assert.ok(exa.includes(`onclick="openUsageLogs({ service: 'exa', date: utcDateString(0), result: 'failed' })" title="查看今日（UTC）失败调用日志"`), 'exa success rate card drills into today failed logs when failures exist');
+assert.equal((exa.match(/stat-box-action/g) || []).length, 3, 'exa today, month and success rate are action cards');
+
+renderOverview('exa', {
+  overview: {today_count: 2, today_success: 2, today_failed: 0, month_count: 2, month_success: 2, month_failed: 0},
+  keys_active: 1, keys_total: 1, tokens: [],
+});
+const exaClean = elements['overview-exa'].innerHTML;
+assert.ok(exaClean.includes(`onclick="openUsageLogs({ service: 'exa', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'exa success rate card falls back to today logs without failures');
 
 renderOverview('firecrawl', {
   overview: {today_count: 2, today_success: 1, today_failed: 1, month_count: 9, month_success: 8, month_failed: 1},
@@ -67,11 +76,14 @@ assert.equal((fc.match(/stat-box-action/g) || []).length, 2, 'today and month ar
 
 renderOverview('tavily', {
   routing: {effective_mode: 'upstream'},
-  overview: {today_count: 4, today_success: 4, today_failed: 0},
+  overview: {today_count: 4, today_success: 4, today_failed: 0, month_count: 12, month_success: 10, month_failed: 2},
   keys_active: 0, keys_total: 0,
 });
 const tv = elements['overview-tavily'].innerHTML;
 assert.ok(tv.includes(`onclick="openUsageLogs({ service: 'tavily', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'tavily upstream today card drills into today logs');
+assert.ok(tv.includes(`onclick="openUsageLogs({ service: 'tavily', month: utcMonthString() })" title="查看本月（UTC）代理调用日志"`), 'tavily upstream month card drills into month logs');
+assert.ok(tv.includes('成功 10 / 失败 2'), 'tavily upstream month card hint includes month failures');
+assert.equal((tv.match(/stat-box-action/g) || []).length, 2, 'tavily upstream today and month are action cards');
 assert.ok(!tv.includes('NaN') && !tv.includes('undefined'));
 """
         script = HARNESS + source[start:end] + "\n" + scenario

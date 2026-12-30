@@ -2737,3 +2737,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`test_proxy_usage_stats_batch` 新增 `month_failed` 单条 / 批量一致性断言并更新零值字典；
   `test_console_provider_overview` 断言本月失败提示；预览冒烟 `/tmp/win3/preview_r149.py` 验证概览提示、Token 行
   「本月 63」与抽屉「本月成功 58 · 失败 5 · 本月总调用 63」。资源版本 `console-redesign-120`。
+
+## 155. 第一百五十轮（2026-12-31 凌晨）：概览卡片一致性（Exa 成功率下钻 + Tavily upstream 本月卡片）
+
+- Exa 概览「今日成功率」卡片改为 `stat-box-action` 按钮：今日存在失败时打开今日（UTC）失败日志
+  （`result=failed`），无失败时打开今日调用日志；标题随状态切换。
+- Tavily upstream 分支补齐「本月代理调用」卡片（此前只有今日卡片），点击打开本月调用日志，提示展示
+  「成功 X / 失败 Y」，与 Exa / 默认分支一致。
+- 测试：`test_console_provider_overview` 断言 Exa 成功率卡片失败 / 无失败两种下钻、3 个 action 卡片，
+  以及 Tavily upstream 本月卡片与提示、2 个 action 卡片。资源版本 `console-redesign-121`。
