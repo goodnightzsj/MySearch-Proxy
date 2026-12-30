@@ -7958,6 +7958,12 @@ document.addEventListener('keydown', (event) => {
     openUsageLogs();
     return;
   }
+  if ((event.key === 'd' || event.key === 'D') && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {
+    if (!isShellVisible('dashboard') || OVERLAY_PRIORITY.some((id) => isShellVisible(id))) return;
+    event.preventDefault();
+    openRequestDiagnostics();
+    return;
+  }
   if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {
     if (focusOverlaySearch()) event.preventDefault();
     return;

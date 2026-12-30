@@ -152,6 +152,10 @@ assert.equal(elements['settings-modal'].classList.contains('hidden'), false);
             js,
         )
         self.assertIn("if (!isShellVisible('dashboard') || OVERLAY_PRIORITY.some((id) => isShellVisible(id))) return;", js)
+        self.assertIn(
+            "if ((event.key === 'd' || event.key === 'D') && !event.metaKey && !event.ctrlKey && !event.altKey && !isEditableTarget(event.target)) {",
+            js,
+        )
         self.assertIn("if (isShellVisible('shortcut-help')) {\n    closeShortcutHelp();", js)
         self.assertIn("id: 'action-shortcuts'", js)
         self.assertIn(
@@ -209,6 +213,8 @@ assert.equal(focusOverlaySearch(), false, 'missing logs input is safe');
                 self.assertIn('<kbd class="palette-kbd">⌘K</kbd>', html)
                 self.assertIn('<kbd>L</kbd>', html)
                 self.assertIn('打开调用日志', html)
+                self.assertIn('<kbd>D</kbd>', html)
+                self.assertIn('打开请求诊断', html)
                 self.assertIn('<kbd>/</kbd>', html)
                 self.assertIn('在调用日志或请求诊断中聚焦关键字搜索', html)
                 self.assertIn('class="shortcut-list"', html)

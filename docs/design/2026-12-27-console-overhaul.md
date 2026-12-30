@@ -2834,3 +2834,10 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `token_name` 后追加 `key_id` 列（空值留空，不含凭证；筛选参数 `key_id` 此前已存在）。
 - 测试：`test_usage_export` 断言数据库导出行 `key_id`、CSV 表头 11 列、`key_id=11` 过滤导出 `key_id` 列值、
   种子行 `api_key_id=5` 导出 `5` 与缺失为空。后端变更，资源版本保持 `console-redesign-125`。
+
+## 165. 第一百五十九轮（2026-12-31 凌晨）：`D` 快捷键打开请求诊断
+
+- 键盘监听新增 `D` / `d` 分支：与 `L` 相同守卫（dashboard 可见、无任何弹层、非输入目标、无修饰键），
+  触发 `openRequestDiagnostics()`；`?` 快捷键说明两张页面模板在 `L` 行后新增「`D` 打开请求诊断」。
+- 测试：`test_console_shortcut_help` 断言键盘分支字符串与两模板 `<kbd>D</kbd>` / 打开请求诊断；资源版本
+  `console-redesign-126`。
