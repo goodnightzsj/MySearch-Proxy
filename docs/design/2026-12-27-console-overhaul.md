@@ -2645,3 +2645,29 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_console_diagnostics.py` 增加无筛选空状态文案与不渲染 `diagnostics-clear-filters` 断言；全量
   **Ran 1661 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150。
 - 资源版本 `?v=console-redesign-115`。
+
+## 147. 第一百四十三轮（2026-12-30 晚）：生产 QA v87 复扫 r141–r142
+
+- `raw/prod_qa_r104.py` 在 v86 基础上：资源版本断言 `console-redesign-115`；console_views 循环中对 Tavily / Firecrawl 概览断言
+  `#overview-<service> .stat-box-action[title="查看今日（UTC）代理调用日志"]` 为按钮且 onclick 含 `service` 与
+  `date: utcDateString(0)`；小时趋势与诊断复制按钮断言在窗口内无数据时兼容空状态（小时显示「暂无调用记录」、诊断无请求时跳过
+  复制按钮计数）。
+- 过程中发现并修复一个真实小缺陷（r142 `ca75328`）：诊断窗口无请求且无筛选时仍显示「清除筛选」按钮；修复后无筛选空状态
+  显示「当前范围暂无记录。」且不渲染按钮。
+- 结果：**289 状态 0 问题 0 pageerror**（生产 revision `ca75328`，`console-redesign-115`；因生产近 24 小时无调用，小时柱
+  下钻与诊断复制按钮分支按空状态跳过）。
+
+## 148. 窗口总结（2026-12-30 17:06–21:06）：r136–r142
+
+- 交付（revision 序列）：r136 `6ac2e04` QA v85 重跑通过文档；r137 `1f396bd` 修复 CI 依赖漂移（anyio 4.17.0 使 MCP 生命周期
+  / 原生任务取消测试超时，两份 requirements 钉 `anyio>=4.5,<4.17`，容器 anyio=4.16.0）；r138 `aed1c08` 趋势摘要平均（次/日 /
+  次/小时）+ 总览「今日调用」「今日成功率」按钮卡片下钻；r139 `198d333` 调用日志 / 导出 UTC 自然月筛选 `month=YYYY-MM`、
+  月份 chip 与置灰、命令面板「打开本月调用日志」、总览与 provider「本月」卡片下钻；r140 `6d41cfc` QA v86 文档；r141 `2f09ddd`
+  provider 概览「今日代理调用」按钮卡片（Exa / Tavily 上游 / 默认三套布局）；r142 `ca75328` 诊断无筛选空状态隐藏「清除筛选」；
+  r143 docs 记录 QA v87 与本窗口总结。
+- 测试与 QA：全量测试 1656 → **1661 tests**；资源版本 `console-redesign-111` → `console-redesign-115`；本地每轮 `ruff`、
+  `node --check`、`check_sync`、`ui_sweep` 150/150 与 Playwright 预览走查；生产 QA v85 297 状态（17:15 宿主恢复后通过）、
+  v86 301 状态、v87 289 状态均 0 问题 0 pageerror。
+- 部署：每轮推送 main → CI 成功 → 备份 SQLite → 替换容器 → 生产冒烟 → 清理 rollback。stop 停滞：r137 ~4m17s、r139 ~12m35s，
+  其余 2s–2m09s；r137 曾遇 CI 因 anyio 4.17 依赖漂移失败（本地精确复现并钉版本解决）。窗口终态运行时 `ca75328`
+  （`console-redesign-115`，1661 tests），r143 docs-only 部署。
