@@ -2696,3 +2696,10 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_console_usage_logs.py` 状态行两处断言更新；全量 **Ran 1665 tests OK**；`ruff check .`、`node --check`、
   `check_sync.sh`、`ui_sweep.py` 150/150；Playwright 预览走查（`共 76 条记录 · 成功率 88% · 成功 67 · 失败 9 · …`）。
 - 资源版本 `?v=console-redesign-117`。
+
+## 151. 第一百四十六轮（2026-12-30 晚）：生产 QA v88 复扫 r144–r145
+
+- `raw/prod_qa_r105.py` 在 v87 基础上：资源版本断言 `console-redesign-117`；状态行正则加入「成功率 \d+%」；日期输入区新增
+  范围断言（填起始 + 结束日期 → `date_to` 进入 hash / 导出、chip「日期 起 ~ 止 UTC」、时间范围置灰、两个日期输入保持可用；
+  清除后两个输入清空并恢复时间范围；结束早于起始时清空结束输入）。
+- 结果：**293 状态 0 问题 0 pageerror**（生产 revision `84df08a`，`console-redesign-117`）。
