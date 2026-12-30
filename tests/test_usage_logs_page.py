@@ -79,7 +79,7 @@ class UsageLogsPageTests(unittest.TestCase):
         self.assertEqual(
             set(row),
             {"id", "service", "endpoint", "success", "latency_ms", "created_at",
-             "failure_reason", "upstream_status", "token_id", "token_name"},
+             "failure_reason", "upstream_status", "token_id", "key_id", "token_name"},
         )
         self.assertRegex(row["created_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
@@ -221,6 +221,7 @@ class UsageLogsPageTests(unittest.TestCase):
         self.assertEqual(by_key["total"], 2)
         self.assertEqual((by_key["success_count"], by_key["failed_count"]), (1, 1))
         self.assertEqual(by_key["reasons"], [{"reason": "rate_limited", "count": 1}], "reasons scope includes key_id")
+        self.assertEqual({row["key_id"] for row in by_key["rows"]}, {11}, "rows expose api_key_id as key_id")
         combined = self.db.get_usage_logs_page(key_id=11, result="failed")
         self.assertEqual(combined["total"], 1)
         self.assertEqual(self.db.get_usage_logs_page(key_id=999)["total"], 0)
@@ -437,7 +438,7 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             set(payload["rows"][0]),
             {"id", "service", "endpoint", "success", "latency_ms", "created_at",
-             "failure_reason", "upstream_status", "token_id", "token_name"},
+             "failure_reason", "upstream_status", "token_id", "key_id", "token_name"},
         )
         self.assertNotIn("tok-m", response.text, "raw token value must never be returned")
 

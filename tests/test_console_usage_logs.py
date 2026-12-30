@@ -147,7 +147,7 @@ class ConsoleUsageLogsTests(unittest.TestCase):
 apiPayloads.push({hours: 168, total: 3, page: 1, page_size: 50, pages: 1, service: 'tavily', result: 'all', q: '', sort: 'newest', p95_ms: 800,
   rows: [
     {id: 3, service: 'tavily', endpoint: '/api/search', success: false, latency_ms: 880,
-     created_at: '2026-12-28T01:00:00Z', failure_reason: 'rate_limited', upstream_status: 429, token_id: 2, token_name: 'demo-bot'},
+     created_at: '2026-12-28T01:00:00Z', failure_reason: 'rate_limited', upstream_status: 429, token_id: 2, token_name: 'demo-bot', key_id: 7},
     {id: 2, service: 'mysearch', endpoint: 'social/search', success: true, latency_ms: 50,
      created_at: '2026-12-28T00:00:00Z', failure_reason: '', upstream_status: null, token_id: null, token_name: ''},
     {id: 1, service: 'exa', endpoint: '/exa/search', success: true, latency_ms: null,
@@ -178,6 +178,8 @@ assert.ok(html.includes('onclick="toggleUsageLogDetail(3)"') && html.includes('t
 assert.ok(html.includes('id="usage-log-detail-3" hidden'), 'detail rows start hidden');
 assert.ok(html.includes('2026-12-28T01:00:00Z') && html.includes('#3') && html.includes('demo-bot #2'), 'detail shows UTC time, id and token id');
 assert.ok(html.includes('日志 ID') && html.includes('UTC 时间') && html.includes('上游状态'), 'detail exposes extra fields');
+assert.ok(html.includes('API Key') && html.includes('drillUsageLogsScope(\'key\', 7)'), 'detail exposes key drill when key_id exists');
+assert.equal((html.match(/drillUsageLogsScope\('key'/g) || []).length, 1, 'rows without key_id omit the key drill');
 for (const label of ['时间', '服务', '端点', '结果', '耗时', '失败原因', 'Token']) {
   assert.ok(html.includes(`data-label="${label}"`), `label ${label}`);
 }
@@ -258,6 +260,22 @@ loadUsageLogs();
 await flush();
 assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=1&service=social', '24h maps to 1-day export');
 """)
+
+    def test_key_drill_sets_key_scope_and_ignores_invalid_ids(self) -> None:
+        self.run_console(r"""
+apiPayloads.push({hours: 168, total: 1, key_id: 11, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+drillUsageLogsScope('key', 11);
+await flush();
+const request = apiCalls.at(-1)[1];
+assert.ok(request.includes('key_id=11'), request);
+assert.equal(usageLogsState.keyId, 11);
+const scope = elements['usage-logs-scope'].innerHTML;
+assert.ok(scope.includes('Key #11') && scope.includes("clearUsageLogsScope('key')"), scope);
+assert.ok(elements['usage-logs-export'].href.includes('key_id=11'), elements['usage-logs-export'].href);
+drillUsageLogsScope('key', 0);
+drillUsageLogsScope('key', 'abc');
+assert.equal(usageLogsState.keyId, 11, 'invalid key ids are ignored');
+""", functions=FUNCTIONS + ("drillUsageLogsScope",))
 
     def test_mysearch_page_hides_service_filter_and_fixes_scope(self) -> None:
         self.run_console(r"""

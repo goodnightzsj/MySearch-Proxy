@@ -2764,3 +2764,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   关闭恢复工作区）、调用日志行内详情展开 / 收起、工作台概览「本月代理调用」成功 / 失败提示断言。
 - 结果：305 状态，0 pageerror；2 条 issue 均为 390px 下调用日志详情行收起后仍可见（`usage-logs-detail-close`），
   已在 r151 修复（见 §156），待 QA v90 复验。
+
+## 158. 第一百五十三轮（2026-12-31 凌晨）：调用日志行详情展示 API Key 并支持下钻
+
+- `get_recent_usage_logs` 与 `get_usage_logs_page` 行查询补 `u.api_key_id`，行字典新增 `key_id`（与已有
+  `key_id` 过滤、hash、导出参数同名，不含凭证）。
+- 调用日志行内详情新增「API Key」项：有 `key_id` 时渲染为 `#id` 下钻按钮
+  （`drillUsageLogsScope('key', id)`），否则 `—`；`drillUsageLogsScope` 支持 `key` 分支写入
+  `usageLogsState.keyId`（非法 / 非正数忽略），沿用既有 Key 筛选 chip、hash 与导出。
+- 测试：`test_usage_logs_page` 行字段集合加入 `key_id` 并断言按 Key 过滤行返回 `key_id=11`；
+  `test_console_usage_logs` 断言详情 API Key 下钻按钮 / 无 Key 行省略，以及 `key` 下钻写入 scope / 导出并忽略非法 id。
+  资源版本 `console-redesign-123`。

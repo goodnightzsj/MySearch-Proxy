@@ -5876,6 +5876,10 @@ function drillUsageLogsScope(kind, value) {
     const endpoint = String(value || '').trim();
     if (!endpoint) return;
     usageLogsState.endpoint = endpoint;
+  } else if (kind === 'key') {
+    const id = Number(value);
+    if (!Number.isInteger(id) || id <= 0) return;
+    usageLogsState.keyId = id;
   } else if (kind === 'reason') {
     const reason = String(value || '').trim();
     if (!reason) return;
@@ -6226,6 +6230,11 @@ function renderUsageLogs(payload) {
       : '—';
     const upstreamDetail = row.upstream_status !== null && row.upstream_status !== undefined ? `HTTP ${escapeHtml(row.upstream_status)}` : '—';
     const reasonDetail = row.failure_reason ? escapeHtml(row.failure_reason) : '—';
+    const keyIdValue = row.key_id === null || row.key_id === undefined ? null : Number(row.key_id);
+    const hasKey = keyIdValue !== null && Number.isInteger(keyIdValue) && keyIdValue > 0;
+    const keyDetail = hasKey
+      ? `<button type="button" class="usage-logs-cell-link" title="按此 API Key 筛选" onclick="drillUsageLogsScope('key', ${keyIdValue})">#${keyIdValue}</button>`
+      : '—';
     const detailRow = `<tr class="usage-logs-detail-row" id="usage-log-detail-${rowId}" hidden>
       <td colspan="7">
         <div class="usage-logs-detail-grid">
@@ -6238,6 +6247,7 @@ function renderUsageLogs(payload) {
           <div class="usage-logs-detail-item"><span class="label">上游状态</span><span class="value mono">${upstreamDetail}</span></div>
           <div class="usage-logs-detail-item"><span class="label">失败原因</span><span class="value mono">${reasonDetail}</span></div>
           <div class="usage-logs-detail-item"><span class="label">Token</span><span class="value">${tokenDetail}</span></div>
+          <div class="usage-logs-detail-item"><span class="label">API Key</span><span class="value mono">${keyDetail}</span></div>
         </div>
       </td>
     </tr>`;

@@ -1373,7 +1373,7 @@ def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False
     rows = conn.execute(
         "SELECT u.id, u.service, u.endpoint, u.success, u.latency_ms,"
         " strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at,"
-        " u.failure_reason, u.upstream_status, u.token_id, COALESCE(t.name, '') AS token_name"
+        " u.failure_reason, u.upstream_status, u.token_id, u.api_key_id, COALESCE(t.name, '') AS token_name"
         " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id" + where +
         " ORDER BY u.id DESC LIMIT ?",
         params + [limit],
@@ -1420,6 +1420,7 @@ def get_recent_usage_logs(service=None, limit=10, hours=168, exact_service=False
                 "failure_reason": row["failure_reason"] or "",
                 "upstream_status": row["upstream_status"],
                 "token_id": row["token_id"],
+                "key_id": row["api_key_id"],
                 "token_name": row["token_name"],
             }
             for row in rows
@@ -1606,7 +1607,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     rows = conn.execute(
         "SELECT u.id, u.service, u.endpoint, u.success, u.latency_ms,"
         " strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at,"
-        " u.failure_reason, u.upstream_status, u.token_id, COALESCE(t.name, '') AS token_name"
+        " u.failure_reason, u.upstream_status, u.token_id, u.api_key_id, COALESCE(t.name, '') AS token_name"
         " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id" + where + order_by +
         " LIMIT ? OFFSET ?",
         params + [page_size, (page - 1) * page_size],
@@ -1644,6 +1645,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
                 "failure_reason": row["failure_reason"] or "",
                 "upstream_status": row["upstream_status"],
                 "token_id": row["token_id"],
+                "key_id": row["api_key_id"],
                 "token_name": row["token_name"],
             }
             for row in rows
