@@ -6674,11 +6674,20 @@ function renderPoolGlance(service, payload = {}) {
   }
 }
 
+function formatSuccessRate(success, failed) {
+  const total = Number(success || 0) + Number(failed || 0);
+  return total > 0 ? `${Math.round((Number(success || 0) / total) * 100)}%` : '';
+}
+
 function renderTokenSummary(token) {
   const stats = token.stats || {};
+  const todayRate = formatSuccessRate(stats.today_success, stats.today_failed);
+  const monthRate = formatSuccessRate(stats.month_success, stats.month_failed);
+  const todayTotal = fmtNum(Number(stats.today_success || 0) + Number(stats.today_failed || 0));
+  const monthTotal = fmtNum(Number(stats.month_success || 0) + Number(stats.month_failed || 0));
   return `
-    <div class="table-note">今日 ${fmtNum(Number(stats.today_success || 0) + Number(stats.today_failed || 0))}</div>
-    <div class="table-note">本月 ${fmtNum(Number(stats.month_success || 0) + Number(stats.month_failed || 0))}</div>
+    <div class="table-note">今日 ${todayTotal}${todayRate ? ` · 成功率 ${todayRate}` : ''}</div>
+    <div class="table-note">本月 ${monthTotal}${monthRate ? ` · 成功率 ${monthRate}` : ''}</div>
     <div class="table-note muted">小时 ${fmtNum(stats.hour_count || 0)}</div>
   `;
 }
@@ -6984,6 +6993,8 @@ function openTokenDetail(service, tokenId) {
     return;
   }
   const stats = token.stats || {};
+  const todayRate = formatSuccessRate(stats.today_success, stats.today_failed);
+  const monthRate = formatSuccessRate(stats.month_success, stats.month_failed);
   const label = getServiceDisplayLabel(service);
   openDetailDrawer({
     kicker: `${label} Token`,
@@ -6991,8 +7002,8 @@ function openTokenDetail(service, tokenId) {
     subtitle: `ID ${fmtNum(token.id)} · 给客户端分发的统一访问凭证`,
     tone: service === 'mysearch' ? 'info' : 'ok',
     summaryHtml: [
-      drawerMetric('今日成功', fmtNum(stats.today_success || 0), `失败 ${fmtNum(stats.today_failed || 0)}`),
-      drawerMetric('本月成功', fmtNum(stats.month_success || 0), `失败 ${fmtNum(stats.month_failed || 0)}`),
+      drawerMetric('今日成功', fmtNum(stats.today_success || 0), `失败 ${fmtNum(stats.today_failed || 0)}${todayRate ? ` · 成功率 ${todayRate}` : ''}`),
+      drawerMetric('本月成功', fmtNum(stats.month_success || 0), `失败 ${fmtNum(stats.month_failed || 0)}${monthRate ? ` · 成功率 ${monthRate}` : ''}`),
       drawerMetric('小时调用', fmtNum(stats.hour_count || 0), '当前 token 的近一小时请求量'),
     ].join(''),
     bodyHtml: [

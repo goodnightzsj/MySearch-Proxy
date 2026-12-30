@@ -2886,3 +2886,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   同一视图只出现一个清除按钮；无筛选时不显示。
 - 测试：`test_console_diagnostics` 新增 `test_active_filters_offer_clear_action_with_results`；资源版本
   `console-redesign-131`。
+
+## 171. 第一百六十五轮（2026-12-31 凌晨）：Token 列表与详情展示成功率
+
+- 新增 `formatSuccessRate(success, failed)`：无样本返回空串，否则四舍五入百分比；`renderTokenSummary` 在今日 / 本月调用数后
+  追加 `· 成功率 X%`（仅当该周期有样本时），小时行不变；`openTokenDetail` 抽屉「今日成功」「本月成功」指标提示在失败数后
+  追加 `· 成功率 X%`（同样仅在对应周期有样本时）。
+- 测试：新增 `tests/test_console_token_summary.py` 覆盖空样本、部分样本、四舍五入与摘要渲染；资源版本
+  `console-redesign-132`。
