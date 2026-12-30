@@ -41,10 +41,13 @@ const tavilyModeSourceLabel = source => source;
 class ProviderOverviewCardsTests(unittest.TestCase):
     def test_today_and_month_cards_are_action_buttons(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
-        match = re.search(r"^function renderOverview\(", source, re.MULTILINE)
-        self.assertIsNotNone(match)
-        start = match.start()
-        end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+        functions = []
+        for name in ("renderOverview", "formatSuccessRate"):
+            match = re.search(rf"^function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            functions.append(source[start:end])
         scenario = r"""
 renderOverview('exa', {
   overview: {today_count: 3, today_success: 2, today_failed: 1, month_count: 5, month_success: 4, month_failed: 1},
@@ -53,7 +56,7 @@ renderOverview('exa', {
 const exa = elements['overview-exa'].innerHTML;
 assert.ok(exa.includes(`<button type="button" class="stat-box stat-box-primary stat-box-action" onclick="openUsageLogs({ service: 'exa', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志">`), 'exa today card drills into today logs');
 assert.ok(exa.includes(`onclick="openUsageLogs({ service: 'exa', month: utcMonthString() })"`), 'exa month card drills into month logs');
-assert.ok(exa.includes('成功 4 / 失败 1'), 'exa month card hint includes month failures');
+assert.ok(exa.includes('成功 4 / 失败 1 · 成功率 80%'), 'exa month card hint includes month failures');
 assert.ok(exa.includes(`onclick="openUsageLogs({ service: 'exa', date: utcDateString(0), result: 'failed' })" title="查看今日（UTC）失败调用日志"`), 'exa success rate card drills into today failed logs when failures exist');
 assert.equal((exa.match(/stat-box-action/g) || []).length, 3, 'exa today, month and success rate are action cards');
 
@@ -62,6 +65,7 @@ renderOverview('exa', {
   keys_active: 1, keys_total: 1, tokens: [],
 });
 const exaClean = elements['overview-exa'].innerHTML;
+assert.ok(exaClean.includes('成功 2 / 失败 0 · 成功率 100%'), 'exa clean month card hint includes full success rate');
 assert.ok(exaClean.includes(`onclick="openUsageLogs({ service: 'exa', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'exa success rate card falls back to today logs without failures');
 
 renderOverview('firecrawl', {
@@ -71,7 +75,7 @@ renderOverview('firecrawl', {
 const fc = elements['overview-firecrawl'].innerHTML;
 assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'firecrawl today card drills into today logs');
 assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', month: utcMonthString() })" title="查看本月（UTC）代理调用日志"`), 'firecrawl month card drills into month logs');
-assert.ok(fc.includes('成功 8 / 失败 1'), 'firecrawl month card hint includes month failures');
+assert.ok(fc.includes('成功 8 / 失败 1 · 成功率 89%'), 'firecrawl month card hint includes month failures');
 assert.equal((fc.match(/stat-box-action/g) || []).length, 2, 'today and month are the only action cards');
 
 renderOverview('tavily', {
@@ -82,11 +86,11 @@ renderOverview('tavily', {
 const tv = elements['overview-tavily'].innerHTML;
 assert.ok(tv.includes(`onclick="openUsageLogs({ service: 'tavily', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'tavily upstream today card drills into today logs');
 assert.ok(tv.includes(`onclick="openUsageLogs({ service: 'tavily', month: utcMonthString() })" title="查看本月（UTC）代理调用日志"`), 'tavily upstream month card drills into month logs');
-assert.ok(tv.includes('成功 10 / 失败 2'), 'tavily upstream month card hint includes month failures');
+assert.ok(tv.includes('成功 10 / 失败 2 · 成功率 83%'), 'tavily upstream month card hint includes month failures');
 assert.equal((tv.match(/stat-box-action/g) || []).length, 2, 'tavily upstream today and month are action cards');
 assert.ok(!tv.includes('NaN') && !tv.includes('undefined'));
 """
-        script = HARNESS + source[start:end] + "\n" + scenario
+        script = HARNESS + "\n".join(functions) + "\n" + scenario
         result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
 

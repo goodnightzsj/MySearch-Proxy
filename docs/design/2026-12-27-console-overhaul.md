@@ -2911,3 +2911,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   本月调用命令对齐。
 - 测试：`test_console_command_palette` 更新预期 id 列表并断言两条命令的 hint 与 `openUsageLogs` 参数；资源版本
   `console-redesign-134`。
+
+## 174. 第一百六十八轮（2026-12-31 凌晨）：本月调用提示与 Token 抽屉统计补充成功率
+
+- 总览全局摘要「本月调用」提示追加 `· 成功率 X%`（`formatSuccessRate(monthSuccess, monthFailed)`，无样本省略）；
+  Provider 工作台（Exa / Tavily upstream / 默认分支）的「本月代理调用」提示同样在成功 / 失败数后追加成功率。
+- Token 详情抽屉「代理统计」新增「今日成功率」「本月成功率」两张卡片（无样本显示 `—`），与 Key 抽屉的 2×2 统计网格对齐。
+- 测试：`test_console_global_summary` 提取 `formatSuccessRate` 并断言 `成功 23 · 失败 2 · 成功率 92%`；
+  `test_console_provider_overview` 断言 Exa 80% / 100%、Firecrawl 89%、Tavily upstream 83%；
+  `test_console_token_summary` 新增 `test_token_drawer_shows_rate_cards_and_hints`；资源版本 `console-redesign-135`。

@@ -32,7 +32,7 @@ class GlobalSummaryTests(unittest.TestCase):
     def test_summary_aggregates_operational_signals_without_duplicating_hero(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         functions = []
-        for name in ("renderGlobalSummary", "updateDocumentTitleBadge"):
+        for name in ("renderGlobalSummary", "updateDocumentTitleBadge", "formatSuccessRate"):
             match = re.search(rf"^function {re.escape(name)}\(", source, re.MULTILINE)
             self.assertIsNotNone(match, name)
             start = match.start()
@@ -53,7 +53,7 @@ assert.ok(html.includes('<button type="button" class="summary-box summary-box-ac
 assert.ok(html.includes('onclick="openUsageLogs({ service: \'all\', date: utcDateString(0), result: \'failed\' })" title="查看今日（UTC）失败调用日志"'), 'success rate card drills into today failed logs when failures exist');
 assert.ok(html.includes('>90%<'), 'success rate');
 assert.ok(html.includes('>25<'), 'month count');
-assert.ok(html.includes('成功 23 · 失败 2'), 'month split');
+assert.ok(html.includes('成功 23 · 失败 2 · 成功率 92%'), 'month split');
 assert.ok(html.includes('title="查看本月（UTC）调用日志（不含上游后台自己的历史请求总量）"'), 'month card keeps caveat in title');
 assert.ok(html.includes('<button type="button" class="summary-box summary-box-action" onclick="openUsageLogs({ service: \'all\', month: utcMonthString() })" title="查看本月（UTC）调用日志（不含上游后台自己的历史请求总量）">'), 'month count card drills into month logs');
 assert.ok(html.includes('4 <span class="muted">/ 6</span>'), 'schedulable keys');

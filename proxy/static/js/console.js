@@ -4804,6 +4804,7 @@ function renderGlobalSummary(services, social) {
   const monthCount = sum((item) => item.overview?.month_count);
   const monthSuccess = sum((item) => item.overview?.month_success);
   const monthFailed = sum((item) => item.overview?.month_failed);
+  const monthRate = formatSuccessRate(monthSuccess, monthFailed);
   const activeKeys = sum((item) => item.keys_active);
   const totalKeys = sum((item) => item.keys_total);
   const successRate = todayCount ? `${Math.round((todaySuccess / todayCount) * 100)}%` : '暂无';
@@ -4835,7 +4836,7 @@ function renderGlobalSummary(services, social) {
     <button type="button" class="summary-box summary-box-action" onclick="openUsageLogs({ service: 'all', month: utcMonthString() })" title="查看本月（UTC）调用日志（不含上游后台自己的历史请求总量）">
       <div class="label">本月调用</div>
       <div class="value">${fmtNum(monthCount)}</div>
-      <div class="hint">成功 ${fmtNum(monthSuccess)} · 失败 ${fmtNum(monthFailed)}</div>
+      <div class="hint">成功 ${fmtNum(monthSuccess)} · 失败 ${fmtNum(monthFailed)}${monthRate ? ` · 成功率 ${monthRate}` : ''}</div>
     </button>
     <div class="summary-box">
       <div class="label">可调度 Key</div>
@@ -6350,6 +6351,7 @@ function renderOverview(service, payload) {
   renderUsageTrend(service, payload);
   const overview = payload.overview || {};
   const quota = payload.real_quota || {};
+  const monthRate = formatSuccessRate(overview.month_success, overview.month_failed);
   const tavilyUpstream = service === 'tavily' ? getTavilyUpstreamSummary(payload) : null;
 
   if (service === 'exa') {
@@ -6386,7 +6388,7 @@ function renderOverview(service, payload) {
       <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', month: utcMonthString() })" title="查看本月（UTC）代理调用日志">
         <div class="label">本月代理调用</div>
         <div class="value">${fmtNum(overview.month_count || 0)}</div>
-        <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}</div>
+        <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}${monthRate ? ` · 成功率 ${monthRate}` : ''}</div>
       </button>
       <button type="button" class="stat-box stat-box-action" onclick="${successRateOnclick}" title="${todayFailed > 0 ? '查看今日（UTC）失败调用日志' : '查看今日（UTC）代理调用日志'}">
         <div class="label">今日成功率</div>
@@ -6432,7 +6434,7 @@ function renderOverview(service, payload) {
       <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', month: utcMonthString() })" title="查看本月（UTC）代理调用日志">
         <div class="label">本月代理调用</div>
         <div class="value">${fmtNum(overview.month_count || 0)}</div>
-        <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}</div>
+        <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}${monthRate ? ` · 成功率 ${monthRate}` : ''}</div>
       </button>
       <div class="stat-box">
         <div class="label">本地回退 Key</div>
@@ -6486,7 +6488,7 @@ function renderOverview(service, payload) {
     <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', month: utcMonthString() })" title="查看本月（UTC）代理调用日志">
       <div class="label">本月代理调用</div>
       <div class="value">${fmtNum(overview.month_count || 0)}</div>
-      <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}</div>
+      <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}${monthRate ? ` · 成功率 ${monthRate}` : ''}</div>
     </button>
   `;
 }
@@ -7036,6 +7038,8 @@ function openTokenDetail(service, tokenId) {
         <div class="drawer-grid drawer-grid-compact">
           <div class="drawer-inline-card"><span>今日总调用</span><strong>${fmtNum(Number(stats.today_success || 0) + Number(stats.today_failed || 0))}</strong></div>
           <div class="drawer-inline-card"><span>本月总调用</span><strong>${fmtNum(Number(stats.month_success || 0) + Number(stats.month_failed || 0))}</strong></div>
+          <div class="drawer-inline-card"><span>今日成功率</span><strong>${todayRate || '—'}</strong></div>
+          <div class="drawer-inline-card"><span>本月成功率</span><strong>${monthRate || '—'}</strong></div>
         </div>
       `),
     ].join(''),
