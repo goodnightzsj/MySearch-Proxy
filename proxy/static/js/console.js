@@ -1710,8 +1710,11 @@ function renderRequestDiagnostics(payload) {
   const emptyRequests = hasActiveFilters
     ? '<p class="hint">当前筛选暂无记录。<button type="button" class="btn btn-soft btn-sm diagnostics-clear-filters" onclick="resetDiagnosticFilters()">清除筛选</button></p>'
     : '<p class="hint">当前范围暂无记录。</p>';
+  const activeFilterClear = hasActiveFilters && requests.length
+    ? ' <button type="button" class="btn btn-soft btn-sm diagnostics-clear-filters" onclick="resetDiagnosticFilters()">清除筛选</button>'
+    : '';
   return [
-    `<p class="hint">近 ${escapeHtml(fmtNum(payload.hours))} 小时 · 汇总从 ${escapeHtml(payload.since)}（UTC）起。明细最多 ${escapeHtml(fmtNum(payload.limit || 20))} 条；用量仅展示各条已报告值，不估算窗口总额。</p>`,
+    `<p class="hint">近 ${escapeHtml(fmtNum(payload.hours))} 小时 · 汇总从 ${escapeHtml(payload.since)}（UTC）起。明细最多 ${escapeHtml(fmtNum(payload.limit || 20))} 条；用量仅展示各条已报告值，不估算窗口总额。${activeFilterClear}</p>`,
     drawerSection('最近逻辑请求', `<p class="hint">结果与关键字筛选仅影响此列表，汇总和物理尝试按时间范围统计。</p>${requests.length ? requests.map(renderDiagnosticRequest).join('') : emptyRequests}`),
     renderDiagnosticSummary('逻辑请求', payload.logical_requests, '一次 MCP 工具调用计一次；成功包含空结果，降级单列。Provider 筛选保留请求整体耗时。', {outcome: payload.outcome || '', q: payload.q || ''}),
     renderDiagnosticSummary('物理尝试', payload.physical_attempts, '代理每次实际发送计一次，包括重试与回退；仅统计当前 Provider 范围。', {outcome: payload.outcome || '', q: payload.q || ''}),

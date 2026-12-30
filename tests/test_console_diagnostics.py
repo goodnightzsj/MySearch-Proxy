@@ -362,6 +362,21 @@ assert.ok(calls.at(-1)[1].includes('/api/diagnostics?service=firecrawl'), calls.
 assert.ok(!calls.at(-1)[1].includes('outcome=') && !calls.at(-1)[1].includes('q='), calls.at(-1)[1]);
 """)
 
+    def test_active_filters_offer_clear_action_with_results(self) -> None:
+        self.run_console(r"""
+const data = payload();
+data.outcome = 'error';
+data.q = 'rate_limited';
+data.recent_requests = [{request_id: 'request-fixture', tool: 'search', outcome: 'error',
+  started_at: '2026-11-17T00:00:00Z', elapsed_ms: 400, cache_hit: null,
+  diagnostics: {call_count: 1, calls: [], usage: []}, attempts: []}];
+const html = renderRequestDiagnostics(data);
+assert.equal((html.match(/diagnostics-clear-filters/g) || []).length, 1, 'one clear button when filtered results exist');
+assert.ok(html.includes('onclick="resetDiagnosticFilters()"'));
+const plain = renderRequestDiagnostics(payload());
+assert.ok(!plain.includes('diagnostics-clear-filters'), 'no clear button without active filters');
+""")
+
     def test_active_filter_chips_and_limit_hint(self) -> None:
         self.run_console(r"""
 const data = payload();

@@ -2878,3 +2878,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`test_usage_logs_page` 新增 `test_failed_sort_puts_failures_first_newest_first`；`test_console_hash_routing`
   断言解析 / 构建 `sort=failed`；`test_console_usage_logs` 新增 `test_failed_sort_option_round_trips`；资源版本
   `console-redesign-130`。
+
+## 170. 第一百六十四轮（2026-12-31 凌晨）：诊断有结果时的「清除筛选」入口
+
+- `renderRequestDiagnostics`：存在结果 / 关键字筛选且最近逻辑请求非空时，顶部说明行追加「清除筛选」按钮
+  （`diagnostics-clear-filters`，`resetDiagnosticFilters()`）；空结果筛选状态继续由空状态提示按钮承担，
+  同一视图只出现一个清除按钮；无筛选时不显示。
+- 测试：`test_console_diagnostics` 新增 `test_active_filters_offer_clear_action_with_results`；资源版本
+  `console-redesign-131`。
