@@ -6136,6 +6136,15 @@ function renderUsageLogsReasons(reasons) {
   select.value = current;
 }
 
+function toggleUsageLogDetail(id) {
+  const detail = document.getElementById(`usage-log-detail-${id}`);
+  if (!detail) return;
+  const expand = Boolean(detail.hidden);
+  detail.hidden = !expand;
+  const button = document.getElementById(`usage-log-toggle-${id}`);
+  if (button) button.setAttribute('aria-expanded', expand ? 'true' : 'false');
+}
+
 function renderUsageLogs(payload) {
   const body = document.getElementById('usage-logs-body');
   if (!body) return;
@@ -6207,15 +6216,38 @@ function renderUsageLogs(payload) {
     const serviceCell = PAGE_KIND !== 'mysearch' && USAGE_LOGS_SERVICE_VALUES.includes(serviceValue) && serviceValue !== 'all'
       ? `<button type="button" class="usage-logs-cell-link" title="按此服务筛选" onclick="drillUsageLogsScope('service', '${escapeHtml(serviceValue)}')">${serviceLabel}</button>`
       : serviceLabel;
+    const rowId = escapeHtml(String(row.id));
+    const numericId = Number(row.id);
+    const timeButton = `<button type="button" class="usage-logs-cell-link usage-log-time-toggle" id="usage-log-toggle-${rowId}" aria-expanded="false" aria-controls="usage-log-detail-${rowId}" title="展开日志详情" onclick="toggleUsageLogDetail(${Number.isFinite(numericId) ? numericId : 0})">${escapeHtml(formatTime(row.created_at))}<span class="usage-log-caret" aria-hidden="true">▸</span></button>`;
+    const tokenDetail = hasToken
+      ? (row.token_name ? `${escapeHtml(row.token_name)} #${escapeHtml(tokenIdValue)}` : `#${escapeHtml(tokenIdValue)}`)
+      : '—';
+    const upstreamDetail = row.upstream_status !== null && row.upstream_status !== undefined ? `HTTP ${escapeHtml(row.upstream_status)}` : '—';
+    const reasonDetail = row.failure_reason ? escapeHtml(row.failure_reason) : '—';
+    const detailRow = `<tr class="usage-logs-detail-row" id="usage-log-detail-${rowId}" hidden>
+      <td colspan="7">
+        <div class="usage-logs-detail-grid">
+          <div class="usage-logs-detail-item"><span class="label">日志 ID</span><span class="value mono">#${rowId}</span></div>
+          <div class="usage-logs-detail-item"><span class="label">UTC 时间</span><span class="value mono">${escapeHtml(row.created_at || '—')}</span></div>
+          <div class="usage-logs-detail-item"><span class="label">服务</span><span class="value">${serviceLabel}</span></div>
+          <div class="usage-logs-detail-item"><span class="label">端点</span><span class="value mono">${row.endpoint ? escapeHtml(row.endpoint) : '—'}</span></div>
+          <div class="usage-logs-detail-item"><span class="label">结果</span><span class="value">${ok ? '成功' : '失败'}</span></div>
+          <div class="usage-logs-detail-item"><span class="label">耗时</span><span class="value">${latency}</span></div>
+          <div class="usage-logs-detail-item"><span class="label">上游状态</span><span class="value mono">${upstreamDetail}</span></div>
+          <div class="usage-logs-detail-item"><span class="label">失败原因</span><span class="value mono">${reasonDetail}</span></div>
+          <div class="usage-logs-detail-item"><span class="label">Token</span><span class="value">${tokenDetail}</span></div>
+        </div>
+      </td>
+    </tr>`;
     return `<tr class="recent-usage-row usage-logs-row ${ok ? 'is-ok' : 'is-fail'}">
-      <td data-label="时间">${escapeHtml(formatTime(row.created_at))}</td>
+      <td data-label="时间">${timeButton}</td>
       <td data-label="服务">${serviceCell}</td>
       <td data-label="端点" class="mono">${endpoint}</td>
       <td data-label="结果">${resultButton}</td>
       <td data-label="耗时">${latency}${slowBadge}</td>
       <td data-label="失败原因">${reason}${status}</td>
       <td data-label="Token">${token}</td>
-    </tr>`;
+    </tr>${detailRow}`;
   }).join('');
   body.innerHTML = `<div class="recent-usage-table-wrap">
     <table class="recent-usage-table usage-logs-table">

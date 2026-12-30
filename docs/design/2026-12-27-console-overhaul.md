@@ -2716,3 +2716,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 抽屉动作区新增「复制链接」按钮（`copyDiagnosticsLink`），复制当前诊断深链。
 - 详情抽屉 `openDetailDrawer({kind})` 标记抽屉类型，`closeDetailDrawer` 仅在诊断抽屉关闭时清理诊断 hash。
 - 资源版本 `console-redesign-118`；新增/更新诊断与 hash 路由测试；预览冒烟 `/tmp/win3/preview_r147.py` 全通过。
+
+## 153. 第一百四十八轮（2026-12-30 深夜）：调用日志行内详情展开
+
+- 调用日志每行时间单元格改为按钮（`#usage-log-toggle-<id>`，`aria-expanded` / `aria-controls`，带 ▸ 指示），
+  点击通过 `toggleUsageLogDetail(id)` 展开 / 收起紧随其后的详情行（`#usage-log-detail-<id>`，初始 `hidden`）。
+- 详情行（`colspan=7`）展示完整字段：日志 ID、UTC 时间、服务、端点、结果、耗时、上游状态、失败原因、
+  Token（名称 + `#id`）；所有字段转义，缺失显示 `—`。移动端详情行改为块布局、网格单列。
+- 资源版本 `console-redesign-119`；新增 `toggleUsageLogDetail` 行为测试、详情行字段 / 可访问性断言与 CSS 断言。

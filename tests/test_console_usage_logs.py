@@ -116,6 +116,7 @@ FUNCTIONS = (
     "setUsageLogsPage",
     "loadUsageLogs",
     "renderUsageLogs",
+    "toggleUsageLogDetail",
     "renderUsageLogsReasons",
     "resetUsageLogsFilters",
     "parseLogsHash",
@@ -171,6 +172,12 @@ assert.ok(html.includes('880 ms <span class="recent-usage-slow" title="高于窗
 assert.equal((html.match(/class="recent-usage-slow"/g) || []).length, 1, 'only rows strictly above p95 are marked');
 assert.ok(html.includes('demo-bot') && html.includes('#9'), 'token name or id fallback');
 assert.ok(html.includes('T(2026-12-28T01:00:00Z)'));
+assert.equal((html.match(/class="usage-logs-detail-row"/g) || []).length, 3, 'one detail row per log');
+assert.ok(html.includes('id="usage-log-toggle-3"') && html.includes('aria-expanded="false"') && html.includes('aria-controls="usage-log-detail-3"'), 'time cell toggles detail row');
+assert.ok(html.includes('onclick="toggleUsageLogDetail(3)"') && html.includes('title="展开日志详情"'));
+assert.ok(html.includes('id="usage-log-detail-3" hidden'), 'detail rows start hidden');
+assert.ok(html.includes('2026-12-28T01:00:00Z') && html.includes('#3') && html.includes('demo-bot #2'), 'detail shows UTC time, id and token id');
+assert.ok(html.includes('日志 ID') && html.includes('UTC 时间') && html.includes('上游状态'), 'detail exposes extra fields');
 for (const label of ['时间', '服务', '端点', '结果', '耗时', '失败原因', 'Token']) {
   assert.ok(html.includes(`data-label="${label}"`), `label ${label}`);
 }
@@ -182,6 +189,23 @@ assert.equal(elements['usage-logs-next'].disabled, true);
 assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=7&service=tavily');
 assert.equal(statusCalls[statusCalls.length - 1][1], '共 3 条记录 · p95 800 ms。', 'p95 is shown even when counts are absent');
 assert.equal(elements['usage-logs-body'].attrs['aria-busy'], 'false');
+""")
+
+    def test_toggle_usage_log_detail_expands_and_collapses(self) -> None:
+        self.run_console(r"""
+const detail = makeEl('usage-log-detail-3');
+detail.hidden = true;
+const toggle = makeEl('usage-log-toggle-3');
+elements['usage-log-detail-3'] = detail;
+elements['usage-log-toggle-3'] = toggle;
+toggleUsageLogDetail(3);
+assert.equal(detail.hidden, false, 'first click expands');
+assert.equal(toggle.attrs['aria-expanded'], 'true');
+toggleUsageLogDetail(3);
+assert.equal(detail.hidden, true, 'second click collapses');
+assert.equal(toggle.attrs['aria-expanded'], 'false');
+toggleUsageLogDetail(999);
+assert.equal(toggle.attrs['aria-expanded'], 'false', 'missing rows are ignored');
 """)
 
     def test_filters_pagination_and_export_mapping(self) -> None:
@@ -703,7 +727,7 @@ assert.ok(html.includes(`onclick="drillUsageLogsScope('result', 'failed')"`), 'f
 assert.ok(html.includes(`onclick="drillUsageLogsScope('result', 'success')"`), 'success result cell drills into success filter');
 assert.ok(html.includes(`onclick="drillUsageLogsScope('service', 'tavily')"`), 'service cell drills into service filter');
 assert.ok(html.includes(`onclick="drillUsageLogsScope('service', 'social')"`), 'social/search row maps to social scope');
-assert.equal((html.match(/class="usage-logs-cell-link/g) || []).length, 8, 'endpoint/token/reason/result/service cells become buttons');
+assert.equal((html.match(/class="usage-logs-cell-link/g) || []).length, 10, 'time/endpoint/token/reason/result/service cells become buttons');
 assert.ok(!html.includes(`drillUsageLogsScope('token', null)`), 'rows without a token id stay plain text');
 """, functions=FUNCTIONS + ("drillUsageLogsScope",))
 
@@ -943,6 +967,9 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
         css = CSS.read_text(encoding="utf-8")
         self.assertIn(".usage-logs-shell {", css)
         self.assertIn(".usage-logs-cell-link {", css)
+        self.assertIn(".usage-logs-detail-row td {", css)
+        self.assertIn(".usage-logs-detail-grid {", css)
+        self.assertIn(".usage-log-time-toggle[aria-expanded=\"true\"] .usage-log-caret {", css)
         self.assertIn(".usage-logs-search { flex: 1 1 280px; min-width: 260px; }", css)
         self.assertIn(".usage-logs-search-row .btn { flex: 0 0 auto; white-space: nowrap; }", css)
         media_start = css.index("@media (max-width: 720px) {")
@@ -957,6 +984,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
             index += 1
         self.assertIn(".usage-logs-table", css[media_start:index + 1], "mobile logs rules stay inside the 720px block")
         self.assertIn('.usage-logs-table td[data-label="Token"]', css[media_start:index + 1], "mobile logs show token row inside the 720px block")
+        self.assertIn(".usage-logs-table tr.usage-logs-detail-row", css[media_start:index + 1], "mobile detail row rules stay inside the 720px block")
 
 
 if __name__ == "__main__":

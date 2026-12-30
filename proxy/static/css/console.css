@@ -2965,6 +2965,14 @@ body.theme-dark .usage-logs-filters input[type="date"] { color-scheme: dark; }
 }
 .usage-logs-cell-link:hover { color: var(--accent); text-decoration-style: solid; }
 .usage-logs-cell-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.usage-log-time-toggle { display: inline-flex; align-items: center; gap: 4px; }
+.usage-log-caret { font-size: 10px; line-height: 1; transition: transform .15s ease; }
+.usage-log-time-toggle[aria-expanded="true"] .usage-log-caret { transform: rotate(90deg); }
+.usage-logs-detail-row td { padding: 10px 12px 12px; background: color-mix(in srgb, var(--bg-soft) 70%, transparent); }
+.usage-logs-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; }
+.usage-logs-detail-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.usage-logs-detail-item .label { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+.usage-logs-detail-item .value { font-size: 13px; overflow-wrap: anywhere; }
 .usage-logs-empty {
   display: flex;
   flex-direction: column;
@@ -5923,6 +5931,8 @@ body.theme-dark .shortcut-help {
   .usage-logs-table td[data-label="服务"] { grid-column: 1; grid-row: 3; color: var(--muted); font-size: 12px; }
   .usage-logs-table td[data-label="Token"] { display: block; grid-column: 2; grid-row: 3; justify-self: end; text-align: right; color: var(--muted); font-size: 12px; }
   .usage-logs-table td[data-label="失败原因"] { grid-column: 1 / -1; grid-row: 4; }
+  .usage-logs-table tr.usage-logs-detail-row { display: block; padding: 0 12px 10px; background: transparent; }
+  .usage-logs-table tr.usage-logs-detail-row td { display: block; padding: 10px 0 0; background: transparent; }
   .usage-logs-pager .btn { min-height: 44px; }
 
   /* 命令面板：移动端贴近顶部并去掉右侧 hint，避免单行被挤成省略号。 */
