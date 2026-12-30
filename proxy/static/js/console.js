@@ -6300,7 +6300,7 @@ function renderOverview(service, payload) {
       <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', month: utcMonthString() })" title="查看本月（UTC）代理调用日志">
         <div class="label">本月代理调用</div>
         <div class="value">${fmtNum(overview.month_count || 0)}</div>
-        <div class="hint">本月成功 ${fmtNum(overview.month_success || 0)}</div>
+        <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}</div>
       </button>
       <div class="stat-box">
         <div class="label">今日成功率</div>
@@ -6395,7 +6395,7 @@ function renderOverview(service, payload) {
     <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', month: utcMonthString() })" title="查看本月（UTC）代理调用日志">
       <div class="label">本月代理调用</div>
       <div class="value">${fmtNum(overview.month_count || 0)}</div>
-      <div class="hint">成功 ${fmtNum(overview.month_success || 0)}</div>
+      <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}</div>
     </button>
   `;
 }

@@ -87,6 +87,7 @@ class TokenUsageStatsTests(unittest.TestCase):
                 "today_success": 0,
                 "today_failed": 0,
                 "month_success": 0,
+                "month_failed": 0,
                 "hour_count": 0,
                 "today_count": 0,
                 "month_count": 0,
@@ -102,6 +103,13 @@ class TokenUsageStatsTests(unittest.TestCase):
         # mysearch 不做 service 过滤，因此 tavily 记录的 token 也会被计入。
         stats = self.db.get_token_usage_stats(ids, service="mysearch")
         self.assertEqual(stats[ids[0]]["today_count"], 8)
+
+    def test_month_failed_is_reported_by_single_and_batch_stats(self) -> None:
+        ids = self._seed()
+        single = self.db.get_usage_stats(token_id=ids[0], service="tavily")
+        batch = self.db.get_token_usage_stats([ids[0]], service="tavily")[ids[0]]
+        self.assertEqual(single["month_failed"], 3)
+        self.assertEqual(batch["month_failed"], 3)
 
 
 class ApiKeysHotPathIndexTests(unittest.TestCase):

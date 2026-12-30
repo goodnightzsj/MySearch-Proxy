@@ -1321,6 +1321,7 @@ async def build_mysearch_dashboard():
         "today_failed": sum(int((token.get("stats") or {}).get("today_failed") or 0) for token in tokens),
         "month_count": sum(int((token.get("stats") or {}).get("month_count") or 0) for token in tokens),
         "month_success": sum(int((token.get("stats") or {}).get("month_success") or 0) for token in tokens),
+        "month_failed": sum(int((token.get("stats") or {}).get("month_failed") or 0) for token in tokens),
     }
     token_ids = [token["id"] for token in tokens]
     return {

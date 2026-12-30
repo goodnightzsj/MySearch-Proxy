@@ -1172,6 +1172,7 @@ def get_usage_stats(token_id=None, service=None):
             "today_success": count("success = 1 AND created_at >= ?", [today]),
             "today_failed": count("success = 0 AND created_at >= ?", [today]),
             "month_success": count("success = 1 AND created_at >= ?", [month]),
+            "month_failed": count("success = 0 AND created_at >= ?", [month]),
             "hour_count": count("created_at >= ?", [hour_ago]),
             "today_count": count("created_at >= ?", [today]),
             "month_count": count("created_at >= ?", [month]),
@@ -2076,7 +2077,7 @@ def get_token_usage_stats(token_ids, service=None):
         hour_ago = now.replace(minute=0, second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
 
         # CASE 参数按 SQL 文本顺序绑定，位于 WHERE 参数之前。
-        case_params = [today, today, month, hour_ago, today, month]
+        case_params = [today, today, month, month, hour_ago, today, month]
         where_parts = ["token_id IN (" + ",".join("?" * len(ids)) + ")"]
         where_params = list(ids)
         # 与 get_usage_stats 一致：mysearch 不做 service 过滤。
@@ -2089,6 +2090,7 @@ def get_token_usage_stats(token_ids, service=None):
             " SUM(CASE WHEN success = 1 AND created_at >= ? THEN 1 ELSE 0 END) AS today_success,"
             " SUM(CASE WHEN success = 0 AND created_at >= ? THEN 1 ELSE 0 END) AS today_failed,"
             " SUM(CASE WHEN success = 1 AND created_at >= ? THEN 1 ELSE 0 END) AS month_success,"
+            " SUM(CASE WHEN success = 0 AND created_at >= ? THEN 1 ELSE 0 END) AS month_failed,"
             " SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS hour_count,"
             " SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today_count,"
             " SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS month_count"
@@ -2101,6 +2103,7 @@ def get_token_usage_stats(token_ids, service=None):
             "today_success": 0,
             "today_failed": 0,
             "month_success": 0,
+            "month_failed": 0,
             "hour_count": 0,
             "today_count": 0,
             "month_count": 0,
@@ -2111,6 +2114,7 @@ def get_token_usage_stats(token_ids, service=None):
                 "today_success": row["today_success"] or 0,
                 "today_failed": row["today_failed"] or 0,
                 "month_success": row["month_success"] or 0,
+                "month_failed": row["month_failed"] or 0,
                 "hour_count": row["hour_count"] or 0,
                 "today_count": row["today_count"] or 0,
                 "month_count": row["month_count"] or 0,

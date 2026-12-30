@@ -2724,3 +2724,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 详情行（`colspan=7`）展示完整字段：日志 ID、UTC 时间、服务、端点、结果、耗时、上游状态、失败原因、
   Token（名称 + `#id`）；所有字段转义，缺失显示 `—`。移动端详情行改为块布局、网格单列。
 - 资源版本 `console-redesign-119`；新增 `toggleUsageLogDetail` 行为测试、详情行字段 / 可访问性断言与 CSS 断言。
+
+## 154. 第一百四十九轮（2026-12-30 深夜）：`month_failed` 统计修复与本月卡片失败数
+
+- 根因：`get_token_usage_stats` 与 `get_usage_stats` 未返回 `month_failed`，而前端 Token 活跃度、运行摘要「本月 N」、
+  Token 抽屉「本月成功 / 失败」与「本月总调用」都按 `month_success + month_failed` 计算，失败记录被静默漏计
+  （`undefined` 当 0）；`build_mysearch_dashboard` 概览也缺少 `month_failed`。
+- 修复：`get_usage_stats` 补 `month_failed` 计数；`get_token_usage_stats` SQL 增加
+  `SUM(CASE WHEN success = 0 AND created_at >= ? THEN 1 ELSE 0 END) AS month_failed`（同步 CASE 参数顺序、空值字典与行映射）；
+  `build_mysearch_dashboard` 概览聚合 `month_failed`。
+- 前端：Exa 与默认工作台「本月代理调用」提示改为「成功 X / 失败 Y」。
+- 测试：`test_proxy_usage_stats_batch` 新增 `month_failed` 单条 / 批量一致性断言并更新零值字典；
+  `test_console_provider_overview` 断言本月失败提示；预览冒烟 `/tmp/win3/preview_r149.py` 验证概览提示、Token 行
+  「本月 63」与抽屉「本月成功 58 · 失败 5 · 本月总调用 63」。资源版本 `console-redesign-120`。

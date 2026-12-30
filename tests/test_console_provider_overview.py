@@ -47,20 +47,22 @@ class ProviderOverviewCardsTests(unittest.TestCase):
         end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
         scenario = r"""
 renderOverview('exa', {
-  overview: {today_count: 3, today_success: 2, today_failed: 1, month_count: 5, month_success: 4},
+  overview: {today_count: 3, today_success: 2, today_failed: 1, month_count: 5, month_success: 4, month_failed: 1},
   keys_active: 1, keys_total: 2, tokens: [],
 });
 const exa = elements['overview-exa'].innerHTML;
 assert.ok(exa.includes(`<button type="button" class="stat-box stat-box-primary stat-box-action" onclick="openUsageLogs({ service: 'exa', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志">`), 'exa today card drills into today logs');
 assert.ok(exa.includes(`onclick="openUsageLogs({ service: 'exa', month: utcMonthString() })"`), 'exa month card drills into month logs');
+assert.ok(exa.includes('成功 4 / 失败 1'), 'exa month card hint includes month failures');
 
 renderOverview('firecrawl', {
-  overview: {today_count: 2, today_success: 1, today_failed: 1, month_count: 9, month_success: 8},
+  overview: {today_count: 2, today_success: 1, today_failed: 1, month_count: 9, month_success: 8, month_failed: 1},
   keys_active: 1, keys_total: 1, real_quota: {total_limit: 10, total_used: 3, total_remaining: 7},
 });
 const fc = elements['overview-firecrawl'].innerHTML;
 assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'firecrawl today card drills into today logs');
 assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', month: utcMonthString() })" title="查看本月（UTC）代理调用日志"`), 'firecrawl month card drills into month logs');
+assert.ok(fc.includes('成功 8 / 失败 1'), 'firecrawl month card hint includes month failures');
 assert.equal((fc.match(/stat-box-action/g) || []).length, 2, 'today and month are the only action cards');
 
 renderOverview('tavily', {
