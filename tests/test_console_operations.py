@@ -83,7 +83,7 @@ COMMON_FUNCTIONS = (
     "ensureButtonLabel", "resetButtonState", "flashButtonState", "runWithBusyButton",
     "describeConfiguredSecret", "tavilyModeLabel", "tavilyModeSourceLabel", "socialModeLabel",
     "socialAdminVersionLabel", "socialTokenSourceLabel", "setTavilyMode", "setSocialMode",
-    "fmtNum", "escapeHtml", "formatTime", "renderSocialKeySchedule", "renderSocialSettingsMeta",
+    "fmtNum", "escapeHtml", "formatTime", "formatSuccessRate", "renderSocialKeySchedule", "renderSocialSettingsMeta",
     "fillTavilySettingsForm", "fillSocialSettingsForm", "fillSettingsForm",
     "collectTavilySettingsForm", "collectSocialSettingsForm",
 )
@@ -182,6 +182,7 @@ for (const service of ['tavily', 'firecrawl', 'exa']) {
   assert.match(row, /data-label="剩余额度" class="key-quota-cell"/);
   assert.equal((row.match(/<td /g) || []).length, 5);
   assert.match(row, /#7/);
+  assert.ok(row.includes('成功率 <b>87%</b>'), 'key row shows success rate when samples exist');
   assert.doesNotMatch(row, /data-label="历史证据"/);
   renderKeys(service, [{...key, blocked_operations: {contents: {reason: 'team_blocked'}}, available_operations: ['search']}]);
   assert.match(node(`keys-body-${service}`).innerHTML, /恢复端点/);
@@ -215,6 +216,24 @@ for (const mode of ['local', 'upstream']) {
   assert.match(inactive, /已保存，当前未启用/);
   assert.doesNotMatch(inactive, /<button/);
 }
+""")
+
+    def test_key_usage_summary_rate_and_drawer_metric_hint(self) -> None:
+        self.run_console(("getKeyAvailability", "formatDisabledDetail", "renderKeyUsageSummary", "renderKeyHealthEvidence", "renderKeyQuota", "renderAccountQuota", "quotaBar",
+                          "drawerMetric", "drawerSection", "renderDrawerActionGroup", "openKeyDetail"), r"""
+const html = renderKeyUsageSummary({total_used: 115, total_failed: 17, last_used_at: '2026-11-20T21:55:09Z'});
+assert.ok(html.includes('成功率 <b>87%</b>'), html);
+const empty = renderKeyUsageSummary({});
+assert.ok(!empty.includes('成功率'), empty);
+const key = {id: 9, key_masked: 'fc-demo***41f3', email: 'synthetic@example.invalid', active: 1, total_used: 58, total_failed: 5};
+global.getServicePayload = () => ({keys: [key]});
+global.getServiceDisplayLabel = () => 'Firecrawl';
+let drawer;
+global.openDetailDrawer = value => { drawer = value; };
+global.loadTokenRecentCalls = () => {};
+openKeyDetail('firecrawl', 9);
+assert.ok(drawer.summaryHtml.includes('失败 5 · 成功率 92%'), drawer.summaryHtml);
+assert.ok(drawer.bodyHtml.includes('<span>成功率</span><strong>92%</strong>'), drawer.bodyHtml);
 """)
 
     def test_quota_unknown_zero_and_stale_are_distinct(self) -> None:

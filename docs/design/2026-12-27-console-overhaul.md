@@ -2894,3 +2894,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   追加 `· 成功率 X%`（同样仅在对应周期有样本时）。
 - 测试：新增 `tests/test_console_token_summary.py` 覆盖空样本、部分样本、四舍五入与摘要渲染；资源版本
   `console-redesign-132`。
+
+## 172. 第一百六十六轮（2026-12-31 凌晨）：API Key 列表与详情展示成功率
+
+- `renderKeyUsageSummary` 复用 `formatSuccessRate(key.total_used, key.total_failed)`，在成功 / 失败计数旁追加
+  「成功率 X%」（无样本不显示）；`openKeyDetail` 的「成功调用」指标提示追加 `· 成功率 X%`，「代理统计」网格新增
+  「成功率」卡片（无样本显示 `—`，网格凑成 2×2）。
+- 测试：`test_console_operations` 新增 `test_key_usage_summary_rate_and_drawer_metric_hint` 并断言 Key 行成功率；
+  `COMMON_FUNCTIONS` 纳入 `formatSuccessRate`；资源版本 `console-redesign-133`。

@@ -6714,8 +6714,9 @@ function renderKeyQuotaSummary(key) {
 }
 
 function renderKeyUsageSummary(key) {
+  const rate = formatSuccessRate(key.total_used, key.total_failed);
   return `
-    <div class="key-call-counts"><span>成功 <b>${fmtNum(key.total_used || 0)}</b></span><span class="muted">失败 <b>${fmtNum(key.total_failed || 0)}</b></span></div>
+    <div class="key-call-counts"><span>成功 <b>${fmtNum(key.total_used || 0)}</b></span><span class="muted">失败 <b>${fmtNum(key.total_failed || 0)}</b></span>${rate ? `<span class="muted">成功率 <b>${rate}</b></span>` : ''}</div>
     <div class="key-row-meta">${key.last_used_at ? `最近 ${escapeHtml(formatTime(key.last_used_at))}` : '尚无调用时间'}</div>
   `;
 }
@@ -7113,6 +7114,7 @@ function openKeyDetail(service, keyId) {
   }
   const availability = getKeyAvailability(key);
   const disabledDetail = formatDisabledDetail(key);
+  const keyRate = formatSuccessRate(key.total_used, key.total_failed);
   const label = getServiceDisplayLabel(service);
   openDetailDrawer({
     kicker: `${label} Key`,
@@ -7121,7 +7123,7 @@ function openKeyDetail(service, keyId) {
     tone: availability.schedulable && !availability.restricted ? 'ok' : 'danger',
     summaryHtml: [
       drawerMetric('Key 状态', availability.label, availability.detail),
-      drawerMetric('成功调用', fmtNum(key.total_used || 0), `失败 ${fmtNum(key.total_failed || 0)}`),
+      drawerMetric('成功调用', fmtNum(key.total_used || 0), `失败 ${fmtNum(key.total_failed || 0)}${keyRate ? ` · 成功率 ${keyRate}` : ''}`),
       drawerMetric('最近使用', formatTime(key.last_used_at), key.usage_sync_error ? '存在同步异常' : '统计正常'),
     ].join(''),
     bodyHtml: [
@@ -7135,6 +7137,7 @@ function openKeyDetail(service, keyId) {
         <div class="drawer-grid drawer-grid-compact">
           <div class="drawer-inline-card"><span>成功</span><strong>${fmtNum(key.total_used || 0)}</strong></div>
           <div class="drawer-inline-card"><span>失败</span><strong>${fmtNum(key.total_failed || 0)}</strong></div>
+          <div class="drawer-inline-card"><span>成功率</span><strong>${keyRate || '—'}</strong></div>
           <div class="drawer-inline-card"><span>最近使用</span><strong>${escapeHtml(formatTime(key.last_used_at))}</strong></div>
         </div>
         ${key.usage_sync_error ? `<div class="table-note danger" style="margin-top: 10px;">同步异常：${escapeHtml(key.usage_sync_error)}</div>` : ''}
