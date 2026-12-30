@@ -2791,6 +2791,17 @@ def _usage_logs_hour_filter(value: str) -> str:
     return hour_filter
 
 
+def _usage_logs_month_filter(value: str) -> str:
+    """校验调用日志 / 导出的 month 参数（UTC 自然月 YYYY-MM），非法返回 400。"""
+    month_filter = (value or "").strip()
+    if month_filter:
+        try:
+            datetime.strptime(month_filter, "%Y-%m")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="unsupported month")
+    return month_filter
+
+
 @app.get("/api/usage/export.csv")
 async def export_usage_csv(
     days: int = USAGE_EXPORT_DAYS_DEFAULT,
@@ -2802,11 +2813,12 @@ async def export_usage_csv(
     endpoint: str = "",
     date: str = "",
     hour: str = "",
+    month: str = "",
     key_id: int | None = None,
     min_ms: int | None = None,
     _=Depends(verify_admin),
 ):
-    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint / date / hour / key_id / min_ms 与调用日志同口径。"""
+    """导出 usage_logs 明细 CSV（不含凭证与请求内容），供离线对账与报表使用；result / q / reason / token_id / endpoint / date / hour / month / key_id / min_ms 与调用日志同口径。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
@@ -2815,6 +2827,7 @@ async def export_usage_csv(
         raise HTTPException(status_code=400, detail="unsupported result")
     date_filter = _usage_logs_date_filter(date)
     hour_filter = _usage_logs_hour_filter(hour)
+    month_filter = _usage_logs_month_filter(month)
     if min_ms is not None and min_ms < 0:
         raise HTTPException(status_code=400, detail="unsupported min_ms")
     min_ms_filter = min_ms if min_ms and min_ms > 0 else None
@@ -2831,6 +2844,7 @@ async def export_usage_csv(
         key_id=key_id,
         hour=hour_filter or None,
         min_ms=min_ms_filter,
+        month=month_filter or None,
     )
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -2845,7 +2859,7 @@ async def export_usage_csv(
             row["upstream_status"], row["token_id"], _csv_cell(row["token_name"]),
         ])
     scope = normalized or "all"
-    suffix = hour_filter.replace("T", "-") if hour_filter else (date_filter if date_filter else f"{export['days']}d")
+    suffix = hour_filter.replace("T", "-") if hour_filter else (date_filter if date_filter else (month_filter if month_filter else f"{export['days']}d"))
     filename = f"mysearch-usage-{scope}-{suffix}-{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
     return Response(
         content="﻿" + buffer.getvalue(),
@@ -2874,11 +2888,12 @@ async def usage_logs_page(
     reason: str = "",
     date: str = "",
     hour: str = "",
+    month: str = "",
     key_id: int | None = None,
     min_ms: int | None = None,
     _=Depends(verify_admin),
 ):
-    """分页浏览 usage_logs 明细（控制台「调用日志」）；service / date / hour / key_id / min_ms 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
+    """分页浏览 usage_logs 明细（控制台「调用日志」）；service / date / hour / month / key_id / min_ms 过滤与 CSV 导出同口径，不含凭证与请求内容。"""
     normalized = (service or "").strip().lower()
     if normalized not in USAGE_EXPORT_SERVICES:
         raise HTTPException(status_code=400, detail="unsupported service")
@@ -2892,6 +2907,7 @@ async def usage_logs_page(
     reason_filter = (reason or "").strip()
     date_filter = _usage_logs_date_filter(date)
     hour_filter = _usage_logs_hour_filter(hour)
+    month_filter = _usage_logs_month_filter(month)
     if min_ms is not None and min_ms < 0:
         raise HTTPException(status_code=400, detail="unsupported min_ms")
     min_ms_filter = min_ms if min_ms and min_ms > 0 else None
@@ -2910,6 +2926,7 @@ async def usage_logs_page(
         key_id=key_id,
         hour=hour_filter or None,
         min_ms=min_ms_filter,
+        month=month_filter or None,
     )
     payload.update({
         "service": normalized or "all",
@@ -2921,6 +2938,7 @@ async def usage_logs_page(
         "reason": reason_filter,
         "date": date_filter,
         "hour": hour_filter,
+        "month": month_filter,
         "key_id": key_id,
         "min_ms": min_ms_filter or 0,
     })

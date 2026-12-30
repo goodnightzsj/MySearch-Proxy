@@ -1443,7 +1443,7 @@ def _usage_logs_like_pattern(value):
 
 
 def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newest", page=1, page_size=50,
-                        token_id=None, endpoint=None, reason=None, date=None, key_id=None, hour=None, min_ms=None):
+                        token_id=None, endpoint=None, reason=None, date=None, key_id=None, hour=None, min_ms=None, month=None):
     """分页浏览 usage_logs 明细（控制台「调用日志」），按时间倒序或耗时倒序。
 
     过滤语义与 export_usage_logs 对齐：service=None/""/"all" 不过滤；"social" 取
@@ -1460,8 +1460,10 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     ValueError）；reasons 范围同步限定在该日。hour 为 "YYYY-MM-DDTHH"（UTC 小时）时按该小时
     [HH:00, HH+1:00) 过滤并覆盖 hours / date（非法格式抛 ValueError）；reasons 范围同步限定在该小时。
     key_id 精确过滤某个 API Key（usage_logs.api_key_id），与 token_id / endpoint 一样计入 reasons 范围。
+    month 为 "YYYY-MM"（UTC 自然月）时按该月 [月初 00:00, 次月月初 00:00) 过滤并覆盖 hours，优先级低于 hour / date
+    （非法格式抛 ValueError）；reasons 范围同步限定在该月。
     min_ms 为耗时下限（毫秒）：>0 时只保留 latency_ms >= min_ms 的记录（无耗时记录被排除），并计入 reasons 范围。
-    返回 {"hours", "date", "hour", "min_ms", "total", "success_count", "failed_count", "page", "page_size", "pages", "rows",
+    返回 {"hours", "date", "hour", "month", "min_ms", "total", "success_count", "failed_count", "page", "page_size", "pages", "rows",
     "p50_ms", "p95_ms", "reasons"}；page 越界会被夹到 [1, pages]，pages 至少为 1；rows 字段与
     get_recent_usage_logs 相同，不含凭证与请求内容；success_count / failed_count 与 p50_ms / p95_ms 均按
     当前过滤条件下全部记录（不受分页截断）统计，无耗时数据时 p50_ms / p95_ms 为 None。
@@ -1482,17 +1484,26 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         raise ValueError(f"unsupported sort: {sort}")
     date_filter = str(date or "").strip()
     hour_filter = str(hour or "").strip()
+    month_filter = str(month or "").strip()
     date_end = None
     hour_end = None
+    month_end = None
     if hour_filter:
         hour_start = datetime.strptime(hour_filter, "%Y-%m-%dT%H")
         since = hour_start.strftime("%Y-%m-%d %H:%M:%S")
         hour_end = (hour_start + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
         date_filter = ""
+        month_filter = ""
     elif date_filter:
         day = datetime.strptime(date_filter, "%Y-%m-%d").date()
         since = day.strftime("%Y-%m-%d 00:00:00")
         date_end = (day + timedelta(days=1)).strftime("%Y-%m-%d 00:00:00")
+        month_filter = ""
+    elif month_filter:
+        month_start = datetime.strptime(month_filter, "%Y-%m")
+        since = month_start.strftime("%Y-%m-%d %H:%M:%S")
+        next_month = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        month_end = next_month.strftime("%Y-%m-%d %H:%M:%S")
     else:
         since = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
     conn = get_conn()
@@ -1513,6 +1524,9 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     if hour_end:
         where_sql += " AND u.created_at < ?"
         params.append(hour_end)
+    if month_end:
+        where_sql += " AND u.created_at < ?"
+        params.append(month_end)
     filters = [where_sql]
     scope_filters = [where_sql]
     scope_params = list(params)
@@ -1595,6 +1609,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         "hours": hours,
         "date": date_filter,
         "hour": hour_filter,
+        "month": month_filter,
         "min_ms": min_ms_filter or 0,
         "total": total,
         "success_count": success_count,
@@ -1855,7 +1870,7 @@ def get_token_breakdown(hours=168, limit=5, token_ids=None):
     }
 
 
-def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, reason=None, token_id=None, endpoint=None, date=None, key_id=None, hour=None, min_ms=None):
+def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, reason=None, token_id=None, endpoint=None, date=None, key_id=None, hour=None, min_ms=None, month=None):
     """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
 
     只返回对账需要的字段，不含任何凭证、请求内容或上游响应；token 只带名称。
@@ -1869,7 +1884,8 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     只导出该日并覆盖 days 窗口（非法格式抛 ValueError）；hour 为 "YYYY-MM-DDTHH"（UTC 小时）时
     只导出该小时并覆盖 days / date（非法格式抛 ValueError）。key_id 精确过滤某个 API Key
     （usage_logs.api_key_id）。min_ms 为耗时下限（毫秒）：>0 时只导出 latency_ms >= min_ms 的记录。
-    返回 {"days", "date", "hour", "min_ms", "since", "rows": [...]}，最多 limit 行。
+    month 为 "YYYY-MM"（UTC 自然月）时只导出该月并覆盖 days，优先级低于 hour / date（非法格式抛 ValueError）。
+    返回 {"days", "date", "hour", "month", "min_ms", "since", "rows": [...]}，最多 limit 行。
     """
     days = max(1, min(int(days), 90))
     limit = max(1, min(int(limit), 100000))
@@ -1878,16 +1894,24 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
         raise ValueError(f"unsupported result: {result}")
     date_filter = str(date or "").strip()
     hour_filter = str(hour or "").strip()
+    month_filter = str(month or "").strip()
     date_end = None
     if hour_filter:
         hour_start = datetime.strptime(hour_filter, "%Y-%m-%dT%H")
         start = hour_start.strftime("%Y-%m-%d %H:%M:%S")
         date_end = (hour_start + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
         date_filter = ""
+        month_filter = ""
     elif date_filter:
         day = datetime.strptime(date_filter, "%Y-%m-%d").date()
         start = day.strftime("%Y-%m-%d")
         date_end = (day + timedelta(days=1)).strftime("%Y-%m-%d")
+        month_filter = ""
+    elif month_filter:
+        month_start = datetime.strptime(month_filter, "%Y-%m")
+        start = month_start.strftime("%Y-%m-%d %H:%M:%S")
+        next_month = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        date_end = next_month.strftime("%Y-%m-%d %H:%M:%S")
     else:
         start = (datetime.now(timezone.utc).date() - timedelta(days=days - 1)).strftime("%Y-%m-%d")
     filters = ["u.created_at >= ?"]
@@ -1946,6 +1970,7 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
         "days": days,
         "date": date_filter,
         "hour": hour_filter,
+        "month": month_filter,
         "min_ms": min_ms_filter or 0,
         "since": start,
         "rows": [

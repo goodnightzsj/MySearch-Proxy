@@ -29,7 +29,7 @@ const USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const USAGE_LOGS_MIN_MS_OPTIONS = [0, 500, 1000, 3000, 10000];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '', minMs: 0 };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '', month: '', minMs: 0 };
 let usageLogsGeneration = 0;
 let latestServices = {};
 let latestMySearch = {};
@@ -408,6 +408,65 @@ assert.equal(usageLogsState.hour, '');
 assert.equal(elements['usage-logs-date'].disabled, false, 'date mode keeps the date input enabled');
 """)
 
+    def test_month_scope_chip_query_hash_and_export(self) -> None:
+        self.run_console(r"""
+globalThis.window = {
+  location: {hash: ''},
+  history: {replaceState: (state, title, url) => { window.location.hash = url; }},
+};
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.isShellVisible = id => id === 'usage-logs' && !elements['usage-logs'].classList.contains('hidden');
+apiPayloads.push({hours: 168, total: 1, month: '2026-12', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'all', month: '2026-12' });
+await flush();
+assert.equal(usageLogsState.month, '2026-12');
+assert.equal(usageLogsState.date, '');
+assert.equal(usageLogsState.hour, '');
+assert.ok(apiCalls.at(-1)[1].includes('month=2026-12'), apiCalls.at(-1)[1]);
+const scope = elements['usage-logs-scope'].innerHTML;
+assert.ok(scope.includes('月份 2026-12 UTC'), scope);
+assert.ok(scope.includes("clearUsageLogsScope('month')"), scope);
+assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), false, 'month chip keeps scope visible');
+assert.equal(elements['usage-logs-hours'].disabled, true, 'month filter disables the hours select');
+assert.ok(elements['usage-logs-hours'].title.includes('移除月份'), 'disabled hours select explains month');
+assert.equal(elements['usage-logs-date'].disabled, true, 'month filter disables the date input');
+assert.ok(elements['usage-logs-date'].title.includes('移除月份'));
+assert.ok(elements['usage-logs-export'].href.includes('month=2026-12'), elements['usage-logs-export'].href);
+assert.ok(window.location.hash.includes('month=2026-12'), window.location.hash);
+
+apiPayloads.push({hours: 168, total: 1, month: '', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+clearUsageLogsScope('month');
+await flush();
+assert.equal(usageLogsState.month, '');
+assert.ok(!apiCalls.at(-1)[1].includes('month='), apiCalls.at(-1)[1]);
+assert.equal(elements['usage-logs-hours'].disabled, false, 'clearing month re-enables hours select');
+assert.equal(elements['usage-logs-date'].disabled, false, 'clearing month re-enables date input');
+assert.equal(elements['usage-logs-scope'].classList.contains('hidden'), true, 'month chip removal hides empty scope');
+
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'all', month: '2026-13' });
+await flush();
+assert.equal(usageLogsState.month, '', 'invalid month is ignored');
+assert.ok(!apiCalls.at(-1)[1].includes('month='), apiCalls.at(-1)[1]);
+
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'all', month: '2026-1' });
+await flush();
+assert.equal(usageLogsState.month, '', 'non-padded month is ignored');
+
+apiPayloads.push({hours: 168, total: 0, date: '2026-12-28', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'all', month: '2026-12', date: '2026-12-28' });
+await flush();
+assert.equal(usageLogsState.date, '2026-12-28');
+assert.equal(usageLogsState.month, '', 'date overrides month');
+
+apiPayloads.push({hours: 168, total: 0, hour: '2026-12-29T14', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'all', month: '2026-12', hour: '2026-12-29T14' });
+await flush();
+assert.equal(usageLogsState.hour, '2026-12-29T14');
+assert.equal(usageLogsState.month, '', 'hour overrides month');
+""")
+
     def test_min_ms_filter_query_hash_and_export(self) -> None:
         self.run_console(r"""
 globalThis.window = {
@@ -661,7 +720,7 @@ resetUsageLogsFilters();
 await flush();
 const query = apiCalls[apiCalls.length - 1][1];
 assert.equal(query, '/api/usage/logs?hours=168&service=tavily&result=all&sort=newest&page=1&page_size=50', 'reset restores defaults and clears q/token/endpoint');
-assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '', minMs: 0 });
+assert.deepEqual(usageLogsState, { hours: 168, service: 'tavily', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '', month: '', minMs: 0 });
 assert.equal(elements['usage-logs-hours'].value, '168');
 assert.equal(elements['usage-logs-service'].value, 'tavily');
 assert.equal(elements['usage-logs-result'].value, 'all');

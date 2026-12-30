@@ -216,6 +216,11 @@ assert.deepEqual(parseLogsHash('#/logs?hour=2026-12-29T14&date=2026-12-28'), {ho
 assert.deepEqual(parseLogsHash('#/logs?hour=2026-12-29T25'), {});
 assert.deepEqual(parseLogsHash('#/logs?hour=2026-02-31T10'), {});
 assert.deepEqual(parseLogsHash('#/logs?hour=bad'), {});
+assert.deepEqual(parseLogsHash('#/logs?month=2026-12'), {month: '2026-12'});
+assert.deepEqual(parseLogsHash('#/logs?month=2026-12&date=2026-12-28'), {date: '2026-12-28'});
+assert.deepEqual(parseLogsHash('#/logs?month=2026-12&hour=2026-12-29T14'), {hour: '2026-12-29T14'});
+assert.deepEqual(parseLogsHash('#/logs?month=2026-13'), {});
+assert.deepEqual(parseLogsHash('#/logs?month=2026-1'), {});
 assert.deepEqual(parseLogsHash('#/logs?min_ms=1000'), {minMs: 1000});
 assert.deepEqual(parseLogsHash('#/logs?min_ms=1000&result=failed'), {minMs: 1000, result: 'failed'});
 assert.deepEqual(parseLogsHash('#/logs?min_ms=123'), {});
@@ -229,6 +234,8 @@ globalThis.globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'failed', reason: 'rate_limited', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=failed&reason=rate_limited');
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, tokenId: null, endpoint: '', month: '2026-12'};
+assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&month=2026-12');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 100, tokenId: null, endpoint: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&page_size=100');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, endpoint: ''};

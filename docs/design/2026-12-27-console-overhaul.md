@@ -2601,3 +2601,19 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   onclick / title 与无失败时不带 `result: 'failed'` 断言；全量 **Ran 1656 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、
   `ui_sweep.py` 150/150；Playwright 预览走查（摘要 `平均 13 次/日`；两张按钮卡片点击打开今日日期日志，成功率卡片在有失败时带 failed）。
 - 资源版本 `?v=console-redesign-112`。
+
+## 143. 第一百三十九轮（2026-12-30 傍晚）：调用日志月份筛选（`month=`）与本月卡片下钻
+
+- 后端：`get_usage_logs_page` / `export_usage_logs` 新增 `month=YYYY-MM`（UTC 自然月 `[月初 00:00, 次月月初 00:00)`，覆盖
+  hours / days，优先级 hour > date > month，非法格式抛 ValueError；reasons 范围同步限定；返回 `month` 字段）。
+  `/api/usage/logs` 与 `/api/usage/export.csv` 新增 `month`（`_usage_logs_month_filter` 非法 400 `unsupported month`；导出文件名
+  `mysearch-usage-<scope>-YYYY-MM-<today>.csv`）。
+- 前端：`utcMonthString()`；`usageLogsState.month`；`openUsageLogs({ month })` 校验 `YYYY-MM` 且 hour/date 优先；
+  hash / query / 导出链接带 `month=`；「月份 YYYY-MM UTC」可移除 chip（`clearUsageLogsScope('month')`），月份筛选时时间范围与
+  日期输入均置灰并说明原因；重置清空 month；命令面板新增 `action-usage-logs-month`「打开本月调用日志」；总览「本月调用」
+  与 Exa / 默认 provider 概览「本月代理调用」卡片改为按钮（`summary-box-action` / `stat-box-action`）下钻本月日志。
+- 测试：`tests/test_usage_logs_page.py` 新增 DB 月边界与优先级测试、端点 `month=` / 400 测试；`tests/test_usage_export.py`
+  新增导出月测试与端点断言；`tests/test_console_usage_logs.py` 新增 `test_month_scope_chip_query_hash_and_export`；hash 路由、
+  全局摘要测试补 month 断言；全量 **Ran 1660 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
+  Playwright 预览走查（总览 / Tavily 本月卡片、月份 chip 与置灰、清除恢复、命令面板、`#/logs?month=` 深链）。
+- 资源版本 `?v=console-redesign-113`。

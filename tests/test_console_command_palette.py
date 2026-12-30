@@ -92,6 +92,7 @@ FUNCTIONS = (
     "autoRefreshIntervalLabel",
     "getServiceDisplayLabel",
     "utcDateString",
+    "utcMonthString",
     "getCommandPaletteItems",
     "getRecentPaletteIds",
     "rememberPaletteItem",

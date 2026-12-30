@@ -385,6 +385,10 @@ function utcDateString(offsetDays = 0) {
   return new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
 }
 
+function utcMonthString() {
+  return utcDateString(0).slice(0, 7);
+}
+
 function getCommandPaletteItems() {
   const items = [];
   if (PAGE_KIND === 'console') {
@@ -544,6 +548,14 @@ function getCommandPaletteItems() {
     hint: `UTC ${utcDateString(0)}`,
     keywords: 'failed today 今日 今天 失败 错误 日志 调用日志',
     run: () => openUsageLogs({ date: utcDateString(0), result: 'failed' }),
+  });
+  items.push({
+    id: 'action-usage-logs-month',
+    group: '动作',
+    label: '打开本月调用日志',
+    hint: `UTC ${utcMonthString()}`,
+    keywords: 'logs month 本月 月度 日志 调用日志',
+    run: () => openUsageLogs({ month: utcMonthString() }),
   });
   items.push({
     id: 'action-settings',
@@ -921,7 +933,13 @@ function parseLogsHash(hash) {
   } else {
     const date = (params.get('date') || '').trim();
     const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
-    if (parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date) options.date = date;
+    if (parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date) {
+      options.date = date;
+    } else {
+      const month = (params.get('month') || '').trim();
+      const parsedMonth = /^\d{4}-\d{2}$/.test(month) ? new Date(`${month}-01T00:00:00Z`) : null;
+      if (parsedMonth && !Number.isNaN(parsedMonth.getTime()) && parsedMonth.toISOString().slice(0, 7) === month) options.month = month;
+    }
   }
   return options;
 }
@@ -947,6 +965,7 @@ function buildLogsHash() {
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   if (usageLogsState.date) params.set('date', usageLogsState.date);
   if (usageLogsState.hour) params.set('hour', usageLogsState.hour);
+  if (usageLogsState.month) params.set('month', usageLogsState.month);
   if (usageLogsState.minMs > 0) params.set('min_ms', String(usageLogsState.minMs));
   return `#/logs?${params.toString()}`;
 }
@@ -4664,11 +4683,11 @@ function renderGlobalSummary(services, social) {
       <div class="value">${successRate}</div>
       <div class="hint">来自本地 usage_logs 聚合</div>
     </button>
-    <div class="summary-box">
+    <button type="button" class="summary-box summary-box-action" onclick="openUsageLogs({ service: 'all', month: utcMonthString() })" title="查看本月（UTC）调用日志">
       <div class="label">本月调用</div>
       <div class="value">${fmtNum(monthCount)}</div>
       <div class="hint">不含上游后台自己的历史请求总量</div>
-    </div>
+    </button>
     <div class="summary-box">
       <div class="label">可调度 Key</div>
       <div class="value">${fmtNum(activeKeys)} <span class="muted">/ ${fmtNum(totalKeys)}</span></div>
@@ -5637,7 +5656,7 @@ const USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const USAGE_LOGS_MIN_MS_OPTIONS = [0, 500, 1000, 3000, 10000];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
-let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '', minMs: 0 };
+let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', hour: '', month: '', minMs: 0 };
 let usageLogsGeneration = 0;
 
 function usageLogsDefaultService() {
@@ -5689,19 +5708,26 @@ function renderUsageLogsScope() {
   if (usageLogsState.hour) {
     chips.push(`<span class="usage-logs-scope-chip"><span class="mono">小时 ${escapeHtml(usageLogsState.hour)} UTC</span><button type="button" class="usage-logs-scope-remove" aria-label="移除小时过滤" onclick="clearUsageLogsScope('hour')">×</button></span>`);
   }
+  if (usageLogsState.month) {
+    chips.push(`<span class="usage-logs-scope-chip"><span class="mono">月份 ${escapeHtml(usageLogsState.month)} UTC</span><button type="button" class="usage-logs-scope-remove" aria-label="移除月份过滤" onclick="clearUsageLogsScope('month')">×</button></span>`);
+  }
   container.innerHTML = chips.join('');
   container.classList.toggle('hidden', chips.length === 0);
   const hoursSelect = document.getElementById('usage-logs-hours');
   if (hoursSelect) {
-    hoursSelect.disabled = Boolean(usageLogsState.date || usageLogsState.hour);
+    hoursSelect.disabled = Boolean(usageLogsState.date || usageLogsState.hour || usageLogsState.month);
     hoursSelect.title = usageLogsState.hour
       ? '已按小时筛选，移除小时后恢复时间范围'
-      : (usageLogsState.date ? '已按日期筛选，移除日期后恢复时间范围' : '');
+      : (usageLogsState.date
+        ? '已按日期筛选，移除日期后恢复时间范围'
+        : (usageLogsState.month ? '已按月份筛选，移除月份后恢复时间范围' : ''));
   }
   const dateInput = document.getElementById('usage-logs-date');
   if (dateInput) {
-    dateInput.disabled = Boolean(usageLogsState.hour);
-    dateInput.title = usageLogsState.hour ? '已按小时筛选，移除小时后可改选日期' : '';
+    dateInput.disabled = Boolean(usageLogsState.hour || usageLogsState.month);
+    dateInput.title = usageLogsState.hour
+      ? '已按小时筛选，移除小时后可改选日期'
+      : (usageLogsState.month ? '已按月份筛选，移除月份后可改选日期' : '');
   }
 }
 
@@ -5715,6 +5741,7 @@ function clearUsageLogsScope(kind) {
     if (dateInput) dateInput.value = '';
   }
   if (kind === 'hour') usageLogsState.hour = '';
+  if (kind === 'month') usageLogsState.month = '';
   usageLogsState.page = 1;
   renderUsageLogsScope();
   loadUsageLogs();
@@ -5770,6 +5797,7 @@ function resetUsageLogsFilters() {
     endpoint: '',
     date: '',
     hour: '',
+    month: '',
     minMs: 0,
   };
   const setValue = (id, value) => {
@@ -5806,6 +5834,7 @@ function usageLogsQueryString() {
   if (usageLogsState.endpoint) params.set('endpoint', usageLogsState.endpoint);
   if (usageLogsState.date) params.set('date', usageLogsState.date);
   if (usageLogsState.hour) params.set('hour', usageLogsState.hour);
+  if (usageLogsState.month) params.set('month', usageLogsState.month);
   if (usageLogsState.minMs > 0) params.set('min_ms', String(usageLogsState.minMs));
   params.set('page', String(usageLogsState.page || 1));
   params.set('page_size', String(usageLogsState.pageSize || USAGE_LOGS_PAGE_SIZE));
@@ -5828,6 +5857,9 @@ function openUsageLogs(options = {}) {
   const rawDate = String(options.date || '').trim();
   const parsedDate = hour ? null : (/^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? new Date(`${rawDate}T00:00:00Z`) : null);
   const date = parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === rawDate ? rawDate : '';
+  const rawMonth = String(options.month || '').trim();
+  const parsedMonth = hour || date ? null : (/^\d{4}-\d{2}$/.test(rawMonth) ? new Date(`${rawMonth}-01T00:00:00Z`) : null);
+  const month = parsedMonth && !Number.isNaN(parsedMonth.getTime()) && parsedMonth.toISOString().slice(0, 7) === rawMonth ? rawMonth : '';
   usageLogsState = {
     hours: USAGE_LOGS_HOURS_OPTIONS.includes(requestedHours) ? requestedHours : 168,
     service: options.service || usageLogsDefaultService(),
@@ -5842,6 +5874,7 @@ function openUsageLogs(options = {}) {
     endpoint: String(options.endpoint || '').trim(),
     date,
     hour,
+    month,
     minMs: USAGE_LOGS_MIN_MS_OPTIONS.includes(Number(options.minMs)) ? Number(options.minMs) : 0,
   };
   const serviceField = document.getElementById('usage-logs-service-field');
@@ -5997,6 +6030,7 @@ function renderUsageLogs(payload) {
     if (payload?.endpoint) exportParams.set('endpoint', payload.endpoint);
     if (payload?.date) exportParams.set('date', payload.date);
     if (payload?.hour) exportParams.set('hour', payload.hour);
+    if (payload?.month) exportParams.set('month', payload.month);
     if (payload?.min_ms) exportParams.set('min_ms', String(payload.min_ms));
     if (payload?.key_id !== null && payload?.key_id !== undefined) exportParams.set('key_id', String(payload.key_id));
     exportLink.href = `/api/usage/export.csv?${exportParams.toString()}`;
@@ -6095,11 +6129,11 @@ function renderOverview(service, payload) {
         <div class="value">暂时无法查询</div>
         <div class="hint">控制台当前只统计 Exa 代理调用</div>
       </div>
-      <div class="stat-box">
+      <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', month: utcMonthString() })" title="查看本月（UTC）代理调用日志">
         <div class="label">本月代理调用</div>
         <div class="value">${fmtNum(overview.month_count || 0)}</div>
         <div class="hint">本月成功 ${fmtNum(overview.month_success || 0)}</div>
-      </div>
+      </button>
       <div class="stat-box">
         <div class="label">今日成功率</div>
         <div class="value">${successRate}</div>
@@ -6190,11 +6224,11 @@ function renderOverview(service, payload) {
       <div class="value">${fmtNum(overview.today_count || 0)}</div>
       <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
     </div>
-    <div class="stat-box">
+    <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', month: utcMonthString() })" title="查看本月（UTC）代理调用日志">
       <div class="label">本月代理调用</div>
       <div class="value">${fmtNum(overview.month_count || 0)}</div>
       <div class="hint">成功 ${fmtNum(overview.month_success || 0)}</div>
-    </div>
+    </button>
   `;
 }
 

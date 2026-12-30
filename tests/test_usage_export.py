@@ -185,6 +185,23 @@ class ExportUsageLogsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.export_usage_logs(hour="2026-13-40T25")
 
+    def test_export_month_filter_scopes_utc_month(self) -> None:
+        month_start = (self.now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - timedelta(days=40)).replace(day=1)
+        next_month = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        month_str = month_start.strftime("%Y-%m")
+        self._log("tavily", 1, month_start, endpoint="month-start")
+        self._log("tavily", 1, next_month - timedelta(seconds=1), endpoint="month-end")
+        self._log("tavily", 1, next_month, endpoint="next-month")
+        self._log("tavily", 1, month_start - timedelta(seconds=1), endpoint="prev-month")
+        exported = self.db.export_usage_logs(days=1, month=month_str)
+        self.assertEqual(exported["month"], month_str)
+        self.assertEqual(exported["date"], "")
+        self.assertEqual(exported["hour"], "")
+        self.assertEqual({row["endpoint"] for row in exported["rows"]}, {"month-start", "month-end"})
+        self.assertEqual(self.db.export_usage_logs(days=7)["month"], "")
+        with self.assertRaises(ValueError):
+            self.db.export_usage_logs(month="2026-13")
+
     def test_export_min_ms_filter_excludes_fast_and_null_latency(self) -> None:
         self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="fast", latency=120)
         self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="slow", latency=1500)
@@ -239,6 +256,8 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         response = await self._get("/api/usage/export.csv?date=2026-13-40", {"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 400)
         response = await self._get("/api/usage/export.csv?hour=2026-13-40T25", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(response.status_code, 400)
+        response = await self._get("/api/usage/export.csv?month=2026-13", {"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 400)
         response = await self._get("/api/usage/export.csv?min_ms=-5", {"X-Admin-Password": "admin-test"})
         self.assertEqual(response.status_code, 400)
@@ -307,6 +326,12 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f"mysearch-usage-all-{current_hour.replace('T', '-')}-", by_hour.headers["content-disposition"])
         by_hour_rows = list(csv.reader(io.StringIO(by_hour.text.lstrip("﻿"))))
         self.assertEqual(len(by_hour_rows), 4)
+        current_month = datetime.now(timezone.utc).strftime("%Y-%m")
+        by_month = await self._get(f"/api/usage/export.csv?days=7&month={current_month}", {"X-Admin-Password": "admin-test"})
+        self.assertEqual(by_month.status_code, 200)
+        self.assertIn(f"mysearch-usage-all-{current_month}-", by_month.headers["content-disposition"])
+        by_month_rows = list(csv.reader(io.StringIO(by_month.text.lstrip("\ufeff"))))
+        self.assertEqual(len(by_month_rows), 4)
         by_min_ms = await self._get("/api/usage/export.csv?days=7&min_ms=100", {"X-Admin-Password": "admin-test"})
         self.assertEqual(by_min_ms.status_code, 200)
         self.assertEqual(len(list(csv.reader(io.StringIO(by_min_ms.text.lstrip("﻿"))))), 3, "50 ms fixture row is excluded by min_ms=100")

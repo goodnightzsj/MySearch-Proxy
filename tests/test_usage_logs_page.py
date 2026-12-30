@@ -285,6 +285,35 @@ class UsageLogsPageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.get_usage_logs_page(hour="2026-13-40T25")
 
+    def test_month_filter_scopes_utc_month_and_lower_priority_than_date(self) -> None:
+        month_start = (self.now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - timedelta(days=40)).replace(day=1)
+        next_month = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        month_str = month_start.strftime("%Y-%m")
+        self._log("tavily", 1, month_start, endpoint="month-start", latency=200)
+        self._log("tavily", 0, next_month - timedelta(seconds=1), endpoint="month-end", latency=100,
+                  failure_reason="rate_limited")
+        self._log("tavily", 1, next_month, endpoint="next-month", latency=900)
+        self._log("tavily", 1, month_start - timedelta(seconds=1), endpoint="prev-month", latency=900)
+        payload = self.db.get_usage_logs_page(month=month_str, hours=1)
+        self.assertEqual(payload["month"], month_str)
+        self.assertEqual(payload["date"], "")
+        self.assertEqual(payload["hour"], "")
+        self.assertEqual(payload["total"], 2)
+        self.assertEqual({row["endpoint"] for row in payload["rows"]}, {"month-start", "month-end"})
+        self.assertEqual((payload["success_count"], payload["failed_count"]), (1, 1))
+        self.assertEqual(payload["reasons"], [{"reason": "rate_limited", "count": 1}])
+        by_date = self.db.get_usage_logs_page(month=month_str, date=month_start.strftime("%Y-%m-%d"))
+        self.assertEqual(by_date["date"], month_start.strftime("%Y-%m-%d"))
+        self.assertEqual(by_date["month"], "", "date overrides month")
+        self.assertEqual([row["endpoint"] for row in by_date["rows"]], ["month-start"])
+        by_hour = self.db.get_usage_logs_page(month=month_str, hour=month_start.strftime("%Y-%m-%dT%H"))
+        self.assertEqual(by_hour["hour"], month_start.strftime("%Y-%m-%dT%H"))
+        self.assertEqual(by_hour["month"], "", "hour overrides month")
+        self.assertEqual([row["endpoint"] for row in by_hour["rows"]], ["month-start"])
+        self.assertEqual(self.db.get_usage_logs_page(hours=24)["month"], "")
+        with self.assertRaises(ValueError):
+            self.db.get_usage_logs_page(month="2026-13")
+
     def test_min_ms_filter_excludes_fast_and_null_latency(self) -> None:
         self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="fast", latency=120)
         self._log("tavily", 1, self.now - timedelta(hours=1), endpoint="slow", latency=1500)
@@ -465,6 +494,28 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["hour"], hour_str)
         self.assertEqual([row["endpoint"] for row in payload["rows"]], ["in-hour"])
         bad = await self._get("/api/usage/logs?hour=2026-13-40T25", headers)
+        self.assertEqual(bad.status_code, 400)
+
+    async def test_month_filter_echoed_and_scoped(self) -> None:
+        conn = server.db.get_conn()
+        month_start = (datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0) - timedelta(days=40)).replace(day=1)
+        next_month = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        month_str = month_start.strftime("%Y-%m")
+        for endpoint, stamp in (
+            ("month-start", month_start.strftime("%Y-%m-%d %H:%M:%S")),
+            ("next-month", next_month.strftime("%Y-%m-%d %H:%M:%S")),
+        ):
+            conn.execute(
+                "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+                " VALUES ('tavily', NULL, ?, 1, 100, ?, '', NULL)",
+                (endpoint, stamp),
+            )
+        conn.commit()
+        headers = {"X-Admin-Password": "admin-test"}
+        payload = (await self._get(f"/api/usage/logs?month={month_str}&hours=1", headers)).json()
+        self.assertEqual(payload["month"], month_str)
+        self.assertEqual([row["endpoint"] for row in payload["rows"]], ["month-start"])
+        bad = await self._get("/api/usage/logs?month=2026-13", headers)
         self.assertEqual(bad.status_code, 400)
 
     async def test_min_ms_filter_echoed_and_scoped(self) -> None:
