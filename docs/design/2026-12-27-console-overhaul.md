@@ -2930,3 +2930,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 诊断抽屉动作区新增「复制摘要」按钮（`#diagnostics-copy-summary`，位于「复制链接」之后）。
 - 测试：`test_console_diagnostics` 新增 `test_copy_diagnostics_summary_formats_counts_and_reasons`，覆盖摘要格式、
   xai → social / mysearch → 全部 provider 标签、降级为 0 省略、复制成功与未加载提示；资源版本 `console-redesign-136`。
+
+## 176. 第一百七十轮（2026-12-31 凌晨）：物理尝试卡片 Request / Call ID 复制按钮
+
+- `renderDiagnosticAttempt` 在 Request ID 与 Call ID 后各追加「复制」按钮（`diagnostics-copy-id`，
+  `copyText(<JSON 字符串>, this)`，与逻辑请求详情一致）；ID 缺失时保持「未关联」且不渲染按钮。
+  最近物理尝试列表与逻辑请求详情中的关联尝试卡片共用该渲染函数。
+- 测试：`test_console_diagnostics` 更新复制按钮计数（逻辑请求 Request / Call + 两张尝试卡片共 6 个）并新增
+  尝试 Call ID 复制与缺 ID 无按钮断言；资源版本 `console-redesign-137`。

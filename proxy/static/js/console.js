@@ -1683,11 +1683,17 @@ function renderDiagnosticUsage(usage, provider = '') {
 }
 
 function renderDiagnosticAttempt(attempt) {
+  const requestCopy = attempt.request_id
+    ? ` <button type="button" class="btn btn-soft btn-sm diagnostics-copy-id" title="复制 Request ID" onclick="copyText(${escapeHtml(JSON.stringify(String(attempt.request_id)))}, this)">复制</button>`
+    : '';
+  const callCopy = attempt.call_id
+    ? ` <button type="button" class="btn btn-soft btn-sm diagnostics-copy-id" title="复制 Call ID" onclick="copyText(${escapeHtml(JSON.stringify(String(attempt.call_id)))}, this)">复制</button>`
+    : '';
   return `<li class="drawer-inline-card">
     <strong>${escapeHtml(attempt.provider)} · ${escapeHtml(attempt.operation)} · ${escapeHtml(attempt.outcome)}</strong>
     <p>${escapeHtml(diagnosticDuration(attempt.elapsed_ms))} · HTTP ${escapeHtml(attempt.status_code ?? '未知')} · 阶段 ${escapeHtml(attempt.phase)}</p>
     ${attempt.failure_reason ? `<p>失败：${escapeHtml(attempt.failure_reason)}</p>` : ''}
-    <p class="inline-meta-base-url mono">Request ${escapeHtml(attempt.request_id || '未关联')}<br>Call ${escapeHtml(attempt.call_id || '未关联')}</p>
+    <p class="inline-meta-base-url mono">Request ${escapeHtml(attempt.request_id || '未关联')}${requestCopy}<br>Call ${escapeHtml(attempt.call_id || '未关联')}${callCopy}</p>
     ${renderDiagnosticUsage(attempt.usage, attempt.provider)}
   </li>`;
 }

@@ -128,10 +128,12 @@ assert.ok(html.includes('auth_rejected') && html.includes('call-fixture'));
 assert.ok(html.includes('运行时调用') && html.includes('runtime-call-fixture'));
 assert.ok(html.includes('onclick="copyText(&quot;request-fixture&quot;, this)"'), 'request id has a copy button');
 assert.ok(html.includes('onclick="copyText(&quot;runtime-call-fixture&quot;, this)"'), 'call id has a copy button');
-assert.equal((html.match(/diagnostics-copy-id/g) || []).length, 2, 'one copy button per request id and call id');
+assert.ok(html.includes('onclick="copyText(&quot;call-fixture&quot;, this)"'), 'attempt call id has a copy button');
+assert.equal((html.match(/diagnostics-copy-id/g) || []).length, 6, 'request, runtime call and both attempt cards carry copy buttons');
 const noIds = renderDiagnosticRequest({tool: 'search', outcome: 'success', elapsed_ms: 10, started_at: '2026-11-17T00:00:00Z',
   diagnostics: {calls: [{provider: 'exa', operation: 'search', outcome: 'success', elapsed_ms: 5, call_id: ''}]}, attempts: []});
 assert.ok(!noIds.includes('diagnostics-copy-id'), 'missing ids omit copy buttons');
+assert.ok(!renderDiagnosticAttempt({provider: 'exa', operation: 'search', outcome: 'success', elapsed_ms: 5, phase: 'search', usage: []}).includes('diagnostics-copy-id'), 'attempt without ids omits copy buttons');
 assert.ok(html.includes('exa · cost：0.000001 usd'));
 assert.ok(html.includes('tavily · credits：0 credits'));
 assert.ok(html.includes('缓存：未知'));
