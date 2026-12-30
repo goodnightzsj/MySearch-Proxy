@@ -179,6 +179,8 @@ assert.ok(html.includes('id="usage-log-detail-3" hidden'), 'detail rows start hi
 assert.ok(html.includes('2026-12-28T01:00:00Z') && html.includes('#3') && html.includes('demo-bot #2'), 'detail shows UTC time, id and token id');
 assert.ok(html.includes('日志 ID') && html.includes('UTC 时间') && html.includes('上游状态'), 'detail exposes extra fields');
 assert.ok(html.includes('API Key') && html.includes('drillUsageLogsScope(\'key\', 7)'), 'detail exposes key drill when key_id exists');
+assert.ok(html.includes('drillUsageLogsScope(\'token\', 2)'), 'detail token drills into token filter');
+assert.equal((html.match(/drillUsageLogsScope\('token'/g) || []).length, 4, 'main rows and detail rows both drill by token');
 assert.ok(html.includes('usage-logs-detail-copy') && html.includes('复制摘要'), 'detail offers a copy summary button');
 assert.ok(html.includes('onclick="copyText(&quot;#3 · 2026-12-28T01:00:00Z · Tavily · /api/search · 失败 · 880 ms · HTTP 429 · rate_limited · token=demo-bot#2 · key=#7&quot;, this)"'), 'summary text carries escaped row fields');
 assert.equal((html.match(/drillUsageLogsScope\('key'/g) || []).length, 1, 'rows without key_id omit the key drill');
@@ -747,7 +749,7 @@ assert.ok(html.includes(`onclick="drillUsageLogsScope('result', 'failed')"`), 'f
 assert.ok(html.includes(`onclick="drillUsageLogsScope('result', 'success')"`), 'success result cell drills into success filter');
 assert.ok(html.includes(`onclick="drillUsageLogsScope('service', 'tavily')"`), 'service cell drills into service filter');
 assert.ok(html.includes(`onclick="drillUsageLogsScope('service', 'social')"`), 'social/search row maps to social scope');
-assert.equal((html.match(/class="usage-logs-cell-link/g) || []).length, 10, 'time/endpoint/token/reason/result/service cells become buttons');
+assert.equal((html.match(/class="usage-logs-cell-link/g) || []).length, 11, 'time/endpoint/token/reason/result/service cells and detail token become buttons');
 assert.ok(!html.includes(`drillUsageLogsScope('token', null)`), 'rows without a token id stay plain text');
 """, functions=FUNCTIONS + ("drillUsageLogsScope",))
 

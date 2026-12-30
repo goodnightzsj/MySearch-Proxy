@@ -6226,7 +6226,7 @@ function renderUsageLogs(payload) {
     const numericId = Number(row.id);
     const timeButton = `<button type="button" class="usage-logs-cell-link usage-log-time-toggle" id="usage-log-toggle-${rowId}" aria-expanded="false" aria-controls="usage-log-detail-${rowId}" title="展开日志详情" onclick="toggleUsageLogDetail(${Number.isFinite(numericId) ? numericId : 0})">${escapeHtml(formatTime(row.created_at))}<span class="usage-log-caret" aria-hidden="true">▸</span></button>`;
     const tokenDetail = hasToken
-      ? (row.token_name ? `${escapeHtml(row.token_name)} #${escapeHtml(tokenIdValue)}` : `#${escapeHtml(tokenIdValue)}`)
+      ? `<button type="button" class="usage-logs-cell-link" title="按此 Token 筛选" onclick="drillUsageLogsScope('token', ${tokenIdValue})">${row.token_name ? `${escapeHtml(row.token_name)} #${escapeHtml(tokenIdValue)}` : `#${escapeHtml(tokenIdValue)}`}</button>`
       : '—';
     const upstreamDetail = row.upstream_status !== null && row.upstream_status !== undefined ? `HTTP ${escapeHtml(row.upstream_status)}` : '—';
     const reasonDetail = row.failure_reason ? escapeHtml(row.failure_reason) : '—';

@@ -2820,3 +2820,10 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：本地全量 unittest 1672 项（其中 2 项为本地 venv `mcp 1.26.0` 旧依赖导致的 `test_mcp_maintenance_limits`
   既存错误，CI 按 `mcp[cli]==1.30.0` 安装并通过）；每轮 ruff 通过；预览冒烟 `/tmp/win3/preview_r147.py` …
   `preview_r155.py` 通过。最终生产 revision 为本 docs 提交（运行时与 `c0e6cd7` 一致，`console-redesign-124`）。
+
+## 163. 第一百五十七轮（2026-12-31 凌晨）：调用日志行详情 Token 可下钻
+
+- 行内详情「Token」项由纯文本改为下钻按钮（有 `token_id` 时 `drillUsageLogsScope('token', id)`，
+  名称 + `#id` 文案不变；无 Token 仍显示 `—`），与主行 Token 单元格及 API Key 下钻一致。
+- 测试：`test_console_usage_logs` 断言详情 Token 下钻与主行 / 详情合计 4 处 token 下钻、主行单元格按钮数更新为 11。
+  资源版本 `console-redesign-125`。
