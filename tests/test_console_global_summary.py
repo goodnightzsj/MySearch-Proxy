@@ -40,8 +40,8 @@ class GlobalSummaryTests(unittest.TestCase):
             functions.append(source[start:end])
         scenario = r"""
 const services = {
-  tavily: {overview: {today_count: 10, today_success: 9, today_failed: 1, month_count: 20}, keys_active: 3, keys_total: 4},
-  firecrawl: {overview: {today_count: 0, today_success: 0, today_failed: 0, month_count: 5}, keys_active: 1, keys_total: 2},
+  tavily: {overview: {today_count: 10, today_success: 9, today_failed: 1, month_count: 20, month_success: 18, month_failed: 2}, keys_active: 3, keys_total: 4},
+  firecrawl: {overview: {today_count: 0, today_success: 0, today_failed: 0, month_count: 5, month_success: 5, month_failed: 0}, keys_active: 1, keys_total: 2},
 };
 renderGlobalSummary(services, {});
 const html = root.innerHTML;
@@ -53,7 +53,9 @@ assert.ok(html.includes('<button type="button" class="summary-box summary-box-ac
 assert.ok(html.includes('onclick="openUsageLogs({ service: \'all\', date: utcDateString(0), result: \'failed\' })" title="查看今日（UTC）失败调用日志"'), 'success rate card drills into today failed logs when failures exist');
 assert.ok(html.includes('>90%<'), 'success rate');
 assert.ok(html.includes('>25<'), 'month count');
-assert.ok(html.includes('<button type="button" class="summary-box summary-box-action" onclick="openUsageLogs({ service: \'all\', month: utcMonthString() })" title="查看本月（UTC）调用日志">'), 'month count card drills into month logs');
+assert.ok(html.includes('成功 23 · 失败 2'), 'month split');
+assert.ok(html.includes('title="查看本月（UTC）调用日志（不含上游后台自己的历史请求总量）"'), 'month card keeps caveat in title');
+assert.ok(html.includes('<button type="button" class="summary-box summary-box-action" onclick="openUsageLogs({ service: \'all\', month: utcMonthString() })" title="查看本月（UTC）调用日志（不含上游后台自己的历史请求总量）">'), 'month count card drills into month logs');
 assert.ok(html.includes('4 <span class="muted">/ 6</span>'), 'schedulable keys');
 assert.ok(html.includes('>2<'), 'mysearch token count');
 assert.ok(!html.includes('当前工作台'), 'hero already shows the current workspace');

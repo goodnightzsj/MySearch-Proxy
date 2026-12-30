@@ -2746,3 +2746,21 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   「成功 X / 失败 Y」，与 Exa / 默认分支一致。
 - 测试：`test_console_provider_overview` 断言 Exa 成功率卡片失败 / 无失败两种下钻、3 个 action 卡片，
   以及 Tavily upstream 本月卡片与提示、2 个 action 卡片。资源版本 `console-redesign-121`。
+
+## 156. 第一百五十一轮（2026-12-31 凌晨）：全局摘要本月卡片补成功 / 失败数
+
+- 全局摘要「本月调用」卡片提示由固定说明改为 `成功 X · 失败 Y`（汇总各工作台 `overview.month_success` /
+  `month_failed`），原「不含上游后台自己的历史请求总量」说明移入卡片 `title`。
+- 测试：`test_console_global_summary` 断言本月成功 / 失败汇总与 title；资源版本 `console-redesign-122`。
+- 同轮修复生产 QA v89 发现的移动端问题：`.usage-logs-table tr.usage-logs-detail-row { display: block; }`
+  覆盖了 `hidden` 属性的 UA 样式，导致 390px 下收起的详情行仍可见；补
+  `.usage-logs-table tr.usage-logs-detail-row[hidden] { display: none; }`（720px 块内）并加 CSS 断言，
+  预览冒烟验证 390px 展开 / 收起 `display: none`。
+
+
+## 157. 第一百五十二轮（2026-12-31 凌晨）：生产 QA v89（覆盖 r147–r149）
+
+- `raw/prod_qa_r106.py`：资源版本 `console-redesign-120`；新增诊断深链（直开 `#/diagnostics?...` 回填表单 / hash /
+  关闭恢复工作区）、调用日志行内详情展开 / 收起、工作台概览「本月代理调用」成功 / 失败提示断言。
+- 结果：305 状态，0 pageerror；2 条 issue 均为 390px 下调用日志详情行收起后仍可见（`usage-logs-detail-close`），
+  已在 r151 修复（见 §156），待 QA v90 复验。

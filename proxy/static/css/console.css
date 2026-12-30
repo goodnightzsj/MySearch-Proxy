@@ -5932,6 +5932,7 @@ body.theme-dark .shortcut-help {
   .usage-logs-table td[data-label="Token"] { display: block; grid-column: 2; grid-row: 3; justify-self: end; text-align: right; color: var(--muted); font-size: 12px; }
   .usage-logs-table td[data-label="失败原因"] { grid-column: 1 / -1; grid-row: 4; }
   .usage-logs-table tr.usage-logs-detail-row { display: block; padding: 0 12px 10px; background: transparent; }
+  .usage-logs-table tr.usage-logs-detail-row[hidden] { display: none; }
   .usage-logs-table tr.usage-logs-detail-row td { display: block; padding: 10px 0 0; background: transparent; }
   .usage-logs-pager .btn { min-height: 44px; }
 

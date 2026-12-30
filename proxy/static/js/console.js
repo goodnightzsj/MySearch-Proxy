@@ -4760,6 +4760,8 @@ function renderGlobalSummary(services, social) {
   const todaySuccess = sum((item) => item.overview?.today_success);
   const todayFailed = sum((item) => item.overview?.today_failed);
   const monthCount = sum((item) => item.overview?.month_count);
+  const monthSuccess = sum((item) => item.overview?.month_success);
+  const monthFailed = sum((item) => item.overview?.month_failed);
   const activeKeys = sum((item) => item.keys_active);
   const totalKeys = sum((item) => item.keys_total);
   const successRate = todayCount ? `${Math.round((todaySuccess / todayCount) * 100)}%` : '暂无';
@@ -4788,10 +4790,10 @@ function renderGlobalSummary(services, social) {
       <div class="value">${successRate}</div>
       <div class="hint">来自本地 usage_logs 聚合</div>
     </button>
-    <button type="button" class="summary-box summary-box-action" onclick="openUsageLogs({ service: 'all', month: utcMonthString() })" title="查看本月（UTC）调用日志">
+    <button type="button" class="summary-box summary-box-action" onclick="openUsageLogs({ service: 'all', month: utcMonthString() })" title="查看本月（UTC）调用日志（不含上游后台自己的历史请求总量）">
       <div class="label">本月调用</div>
       <div class="value">${fmtNum(monthCount)}</div>
-      <div class="hint">不含上游后台自己的历史请求总量</div>
+      <div class="hint">成功 ${fmtNum(monthSuccess)} · 失败 ${fmtNum(monthFailed)}</div>
     </button>
     <div class="summary-box">
       <div class="label">可调度 Key</div>
