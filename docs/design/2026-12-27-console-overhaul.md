@@ -2938,3 +2938,9 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   最近物理尝试列表与逻辑请求详情中的关联尝试卡片共用该渲染函数。
 - 测试：`test_console_diagnostics` 更新复制按钮计数（逻辑请求 Request / Call + 两张尝试卡片共 6 个）并新增
   尝试 Call ID 复制与缺 ID 无按钮断言；资源版本 `console-redesign-137`。
+
+## 177. 第一百七十一轮（2026-12-31 凌晨）：移动端顶栏品牌收紧
+
+- `@media (max-width: 720px)` 下：`.ops-brand` 间距 12px → 8px；隐藏 `.ops-brand-copy span` kicker；
+  `.ops-brand-copy h1` 去上边距、字号 16px → 15px 并 `white-space: nowrap`，消除窄屏下品牌文案折成三行的问题。
+- 测试：新增 `tests/test_console_mobile_topbar.py` 断言 720px 媒体块内三条规则；资源版本 `console-redesign-138`。

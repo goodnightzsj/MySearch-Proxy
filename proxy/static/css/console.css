@@ -5487,6 +5487,7 @@ body.theme-dark .shortcut-help {
 
   .ops-brand {
     min-width: 0;
+    gap: 8px;
   }
 
   .ops-mark {
@@ -5495,11 +5496,13 @@ body.theme-dark .shortcut-help {
   }
 
   .ops-brand-copy span {
-    font-size: 10px;
+    display: none;
   }
 
   .ops-brand-copy h1 {
-    font-size: 16px;
+    margin-top: 0;
+    font-size: 15px;
+    white-space: nowrap;
   }
 
   .ops-actions {
