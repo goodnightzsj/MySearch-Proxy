@@ -2856,3 +2856,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   日视图与 24 小时视图共用；表头无上期时 5 列、有上期时 6 列。
 - 测试：`test_console_usage_trend` 更新日 / 小时 / 上期行断言并新增空样本 `—` 断言与列数断言；资源版本
   `console-redesign-128`。
+
+## 168. 第一百六十二轮（2026-12-31 凌晨）：请求诊断 Provider 范围选择器
+
+- 诊断抽屉新增「Provider 范围」下拉（`#diagnostics-service`）：全部 provider（`mysearch`，后端映射全部）/ Tavily /
+  Firecrawl / Exa / Social / X；`applyDiagnosticService` 同步下拉、标题（`diagnosticsTitleFor`，总览 + 全部时保持
+  「全站请求诊断」）并调用 `loadRequestDiagnostics`（hash 随 `diagnosticsService` 替换）。
+- 表单各控件 onchange / 回车与刷新按钮改为读取 `diagnosticsService`，避免切换 Provider 后改其他筛选被旧服务覆盖；
+  `.drawer-form-grid` 改为 2 列（4 个下拉 2×2 + 关键字跨行）。
+- 「调用日志」/「失败日志」按钮改为无参 onclick，点击时用 `diagnosticsLogScope()` 计算当前范围（总览全部 → `all`；
+  `/mysearch` 全部 → `mysearch`；其他 Provider → 对应服务），显式传参调用保持兼容。
+- 测试：`test_console_diagnostics` 新增 `test_service_selector_updates_title_hash_and_log_scope`，更新动作区 / 表单 / CSS
+  断言；资源版本 `console-redesign-129`。

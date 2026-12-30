@@ -16,7 +16,7 @@ FUNCTIONS = (
     "escapeHtml", "fmtNum", "formatTime", "drawerMetric", "drawerSection", "setStatus",
     "diagnosticDuration", "renderDiagnosticDistribution", "renderDiagnosticSummary",
     "renderDiagnosticUsage", "renderDiagnosticAttempt", "renderDiagnosticRequest",
-    "renderRequestDiagnostics", "applyDiagnosticOutcome", "applyDiagnosticReason", "resetDiagnosticFilters", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openDiagnosticsUsageLogs", "openRequestDiagnostics",
+    "renderRequestDiagnostics", "diagnosticsTitleFor", "diagnosticsLogScope", "applyDiagnosticService", "applyDiagnosticOutcome", "applyDiagnosticReason", "resetDiagnosticFilters", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openDiagnosticsUsageLogs", "openRequestDiagnostics",
     "openDetailDrawer", "closeDetailDrawer",
     "parseDiagnosticsHash", "buildDiagnosticsHash", "syncDiagnosticsHash", "clearDiagnosticsHash",
     "copyDiagnosticsLink", "copyCurrentViewLink",
@@ -189,7 +189,9 @@ assert.ok(body.includes('id="diagnostics-q"'), 'drawer exposes keyword input');
 assert.ok(body.includes("event.key === 'Enter'"), 'Enter triggers reload');
 assert.ok(body.includes('关键字（tool / request_id / 失败原因）'));
 assert.ok(body.includes('id="diagnostics-limit"'), 'drawer exposes limit select');
-assert.ok(body.includes('drawer-form-grid'), 'drawer uses three-column form grid');
+assert.ok(body.includes('drawer-form-grid'), 'drawer uses two-column form grid');
+assert.ok(body.includes('id="diagnostics-service"') && body.includes('Provider 范围'), 'drawer exposes provider scope selector');
+assert.ok(body.includes('<option value="mysearch" selected>全部 provider</option>') || body.includes('<option value="tavily" selected>Tavily</option>'), 'provider scope select reflects current service');
 assert.ok(body.includes('class="drawer-field-wide"'), 'keyword field spans full width');
 assert.ok(body.includes('<option value="100">100 条</option>'), 'drawer exposes 100-row option');
 node('diagnostics-limit').value = '50';
@@ -231,8 +233,8 @@ await openRequestDiagnostics();
 let actions = node('detail-drawer-actions').innerHTML;
 assert.ok(actions.includes('id="diagnostics-failed-logs"'));
 assert.ok(actions.includes('id="diagnostics-all-logs"'), 'diagnostics drawer exposes an all-results log shortcut');
-assert.ok(actions.includes("openDiagnosticsUsageLogs('tavily')"), 'all-logs action passes the drawer service');
-assert.ok(actions.includes("openDiagnosticsFailedLogs('tavily')"), 'provider drawer passes its own service');
+assert.ok(actions.includes("openDiagnosticsUsageLogs()"), 'all-logs action reads current drawer service');
+assert.ok(actions.includes("openDiagnosticsFailedLogs()"), 'failed-logs action reads current drawer service');
 openDiagnosticsUsageLogs('tavily');
 assert.deepEqual(usageLogCalls.at(-1), {service: 'tavily', hours: 168}, 'all-logs action keeps hours but drops result filter');
 openDiagnosticsFailedLogs('tavily');
@@ -241,7 +243,7 @@ assert.deepEqual(usageLogCalls.at(-1), {service: 'tavily', result: 'failed', hou
 activeService = 'overview';
 await openRequestDiagnostics();
 actions = node('detail-drawer-actions').innerHTML;
-assert.ok(actions.includes("openDiagnosticsFailedLogs('all')"), 'overview drawer opens all-service failed logs');
+assert.ok(actions.includes("openDiagnosticsFailedLogs()"), 'overview drawer failed-logs action reads current scope');
 openDiagnosticsFailedLogs('all');
 assert.deepEqual(usageLogCalls.at(-1), {service: 'all', result: 'failed', hours: 168});
 
@@ -258,13 +260,56 @@ PAGE_KIND = 'mysearch';
 activeService = 'overview';
 await openRequestDiagnostics();
 actions = node('detail-drawer-actions').innerHTML;
-assert.ok(actions.includes("openDiagnosticsFailedLogs('mysearch')"), 'mysearch drawer keeps mysearch scope');
-assert.ok(actions.includes("openDiagnosticsUsageLogs('mysearch')"), 'mysearch all-logs action keeps mysearch scope');
+assert.ok(actions.includes("openDiagnosticsFailedLogs()"), 'mysearch drawer failed-logs action reads current scope');
+assert.ok(actions.includes("openDiagnosticsUsageLogs()"), 'mysearch all-logs action reads current scope');
 node('diagnostics-hours').value = '999';
 openDiagnosticsUsageLogs('mysearch');
 assert.deepEqual(usageLogCalls.at(-1), {service: 'mysearch'}, 'unsupported hours are omitted for all-logs action');
 openDiagnosticsUsageLogs('');
 assert.deepEqual(usageLogCalls.at(-1), {service: 'all'});
+""")
+
+    def test_service_selector_updates_title_hash_and_log_scope(self) -> None:
+        self.run_console(r"""
+const calls = [];
+api = async (...args) => { calls.push(args); return payload(); };
+node('diagnostics-hours').value = '24';
+node('diagnostics-outcome').value = '';
+node('diagnostics-q').value = '';
+node('diagnostics-limit').value = '20';
+await openRequestDiagnostics({service: 'tavily', hours: 24});
+assert.equal(node('detail-drawer-title').textContent, 'tavily 请求诊断');
+assert.equal(node('detail-drawer').dataset.kind, 'diagnostics');
+assert.ok(node('detail-drawer-body').innerHTML.includes('<option value="tavily" selected>Tavily</option>'));
+
+node('diagnostics-service').value = 'firecrawl';
+applyDiagnosticService('firecrawl');
+await flush();
+assert.equal(diagnosticsService, 'firecrawl');
+assert.equal(node('detail-drawer-title').textContent, 'firecrawl 请求诊断');
+assert.ok(calls.at(-1)[1].includes('service=firecrawl'), calls.at(-1)[1]);
+assert.ok(window.location.hash.includes('service=firecrawl'), window.location.hash);
+openDiagnosticsUsageLogs();
+assert.deepEqual(usageLogCalls.at(-1), {service: 'firecrawl', hours: 24}, 'all-logs follows selected provider');
+openDiagnosticsFailedLogs();
+assert.deepEqual(usageLogCalls.at(-1), {service: 'firecrawl', result: 'failed', hours: 24});
+
+activeService = 'overview';
+node('diagnostics-service').value = 'mysearch';
+applyDiagnosticService('mysearch');
+await flush();
+assert.equal(node('detail-drawer-title').textContent, '全站请求诊断', 'overview all-provider scope keeps global title');
+assert.ok(calls.at(-1)[1].includes('service=mysearch'), calls.at(-1)[1]);
+openDiagnosticsUsageLogs();
+assert.deepEqual(usageLogCalls.at(-1), {service: 'all', hours: 24}, 'overview all-provider scope opens all-service logs');
+
+PAGE_KIND = 'mysearch';
+diagnosticsService = 'mysearch';
+openDiagnosticsFailedLogs();
+assert.deepEqual(usageLogCalls.at(-1), {service: 'mysearch', result: 'failed', hours: 24}, 'mysearch page all-provider scope keeps mysearch logs');
+applyDiagnosticService('bogus');
+await flush();
+assert.equal(diagnosticsService, 'mysearch', 'unknown provider falls back to all-provider scope');
 """)
 
     def test_distribution_chips_apply_filters_and_reload(self) -> None:
@@ -418,6 +463,7 @@ const body = node('detail-drawer-body').innerHTML;
 assert.ok(body.includes('<option value="168" selected>近 7 天</option>'));
 assert.ok(body.includes('<option value="error" selected>失败 · error</option>'));
 assert.ok(body.includes('<option value="50" selected>50 条</option>'));
+assert.ok(body.includes('<option value="exa" selected>Exa</option>'), 'provider scope select reflects requested service');
 assert.ok(body.includes('value="rate_limited"'), 'keyword is prefilled');
 assert.equal(node('detail-drawer-title').textContent, 'exa 请求诊断');
 assert.equal(node('detail-drawer').dataset.kind, 'diagnostics');
@@ -468,6 +514,7 @@ assert.deepEqual(historyCalls, [['replace', '#/config']], 'mysearch page restore
         css = CSS.read_text(encoding="utf-8")
         self.assertIn(".drawer-grid label {", css)
         self.assertIn(".drawer-form-grid {", css)
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr));", css)
         self.assertIn(".drawer-form-grid .drawer-field-wide {", css)
         self.assertIn('input[type="search"] {', css)
         self.assertIn(".drawer-form-grid {\n    grid-template-columns: 1fr;", css)

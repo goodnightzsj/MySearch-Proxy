@@ -1721,6 +1721,26 @@ function renderRequestDiagnostics(payload) {
 
 let diagnosticsService = 'mysearch';
 
+function diagnosticsTitleFor(service) {
+  if (PAGE_KIND === 'console' && activeService === 'overview' && service === 'mysearch') return '全站请求诊断';
+  return `${getServiceDisplayLabel(service)} 请求诊断`;
+}
+
+function diagnosticsLogScope(service = diagnosticsService) {
+  if (PAGE_KIND === 'mysearch' && service === 'mysearch') return 'mysearch';
+  if (PAGE_KIND === 'console' && activeService === 'overview' && service === 'mysearch') return 'all';
+  return service || 'mysearch';
+}
+
+function applyDiagnosticService(service) {
+  const normalized = ['mysearch', 'tavily', 'firecrawl', 'exa', 'social'].includes(String(service || '')) ? String(service) : 'mysearch';
+  const select = document.getElementById('diagnostics-service');
+  if (select) select.value = normalized;
+  const title = document.getElementById('detail-drawer-title');
+  if (title) title.textContent = diagnosticsTitleFor(normalized);
+  loadRequestDiagnostics(normalized);
+}
+
 function applyDiagnosticOutcome(outcome) {
   const select = document.getElementById('diagnostics-outcome');
   if (!select) return;
@@ -1777,14 +1797,16 @@ async function loadRequestDiagnostics(service) {
 
 function openDiagnosticsFailedLogs(service) {
   const hours = Number(document.getElementById('diagnostics-hours')?.value);
-  const options = { service: service || 'all', result: 'failed' };
+  const scope = service === undefined ? diagnosticsLogScope() : (service || 'all');
+  const options = { service: scope, result: 'failed' };
   if (USAGE_LOGS_HOURS_OPTIONS.includes(hours)) options.hours = hours;
   openUsageLogs(options);
 }
 
 function openDiagnosticsUsageLogs(service) {
   const hours = Number(document.getElementById('diagnostics-hours')?.value);
-  const options = { service: service || 'all' };
+  const scope = service === undefined ? diagnosticsLogScope() : (service || 'all');
+  const options = { service: scope };
   if (USAGE_LOGS_HOURS_OPTIONS.includes(hours)) options.hours = hours;
   openUsageLogs(options);
 }
@@ -1795,9 +1817,7 @@ async function openRequestDiagnostics(options = {}) {
     ? requestedService
     : (PAGE_KIND === 'mysearch' ? 'mysearch'
       : ['tavily', 'exa', 'firecrawl', 'social'].includes(activeService) ? activeService : 'mysearch');
-  const overviewScope = PAGE_KIND === 'console' && activeService === 'overview' && service === 'mysearch';
-  const logService = PAGE_KIND === 'console' && activeService === 'overview' ? 'all' : service;
-  const title = overviewScope ? '全站请求诊断' : `${getServiceDisplayLabel(service)} 请求诊断`;
+  const title = diagnosticsTitleFor(service);
   const requestedHours = Number(options?.hours);
   const hours = [1, 24, 168, 720].includes(requestedHours) ? requestedHours : 24;
   const requestedOutcome = String(options?.outcome || '').trim();
@@ -1812,18 +1832,21 @@ async function openRequestDiagnostics(options = {}) {
     subtitle: '区分工具调用与上游尝试；不展示搜索词、页面地址或凭证。',
     kind: 'diagnostics',
     bodyHtml: `<div class="drawer-grid drawer-form-grid">
-      <label for="diagnostics-hours">时间范围<select id="diagnostics-hours" onchange="loadRequestDiagnostics('${service}')">
+      <label for="diagnostics-hours">时间范围<select id="diagnostics-hours" onchange="loadRequestDiagnostics(diagnosticsService)">
         <option value="1"${selected(hours, 1)}>近 1 小时</option><option value="24"${selected(hours, 24)}>近 24 小时</option><option value="168"${selected(hours, 168)}>近 7 天</option><option value="720"${selected(hours, 720)}>近 30 天</option>
       </select></label>
-      <label for="diagnostics-outcome">逻辑请求结果<select id="diagnostics-outcome" onchange="loadRequestDiagnostics('${service}')">
+      <label for="diagnostics-service">Provider 范围<select id="diagnostics-service" onchange="applyDiagnosticService(this.value)">
+        <option value="mysearch"${selected(service, 'mysearch')}>全部 provider</option><option value="tavily"${selected(service, 'tavily')}>Tavily</option><option value="firecrawl"${selected(service, 'firecrawl')}>Firecrawl</option><option value="exa"${selected(service, 'exa')}>Exa</option><option value="social"${selected(service, 'social')}>Social / X</option>
+      </select></label>
+      <label for="diagnostics-outcome">逻辑请求结果<select id="diagnostics-outcome" onchange="loadRequestDiagnostics(diagnosticsService)">
         <option value="">全部结果</option><option value="success"${selected(outcome, 'success')}>成功 · success</option><option value="empty"${selected(outcome, 'empty')}>空结果 · empty</option><option value="degraded"${selected(outcome, 'degraded')}>降级 · degraded</option><option value="unavailable"${selected(outcome, 'unavailable')}>不可用 · unavailable</option><option value="error"${selected(outcome, 'error')}>失败 · error</option><option value="deadline"${selected(outcome, 'deadline')}>超时 · deadline</option><option value="cancelled"${selected(outcome, 'cancelled')}>取消 · cancelled</option>
       </select></label>
-      <label for="diagnostics-limit">显示条数<select id="diagnostics-limit" onchange="loadRequestDiagnostics('${service}')">
+      <label for="diagnostics-limit">显示条数<select id="diagnostics-limit" onchange="loadRequestDiagnostics(diagnosticsService)">
         <option value="20"${selected(limit, 20)}>20 条</option><option value="50"${selected(limit, 50)}>50 条</option><option value="100"${selected(limit, 100)}>100 条</option>
       </select></label>
-      <label class="drawer-field-wide" for="diagnostics-q">关键字（tool / request_id / 失败原因）<input id="diagnostics-q" type="search" placeholder="回车筛选，如 search / rate_limited" value="${escapeHtml(q)}" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadRequestDiagnostics('${service}'); }"></label>
+      <label class="drawer-field-wide" for="diagnostics-q">关键字（tool / request_id / 失败原因）<input id="diagnostics-q" type="search" placeholder="回车筛选，如 search / rate_limited" value="${escapeHtml(q)}" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadRequestDiagnostics(diagnosticsService); }"></label>
     </div><div id="diagnostics-status" class="settings-status" role="status" aria-live="polite" aria-atomic="true"></div><div id="diagnostics-content" class="drawer-section-body"></div>`,
-    actionsHtml: `<button id="diagnostics-copy-link" class="btn btn-soft" type="button" onclick="copyDiagnosticsLink()">复制链接</button><button id="diagnostics-all-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsUsageLogs('${logService}')">调用日志</button><button id="diagnostics-failed-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsFailedLogs('${logService}')">失败日志</button><button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics('${service}')">刷新诊断</button>`,
+    actionsHtml: `<button id="diagnostics-copy-link" class="btn btn-soft" type="button" onclick="copyDiagnosticsLink()">复制链接</button><button id="diagnostics-all-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsUsageLogs()">调用日志</button><button id="diagnostics-failed-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsFailedLogs()">失败日志</button><button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics(diagnosticsService)">刷新诊断</button>`,
   });
   await loadRequestDiagnostics(service);
 }
