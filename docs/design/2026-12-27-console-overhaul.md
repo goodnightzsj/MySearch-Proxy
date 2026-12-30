@@ -2617,3 +2617,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   全局摘要测试补 month 断言；全量 **Ran 1660 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150；
   Playwright 预览走查（总览 / Tavily 本月卡片、月份 chip 与置灰、清除恢复、命令面板、`#/logs?month=` 深链）。
 - 资源版本 `?v=console-redesign-113`。
+
+## 144. 第一百四十轮（2026-12-30 傍晚）：生产 QA v86 复扫 r138–r139
+
+- `raw/prod_qa_r103.py` 在 v85 基础上：资源版本断言 `console-redesign-113`；趋势日 / 小时摘要断言含「平均 … 次/日 /
+  次/小时」；总览全局摘要条断言 3 张 `summary-box-action` 按钮（今日调用 / 今日成功率 / 本月调用）且本月卡 onclick 含
+  `month: utcMonthString()`；命令面板搜索「本月」命中「打开本月调用日志」且 hint 含 UTC；调用日志重置状态补 `month: ""`；
+  新增 `openUsageLogs({ month: utcMonthString() })` 状态断言（chip「月份 YYYY-MM UTC」、hash / 导出链接带 `month=`、
+  时间范围与日期输入置灰且 title 提示「移除月份」）与清除后恢复。
+- 结果：**301 状态 0 问题 0 pageerror**（生产 revision `198d333`，`console-redesign-113`）。
