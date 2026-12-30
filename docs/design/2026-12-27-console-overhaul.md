@@ -2583,3 +2583,9 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 部署：r121–r132、r134 均推送 main → CI 成功 → 备份 SQLite → 替换容器 → 生产冒烟 → 清理 rollback。多次 `docker stop`
   停滞：r125 ~7 分钟、r127 ~13 分钟、r130 ~15 分钟；04:41 起宿主 load 升至 27 后 `/health` 间歇超时，r134 部署本身
   在争用初期完成（stop 20 秒）。窗口终态生产 revision `0d5888f`（`console-redesign-111`，1656 tests）。
+
+### 140.1 补记（2026-12-30 17:15）：QA v85 重跑通过
+
+- 宿主恢复（load 0.76，`/health` 200 / MCP 406）后重跑 `raw/prod_qa_r102.py`：前两次失败为 QA 脚本自身等待竞态（慢调用日志
+  等待 `sort=slowest` hash 与行渲染；趋势日柱下钻等待 `date=` 进入 hash 与导出链接），改为 `wait_for_function` 后
+  **297 状态 0 问题 0 pageerror**（生产 revision `ca177c3`，`console-redesign-111`）。
