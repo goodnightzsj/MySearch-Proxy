@@ -2783,3 +2783,40 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   （空字段省略），由当前行字段拼装并整体转义后写入 `onclick`。
 - 测试：`test_console_usage_logs` 断言复制按钮存在与完整摘要字符串；CSS 断言 `.usage-logs-detail-actions`。
   资源版本 `console-redesign-124`。
+
+## 160. 第一百五十五轮（2026-12-31 凌晨）：生产 QA v91（覆盖 r153）
+
+- `raw/prod_qa_r108.py`：资源版本 `console-redesign-123`，在 `21203e7`（r153）上复扫。
+- 结果：**305 状态 0 问题 0 pageerror**（诊断深链、日志行内详情展开 / 收起、详情字段、移动端隐藏、
+  工作台本月提示、全局摘要本月提示全部通过）。
+
+## 161. 第一百五十六轮（2026-12-31 凌晨）：生产 QA v92（覆盖 r154）
+
+- `raw/prod_qa_r109.py`：资源版本 `console-redesign-124`，新增调用日志详情「复制摘要」按钮
+  （`usage-logs-detail-copy`、文本 `复制摘要`、`onclick` 含 `copyText(`）断言，在 `c0e6cd7`（r154）上复扫。
+- 结果：**305 状态 0 问题 0 pageerror**。
+
+## 162. 窗口总结（2026-12-30 21:46–2026-12-31 01:46）：r144–r154
+
+- 交付序列（均已提交 main、推送、CI 成功并部署 122 `mysearch-stack:latest`）：
+  - r144 `77ff5d0` 调用日志 UTC 日期范围 `date_to`（DB / 导出 / API / UI 输入与 chip / hash / 倒序清空）。
+  - r145 `84df08a` 调用日志状态行补成功率（`成功率 X%`），资源 117。
+  - r146 `e3b5679` docs：QA v88（293 状态）。
+  - r147 `c7a3e84` 请求诊断深链 `#/diagnostics?service=&hours=&outcome=&q=&limit=` + 抽屉「复制链接」，
+    表单回填、hash 同步（打开 push / 筛选 replace）、关闭与后退恢复工作台 / 分区 hash；资源 118。
+  - r148 `6221afa` 调用日志行内详情展开（时间按钮 `aria-expanded` / `aria-controls` + 详情行 + 移动端块布局），资源 119。
+  - r149 `15ef8f2` `month_failed` 统计修复（`get_usage_stats` / `get_token_usage_stats` / `build_mysearch_dashboard`）
+    与工作台本月卡片「成功 / 失败」提示；资源 120。
+  - r150 `5da8e4e` Exa「今日成功率」失败时下钻今日失败日志；Tavily upstream 补「本月代理调用」卡片；资源 121。
+  - r151 `b66b32e` 全局摘要本月卡片提示成功 / 失败（说明移入 title）；修复 QA v89 发现的 390px 下日志详情行
+    收起仍可见（`[hidden]` 被 `display:block` 覆盖）；资源 122。
+  - r152 docs：QA v89（`raw/prod_qa_r106.py`，305 状态，发现移动端详情行 hidden 2 条并修复）。
+  - r153 `21203e7` 调用日志行补 `key_id`（`api_key_id`），行内详情显示 API Key 并支持 `drillUsageLogsScope('key', id)`
+    下钻（scope chip / hash / 导出）；资源 123。
+  - r154 `c0e6cd7` 调用日志行内详情「复制摘要」（`copyText`，单行摘要含 id / UTC / 服务 / 端点 / 结果 / 耗时 /
+    HTTP / 失败原因 / token / key）；资源 124。
+- 生产 QA：v88 293 状态 0 问题；v89 305 状态 2 问题（移动端详情行 hidden，已修）；v90 / v91 / v92 各 305 状态
+  0 问题 0 pageerror。生产冒烟 `/tmp/prod_smoke_r147.py`、`r148`、`r149`、`r150`、`r151`、`r153`、`r155` 全部通过。
+- 测试：本地全量 unittest 1672 项（其中 2 项为本地 venv `mcp 1.26.0` 旧依赖导致的 `test_mcp_maintenance_limits`
+  既存错误，CI 按 `mcp[cli]==1.30.0` 安装并通过）；每轮 ruff 通过；预览冒烟 `/tmp/win3/preview_r147.py` …
+  `preview_r155.py` 通过。最终生产 revision 为本 docs 提交（运行时与 `c0e6cd7` 一致，`console-redesign-124`）。
