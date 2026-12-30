@@ -6109,11 +6109,11 @@ function renderOverview(service, payload) {
 
     const overviewEl = document.getElementById(`overview-${service}`);
     overviewEl.innerHTML = `
-      <div class="stat-box stat-box-primary">
+      <button type="button" class="stat-box stat-box-primary stat-box-action" onclick="openUsageLogs({ service: '${service}', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志">
         <div class="label">今日代理调用</div>
         <div class="value">${fmtNum(overview.today_count || 0)}</div>
         <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
-      </div>
+      </button>
       <div class="stat-box">
         <div class="label">Key 池状态</div>
         <div class="value">${fmtNum(payload.keys_active || 0)} <span class="muted">/ ${fmtNum(payload.keys_total || 0)}</span></div>
@@ -6170,11 +6170,11 @@ function renderOverview(service, payload) {
         <div class="value">${upstreamAvailable ? fmtNum(tavilyUpstream.totalRequests) : '未读取到'}</div>
         <div class="hint">${upstreamAvailable ? `成功 ${fmtNum(tavilyUpstream.successCount)} · 错误 ${fmtNum(tavilyUpstream.errorCount)} · 配额耗尽 ${fmtNum(tavilyUpstream.quotaExhaustedCount)}${tavilyUpstream.adminConfigured && !tavilyUpstream.adminConnected && tavilyUpstream.adminDetail ? ` · admin: ${escapeHtml(tavilyUpstream.adminDetail)}` : ''}` : '当前只确认了 Gateway 可转发，未拿到上游请求统计。'}</div>
       </div>
-      <div class="stat-box">
+      <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志">
         <div class="label">今日代理调用</div>
         <div class="value">${fmtNum(overview.today_count || 0)}</div>
         <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
-      </div>
+      </button>
       <div class="stat-box">
         <div class="label">本地回退 Key</div>
         <div class="value">${fmtNum(payload.keys_active || 0)} <span class="muted">/ ${fmtNum(payload.keys_total || 0)}</span></div>
@@ -6219,11 +6219,11 @@ function renderOverview(service, payload) {
       <div class="value">${fmtNum(payload.keys_active || 0)} <span class="muted">/ ${fmtNum(payload.keys_total || 0)}</span></div>
       <div class="hint">活跃 / 总数</div>
     </div>
-    <div class="stat-box">
+    <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志">
       <div class="label">今日代理调用</div>
       <div class="value">${fmtNum(overview.today_count || 0)}</div>
       <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
-    </div>
+    </button>
     <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', month: utcMonthString() })" title="查看本月（UTC）代理调用日志">
       <div class="label">本月代理调用</div>
       <div class="value">${fmtNum(overview.month_count || 0)}</div>

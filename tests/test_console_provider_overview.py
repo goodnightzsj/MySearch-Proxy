@@ -1,0 +1,81 @@
+"""Provider overview stat cards: clickable today / month drilldowns."""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CONSOLE = ROOT / "proxy/static/js/console.js"
+
+HARNESS = r"""
+const assert = require('node:assert/strict');
+const elements = {};
+const document = {getElementById: id => {
+  if (!elements[id]) elements[id] = {innerHTML: ''};
+  return elements[id];
+}};
+const escapeHtml = value => String(value ?? '')
+  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+const fmtNum = value => String(value);
+const renderUsageTrend = () => {};
+const getTavilyUpstreamSummary = () => null;
+const animateNumericChildren = () => {};
+const quotaBar = () => '';
+const SERVICE_META = {
+  exa: {quotaSource: 'Exa quota'},
+  firecrawl: {quotaSource: 'Firecrawl quota'},
+  tavily: {quotaSource: 'Tavily quota'},
+};
+const tavilyModeLabel = mode => mode;
+const tavilyModeSourceLabel = source => source;
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
+class ProviderOverviewCardsTests(unittest.TestCase):
+    def test_today_and_month_cards_are_action_buttons(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        match = re.search(r"^function renderOverview\(", source, re.MULTILINE)
+        self.assertIsNotNone(match)
+        start = match.start()
+        end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+        scenario = r"""
+renderOverview('exa', {
+  overview: {today_count: 3, today_success: 2, today_failed: 1, month_count: 5, month_success: 4},
+  keys_active: 1, keys_total: 2, tokens: [],
+});
+const exa = elements['overview-exa'].innerHTML;
+assert.ok(exa.includes(`<button type="button" class="stat-box stat-box-primary stat-box-action" onclick="openUsageLogs({ service: 'exa', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志">`), 'exa today card drills into today logs');
+assert.ok(exa.includes(`onclick="openUsageLogs({ service: 'exa', month: utcMonthString() })"`), 'exa month card drills into month logs');
+
+renderOverview('firecrawl', {
+  overview: {today_count: 2, today_success: 1, today_failed: 1, month_count: 9, month_success: 8},
+  keys_active: 1, keys_total: 1, real_quota: {total_limit: 10, total_used: 3, total_remaining: 7},
+});
+const fc = elements['overview-firecrawl'].innerHTML;
+assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'firecrawl today card drills into today logs');
+assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', month: utcMonthString() })" title="查看本月（UTC）代理调用日志"`), 'firecrawl month card drills into month logs');
+assert.equal((fc.match(/stat-box-action/g) || []).length, 2, 'today and month are the only action cards');
+
+renderOverview('tavily', {
+  routing: {effective_mode: 'upstream'},
+  overview: {today_count: 4, today_success: 4, today_failed: 0},
+  keys_active: 0, keys_total: 0,
+});
+const tv = elements['overview-tavily'].innerHTML;
+assert.ok(tv.includes(`onclick="openUsageLogs({ service: 'tavily', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'tavily upstream today card drills into today logs');
+assert.ok(!tv.includes('NaN') && !tv.includes('undefined'));
+"""
+        script = HARNESS + source[start:end] + "\n" + scenario
+        result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

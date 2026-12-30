@@ -2626,3 +2626,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   新增 `openUsageLogs({ month: utcMonthString() })` 状态断言（chip「月份 YYYY-MM UTC」、hash / 导出链接带 `month=`、
   时间范围与日期输入置灰且 title 提示「移除月份」）与清除后恢复。
 - 结果：**301 状态 0 问题 0 pageerror**（生产 revision `198d333`，`console-redesign-113`）。
+
+## 145. 第一百四十一轮（2026-12-30 傍晚）：Provider 概览「今日代理调用」卡片下钻
+
+- 前端：`renderOverview` 三个分支（Exa、Tavily 上游模式、默认本地额度模式）的「今日代理调用」卡片从 `div.stat-box`
+  改为 `button.stat-box.stat-box-action`（Exa 保留 `stat-box-primary`），点击 `openUsageLogs({ service, date: utcDateString(0) })`，
+  title「查看今日（UTC）代理调用日志」；与 r139 的「本月代理调用」按钮卡片成对。
+- 测试：新增 `tests/test_console_provider_overview.py`（stub `renderUsageTrend` 等，断言 Exa / Firecrawl 默认 / Tavily 上游三套
+  卡片的今日与本月按钮 onclick / title）；全量 **Ran 1661 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、
+  `ui_sweep.py` 150/150；Playwright 预览走查（Firecrawl / Tavily 今日卡片点击打开对应 service + 今日日期日志）。
+- 资源版本 `?v=console-redesign-114`。
