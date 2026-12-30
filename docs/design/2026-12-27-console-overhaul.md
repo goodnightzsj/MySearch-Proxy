@@ -2944,3 +2944,44 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - `@media (max-width: 720px)` 下：`.ops-brand` 间距 12px → 8px；隐藏 `.ops-brand-copy span` kicker；
   `.ops-brand-copy h1` 去上边距、字号 16px → 15px 并 `white-space: nowrap`，消除窄屏下品牌文案折成三行的问题。
 - 测试：新增 `tests/test_console_mobile_topbar.py` 断言 720px 媒体块内三条规则；资源版本 `console-redesign-138`。
+
+## 178. 生产 QA v96 / v97（2026-12-31 凌晨）
+
+- v96（`raw/prod_qa_r113.py`，321 状态）在 r166 `90425ad` 上执行：新增诊断 Provider 选择器（选项 / 切换标题与 hash /
+  `diagnosticsLogScope`）、调用日志 `failed` 排序（选项、hash、失败行在前、导出忽略排序）、诊断清除筛选按钮（空结果与有结果
+  两种路径）、Key 成功率行与抽屉、Token 摘要合成断言；结果 321 状态 0 问题 0 pageerror。
+- v97（`raw/prod_qa_r114.py`，321 状态）在 r171 `4e9d25e` 上执行：资源版本改为 `console-redesign-138`，并把本月提示正则
+  更新为 `成功 X · 失败 Y · 成功率 Z%`（全局摘要）与 `成功 X / 失败 Y · 成功率 Z%`（Provider）；首轮因 QA 脚本仍按旧
+  文案匹配报 9 条 `summary-month-hint` / `provider-month-hint`（产品行为符合 r168 设计），更新断言后复跑 321 状态
+  0 问题 0 pageerror。
+
+## 179. 窗口总结（2026-12-31 01:11–05:11）：r158–r171
+
+- 本窗口交付 r158–r171 共 14 轮（均 commit + push + CI 成功 + 部署 122）：
+  - r158 `eed20d4` 用量 CSV 导出新增 `key_id` 列（DB `export_usage_logs` 行补 `key_id`，API 11 列）。
+  - r159 `1ea8bae` 快捷键 `D` 打开请求诊断 + 帮助表行（资源 126）。
+  - r160 `34de3ee` 调用日志分页首页 / 末页按钮与禁用态 + pager 换行（资源 127）。
+  - r161 `9ed19a5` 用量趋势数据表「成功率」列（日 / 小时共用，空样本 `—`，资源 128）。
+  - r162 `c716a10` 请求诊断 Provider 范围下拉 + 动态标题 / hash / 日志范围 + 表单 2 列（资源 129）。
+  - r163 `c54df13` 调用日志「失败优先」排序 `sort=failed`（后端 + 下拉 + hash / 深链，资源 130）。
+  - r164 `a5dd6bc` 诊断有结果且带筛选时顶部「清除筛选」入口（资源 131）；与 r165/r166 合并部署。
+  - r165 `198c4ee` Token 列表与详情成功率（`formatSuccessRate`，资源 132）。
+  - r166 `90425ad` API Key 列表与详情成功率 + 代理统计 2×2 成功率卡片（资源 133）。
+  - r167 `9932b53` 命令面板「打开失败优先日志」「打开本月失败日志」（资源 134）。
+  - r168 `2de6a40` 全局 / Provider 本月提示附成功率 + Token 抽屉今日 / 本月成功率卡片（资源 135）。
+  - r169 `4d54b89` 请求诊断「复制摘要」按钮 + `diagnosticsSummaryText`（资源 136）。
+  - r170 `60efb51` 物理尝试卡片 Request / Call ID 复制按钮（资源 137）。
+  - r171 `4e9d25e` 移动端（≤720px）顶栏隐藏 kicker、标题单行 15px、品牌间距收紧（资源 138）。
+- 生产部署序列：r158–r163 各自部署（`eed20d4` → `1ea8bae` → `34de3ee` → `9ed19a5` → `c716a10` → `c54df13`）；
+  r164–r166 合并部署 `90425ad`（r164 CI 被并发 push 取消，r165 镜像拉取后 stop 停滞期间拉到 r166 镜像）；
+  r167 `9932b53`；r168 `2de6a40`；r169 `4d54b89`；r170 `60efb51`；r171 `4e9d25e`（本窗口运行时终态）。
+- 部署观察：`docker stop` 停滞 r162 ~11m07s、r167 12m44s、r169 13m29s、r171 13m03s；其余 r163/r168/r170 数十秒。
+  脚本均未中途 kill，等待自行完成后跑生产冒烟并删除回滚容器。
+- 验证：每轮 CI `docker-publish.yml` Verify + 三镜像成功；本地控制台测试最终 163 项；本地全量 unittest 1684 项
+  （2 项 `test_mcp_maintenance_limits` 为本地 venv `mcp 1.26.0` 旧依赖既存错误，CI 按 `mcp[cli]==1.30.0` 通过）；
+  预览冒烟 `preview_r158.py` … `preview_r171.py`、生产冒烟 `prod_smoke_r158.py` … `prod_smoke_r171.py` 全部通过；
+  QA v94 313（r161）、v95 317（r162）、v96 321（r166 `90425ad`）、v97 321（r171 `4e9d25e`）均 0 问题 0 pageerror。
+- 生产终态（本窗口）：122 `mysearch-stack` 运行 `:latest` revision `4e9d25e75a3da379b7725864930006970039aa65`
+  （`console-redesign-138`，restarts=0），`/health` 200 / MCP 406 / DB integrity ok，回滚容器已删除。
+- 操作教训：`docker-publish.yml` 的 `concurrency.cancel-in-progress: true` —— 上一轮 CI 结束前 push 下一轮会取消上一轮
+  镜像构建；部署 stop 停滞期间不要提前 pull 下一轮镜像（脚本稍后 `docker run :latest` 会直接启动新标签）。
