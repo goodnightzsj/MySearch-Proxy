@@ -2867,13 +2867,13 @@ async def export_usage_csv(
     writer = csv.writer(buffer)
     writer.writerow([
         "id", "created_at", "service", "endpoint", "success", "latency_ms",
-        "failure_reason", "upstream_status", "token_id", "token_name",
+        "failure_reason", "upstream_status", "token_id", "token_name", "key_id",
     ])
     for row in export["rows"]:
         writer.writerow([
             row["id"], row["created_at"], row["service"], _csv_cell(row["endpoint"]),
             1 if row["success"] else 0, row["latency_ms"], _csv_cell(row["failure_reason"]),
-            row["upstream_status"], row["token_id"], _csv_cell(row["token_name"]),
+            row["upstream_status"], row["token_id"], _csv_cell(row["token_name"]), row["key_id"],
         ])
     scope = normalized or "all"
     if hour_filter:

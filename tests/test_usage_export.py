@@ -154,6 +154,7 @@ class ExportUsageLogsTests(unittest.TestCase):
         self._log("tavily", 0, self.now, endpoint="extract", failure_reason="rate_limited", api_key_id=22)
         exported = self.db.export_usage_logs(days=7, key_id=11)
         self.assertEqual([row["endpoint"] for row in exported["rows"]], ["search"])
+        self.assertEqual(exported["rows"][0]["key_id"], 11)
         self.assertEqual(self.db.export_usage_logs(days=7, key_id=999)["rows"], [])
 
     def test_export_date_filter_scopes_utc_day(self) -> None:
@@ -288,8 +289,8 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         token_id = conn.execute("SELECT id FROM tokens").fetchone()["id"]
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         conn.execute(
-            "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
-            " VALUES ('tavily', ?, 'search', 1, 120, ?, '', NULL)",
+            "INSERT INTO usage_logs (service, token_id, api_key_id, endpoint, success, latency_ms, created_at, failure_reason, upstream_status)"
+            " VALUES ('tavily', ?, 5, 'search', 1, 120, ?, '', NULL)",
             (token_id, now),
         )
         conn.execute(
@@ -315,13 +316,15 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         rows = list(csv.reader(io.StringIO(text.lstrip("﻿"))))
         self.assertEqual(rows[0], [
             "id", "created_at", "service", "endpoint", "success", "latency_ms",
-            "failure_reason", "upstream_status", "token_id", "token_name",
+            "failure_reason", "upstream_status", "token_id", "token_name", "key_id",
         ])
         self.assertEqual(len(rows), 4)
         by_endpoint = {row[3]: row for row in rows[1:]}
         self.assertEqual(by_endpoint["search"][2], "tavily")
         self.assertEqual(by_endpoint["search"][4], "1")
         self.assertEqual(by_endpoint["search"][9], "'=cmd|calc", "formula-like token name is neutralized")
+        self.assertEqual(by_endpoint["search"][10], "5", "key_id column carries api_key_id")
+        self.assertEqual(by_endpoint["v2/search"][10], "", "missing api_key_id is blank")
         self.assertEqual(by_endpoint["v2/search"][4], "0")
         self.assertEqual(by_endpoint["v2/search"][6], "rate_limited")
         self.assertEqual(by_endpoint["v2/search"][7], "429")
@@ -408,6 +411,7 @@ class UsageExportEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         rows = list(csv.reader(io.StringIO(response.text.lstrip("﻿"))))
         self.assertEqual([row[3] for row in rows[1:]], ["search"])
+        self.assertEqual(rows[1][10], "11", "key_id column carries api_key_id")
 
     async def test_mysearch_scope_exports_only_mysearch_token_rows(self) -> None:
         conn = server.db.get_conn()

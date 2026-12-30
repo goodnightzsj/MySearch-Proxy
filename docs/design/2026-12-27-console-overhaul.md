@@ -2827,3 +2827,10 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   名称 + `#id` 文案不变；无 Token 仍显示 `—`），与主行 Token 单元格及 API Key 下钻一致。
 - 测试：`test_console_usage_logs` 断言详情 Token 下钻与主行 / 详情合计 4 处 token 下钻、主行单元格按钮数更新为 11。
   资源版本 `console-redesign-125`。
+
+## 164. 第一百五十八轮（2026-12-31 凌晨）：CSV 导出补 `key_id` 列
+
+- `export_usage_logs` 行查询补 `u.api_key_id`，行字典新增 `key_id`；`/api/usage/export.csv` 表头与每行在
+  `token_name` 后追加 `key_id` 列（空值留空，不含凭证；筛选参数 `key_id` 此前已存在）。
+- 测试：`test_usage_export` 断言数据库导出行 `key_id`、CSV 表头 11 列、`key_id=11` 过滤导出 `key_id` 列值、
+  种子行 `api_key_id=5` 导出 `5` 与缺失为空。后端变更，资源版本保持 `console-redesign-125`。

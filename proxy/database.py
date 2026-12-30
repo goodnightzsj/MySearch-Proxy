@@ -1985,7 +1985,7 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     rows = conn.execute(
         "SELECT u.id, strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at, u.service, u.endpoint,"
         " u.success, u.latency_ms, COALESCE(u.failure_reason, '') AS failure_reason,"
-        " u.upstream_status, u.token_id, COALESCE(t.name, '') AS token_name"
+        " u.upstream_status, u.token_id, u.api_key_id, COALESCE(t.name, '') AS token_name"
         " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id"
         " WHERE " + " AND ".join(filters) +
         " ORDER BY u.id DESC LIMIT ?",
@@ -2010,6 +2010,7 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
                 "failure_reason": row["failure_reason"],
                 "upstream_status": row["upstream_status"],
                 "token_id": row["token_id"],
+                "key_id": row["api_key_id"],
                 "token_name": row["token_name"],
             }
             for row in rows
