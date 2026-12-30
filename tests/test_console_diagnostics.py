@@ -319,6 +319,8 @@ assert.equal((html.match(/tag-button is-active/g) || []).length, 2, 'one active 
 const plain = renderRequestDiagnostics(payload());
 assert.ok(plain.includes('明细最多 20 条'), 'missing limit falls back to 20');
 assert.ok(!plain.includes('tag-button is-active'), 'no active chip without filters');
+assert.ok(plain.includes('当前范围暂无记录。'), 'unfiltered empty state does not blame filters');
+assert.ok(!plain.includes('diagnostics-clear-filters'), 'unfiltered empty state hides clear filters button');
 """)
 
     def test_load_error_retry_and_old_generation_do_not_replace_new_content(self) -> None:

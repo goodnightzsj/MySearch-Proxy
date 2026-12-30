@@ -2636,3 +2636,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   卡片的今日与本月按钮 onclick / title）；全量 **Ran 1661 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、
   `ui_sweep.py` 150/150；Playwright 预览走查（Firecrawl / Tavily 今日卡片点击打开对应 service + 今日日期日志）。
 - 资源版本 `?v=console-redesign-114`。
+
+## 146. 第一百四十二轮（2026-12-30 傍晚）：诊断无筛选空状态不显示「清除筛选」
+
+- 前端：`renderRequestDiagnostics` 区分无筛选与有筛选空状态——`payload.outcome || payload.q` 为空时显示「当前范围暂无记录。」
+  且不渲染「清除筛选」按钮；有筛选时保留「当前筛选暂无记录。清除筛选」。修复 QA v87 发现的问题：当窗口内本就没有
+  诊断记录时，空状态误显示无意义的「清除筛选」按钮。
+- 测试：`tests/test_console_diagnostics.py` 增加无筛选空状态文案与不渲染 `diagnostics-clear-filters` 断言；全量
+  **Ran 1661 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、`ui_sweep.py` 150/150。
+- 资源版本 `?v=console-redesign-115`。
