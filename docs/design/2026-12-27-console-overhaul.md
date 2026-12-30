@@ -2849,3 +2849,10 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   新增「首页」「末页」按钮，首尾页时对应按钮禁用；`.usage-logs-pager` 增加 `flex-wrap: wrap` 防止窄屏溢出。
 - 测试：`test_console_usage_logs` 新增 `test_jump_usage_logs_page_first_and_last`，并断言首页 / 末页按钮的禁用状态
   与模板标记；资源版本 `console-redesign-127`。
+
+## 167. 第一百六十一轮（2026-12-31 凌晨）：趋势数据表新增「成功率」列
+
+- `renderUsageTrend` 数据表在「合计」与「上期」之间新增「成功率」列（`success / total` 四舍五入百分比，无样本显示 `—`），
+  日视图与 24 小时视图共用；表头无上期时 5 列、有上期时 6 列。
+- 测试：`test_console_usage_trend` 更新日 / 小时 / 上期行断言并新增空样本 `—` 断言与列数断言；资源版本
+  `console-redesign-128`。

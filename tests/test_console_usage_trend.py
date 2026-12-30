@@ -70,7 +70,8 @@ assert.ok(html.includes('aria-label="近 14 天每日调用量柱状图"'), 'cha
 assert.equal((html.match(/is-clickable/g) || []).length, 14, 'daily columns are clickable');
 assert.ok(html.includes(`onclick="openUsageLogs({ service: 'tavily', date: '2026-12-19' })"`), 'clicking a day opens usage logs scoped to that date');
 assert.equal((html.match(/class="usage-logs-cell-link trend-table-date"/g) || []).length, 14, 'daily table date cells are clickable');
-assert.ok(html.includes(`<tr><td><button type="button" class="usage-logs-cell-link trend-table-date" title="查看当日调用日志" onclick="openUsageLogs({ service: 'tavily', date: '2026-12-19' })">2026-12-19</button></td><td>9</td><td>1</td><td>10</td></tr>`), 'daily table date cell drills into that date');
+assert.ok(html.includes(`<tr><td><button type="button" class="usage-logs-cell-link trend-table-date" title="查看当日调用日志" onclick="openUsageLogs({ service: 'tavily', date: '2026-12-19' })">2026-12-19</button></td><td>9</td><td>1</td><td>10</td><td>90%</td></tr>`), 'daily table date cell drills into that date');
+assert.ok(html.includes('<td>0</td><td>0</td><td>0</td><td>—</td></tr>'), 'empty day rate is an em dash');
 assert.ok(!html.includes('NaN'), 'no NaN in output');
 """)
 
@@ -301,7 +302,7 @@ assert.ok(hourly.includes('aria-label="近 24 小时每小时调用量柱状图"
 assert.ok(hourly.includes('aria-label="12-27 05:00：成功 8，失败 2"'));
 assert.ok(hourly.includes('data-tip="12-27 05:00 · 共 10 次 · 成功 8 · 失败 2"'));
 assert.ok(hourly.includes('<th scope="col">时间</th>'));
-assert.ok(hourly.includes('<tr><td><button type="button" class="usage-logs-cell-link trend-table-date" title="查看该小时调用日志" onclick="openUsageLogs({ service: \'tavily\', hour: \'2026-12-27T05\' })">12-27 05:00</button></td><td>8</td><td>2</td><td>10</td></tr>'));
+assert.ok(hourly.includes('<tr><td><button type="button" class="usage-logs-cell-link trend-table-date" title="查看该小时调用日志" onclick="openUsageLogs({ service: \'tavily\', hour: \'2026-12-27T05\' })">12-27 05:00</button></td><td>8</td><td>2</td><td>10</td><td>80%</td></tr>'));
 assert.ok(!hourly.includes('较前'), 'hourly view has no day-over-day delta');
 assert.ok(hourly.includes('aria-pressed="true" onclick="setUsageTrendMode(\'hourly\')"'));
 assert.ok(hourly.includes('aria-pressed="false" onclick="setUsageTrendDays(14)"'));
@@ -421,7 +422,7 @@ assert.ok(html.includes('data-tip="2026-12-47 · 共 14 次 · 成功 14 · 失�
 assert.ok(html.includes('<span>20</span><span>10</span><span>0</span>'), 'axis covers previous peak too');
 assert.ok(html.includes('style="height: 70%"'), 'current bar at 14/20');
 assert.ok(html.includes('<th scope="col">上期</th>'), 'data table gains previous column');
-assert.ok(html.includes(`<tr><td><button type="button" class="usage-logs-cell-link trend-table-date" title="查看当日调用日志" onclick="openUsageLogs({ service: 'tavily', date: '2026-12-47' })">2026-12-47</button></td><td>14</td><td>0</td><td>14</td><td>10</td></tr>`), 'table row carries previous value');
+assert.ok(html.includes(`<tr><td><button type="button" class="usage-logs-cell-link trend-table-date" title="查看当日调用日志" onclick="openUsageLogs({ service: 'tavily', date: '2026-12-47' })">2026-12-47</button></td><td>14</td><td>0</td><td>14</td><td>100%</td><td>10</td></tr>`), 'table row carries previous value');
 
 // 上期为 0 时不画空心柱、不加图例、不出现在 tooltip。
 renderUsageTrend('tavily', {trend: build(40, 0, 55, 5)});
@@ -430,7 +431,7 @@ assert.ok(!empty.includes('trend-ghost'));
 assert.ok(!empty.includes('has-prev'));
 assert.ok(!empty.includes('trend-swatch-prev'));
 assert.ok(!empty.includes('上期'));
-assert.equal((empty.match(/<th scope="col">/g) || []).length, 4, 'table keeps 4 columns without previous period');
+assert.equal((empty.match(/<th scope="col">/g) || []).length, 5, 'table keeps 5 columns without previous period');
 
 // 上一周期峰值高于当前时，坐标轴以两者最大值取整。
 renderUsageTrend('tavily', {trend: build(33, 28, 50, 14)});
@@ -450,7 +451,7 @@ assert.ok(hourly.includes('class="trend-columns has-prev"'));
 assert.ok(hourly.includes('class="trend-ghost" style="height: 50%"'));
 assert.ok(hourly.includes('上期同小时 10 次'));
 assert.ok(hourly.includes('空心柱为前 24 小时同时段调用量'));
-assert.equal((hourly.match(/<th scope="col">/g) || []).length, 5, 'hourly table also carries previous column');
+assert.equal((hourly.match(/<th scope="col">/g) || []).length, 6, 'hourly table also carries previous column');
 usageTrendMode = 'daily';
 """)
 

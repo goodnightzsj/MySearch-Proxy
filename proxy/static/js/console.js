@@ -5159,10 +5159,11 @@ function renderUsageTrend(service, payload) {
   const rows = series.map((item, index) => {
     const previous = showPrevious ? previousSeries[index] : null;
     const previousCell = showPrevious ? `<td>${fmtNum(previous ? previous.total : 0)}</td>` : '';
+    const successRate = item.total ? `${Math.round((item.success / item.total) * 100)}%` : '—';
     const stampCell = hourlyMode
       ? `<button type="button" class="usage-logs-cell-link trend-table-date" title="查看该小时调用日志" onclick="openUsageLogs({ service: '${escapeHtml(logService)}', hour: '${escapeHtml(item.hourKey)}' })">${escapeHtml(item.stamp)}</button>`
       : `<button type="button" class="usage-logs-cell-link trend-table-date" title="查看当日调用日志" onclick="openUsageLogs({ service: '${escapeHtml(logService)}', date: '${escapeHtml(item.stamp)}' })">${escapeHtml(item.stamp)}</button>`;
-    return `<tr><td>${stampCell}</td><td>${fmtNum(item.success)}</td><td>${fmtNum(item.failed)}</td><td>${fmtNum(item.total)}</td>${previousCell}</tr>`;
+    return `<tr><td>${stampCell}</td><td>${fmtNum(item.success)}</td><td>${fmtNum(item.failed)}</td><td>${fmtNum(item.total)}</td><td>${successRate}</td>${previousCell}</tr>`;
   }).join('');
   const middle = series[Math.floor(series.length / 2)];
   const desc = (hourlyMode
@@ -5210,7 +5211,7 @@ function renderUsageTrend(service, payload) {
         <summary>查看数据表</summary>
         <div class="trend-table-wrap" tabindex="0" role="region" aria-label="用量趋势数据表">
           <table>
-            <thead><tr><th scope="col">${tableHead}</th><th scope="col">成功</th><th scope="col">失败</th><th scope="col">合计</th>${showPrevious ? '<th scope="col">上期</th>' : ''}</tr></thead>
+            <thead><tr><th scope="col">${tableHead}</th><th scope="col">成功</th><th scope="col">失败</th><th scope="col">合计</th><th scope="col">成功率</th>${showPrevious ? '<th scope="col">上期</th>' : ''}</tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
