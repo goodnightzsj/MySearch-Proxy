@@ -16,7 +16,7 @@ FUNCTIONS = (
     "escapeHtml", "fmtNum", "formatTime", "drawerMetric", "drawerSection", "setStatus",
     "diagnosticDuration", "renderDiagnosticDistribution", "renderDiagnosticSummary",
     "renderDiagnosticUsage", "renderDiagnosticAttempt", "renderDiagnosticRequest",
-    "renderRequestDiagnostics", "diagnosticsTitleFor", "diagnosticsLogScope", "applyDiagnosticService", "applyDiagnosticOutcome", "applyDiagnosticReason", "resetDiagnosticFilters", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openDiagnosticsUsageLogs", "openRequestDiagnostics",
+    "renderRequestDiagnostics", "diagnosticsTitleFor", "diagnosticsLogScope", "applyDiagnosticService", "applyDiagnosticOutcome", "applyDiagnosticReason", "resetDiagnosticFilters", "diagnosticsSummaryText", "copyDiagnosticsSummary", "copyText", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openDiagnosticsUsageLogs", "openRequestDiagnostics",
     "openDetailDrawer", "closeDetailDrawer",
     "parseDiagnosticsHash", "buildDiagnosticsHash", "syncDiagnosticsHash", "clearDiagnosticsHash",
     "copyDiagnosticsLink", "copyCurrentViewLink",
@@ -50,6 +50,8 @@ const syncOverlayState = () => {};
 const focusOverlay = () => {};
 let diagnosticsLoadGeneration = 0;
 let diagnosticsService = 'mysearch';
+let lastDiagnosticsPayload = null;
+const flashButtonState = (el, label, tone) => { el.lastFlash = [label, tone]; };
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const usageLogCalls = [];
@@ -523,6 +525,43 @@ await openRequestDiagnostics();
 historyCalls.length = 0;
 closeDetailDrawer();
 assert.deepEqual(historyCalls, [['replace', '#/config']], 'mysearch page restores its quickstart hash');
+""")
+
+    def test_copy_diagnostics_summary_formats_counts_and_reasons(self) -> None:
+        self.run_console(r"""
+api = async () => payload();
+await openRequestDiagnostics();
+assert.ok(node('detail-drawer-actions').innerHTML.includes('id="diagnostics-copy-summary"'), 'drawer exposes copy summary action');
+assert.ok(node('detail-drawer-actions').innerHTML.includes('copyDiagnosticsSummary(this)'), 'copy summary passes button');
+const rich = {
+  hours: 168, service: 'tavily', since: '2026-11-10 00:00:00',
+  logical_requests: {count: 12, success_count: 9, failure_count: 2, degraded_count: 1,
+    outcomes: {success: 8, empty: 1, degraded: 1, error: 1, deadline: 1}, failure_reasons: {timeout: 2, rate_limited: 1, '': 4},
+    p50_ms: 400, p95_ms: 2400},
+  physical_attempts: {count: 15, success_count: 12, failure_count: 3, degraded_count: 0,
+    outcomes: {}, failure_reasons: {upstream_5xx: 2, rate_limited: 1}, p50_ms: 120, p95_ms: 900},
+};
+assert.equal(diagnosticsSummaryText(rich), [
+  '请求诊断 · tavily · 近 168 小时（UTC 自 2026-11-10 00:00:00）',
+  '逻辑请求：共 12 · 成功 9 · 失败 2 · 降级 1 · p50 400 ms · p95 2,400 ms',
+  '物理尝试：共 15 · 成功 12 · 失败 3 · p50 120 ms · p95 900 ms',
+  '逻辑请求失败原因：timeout×2、rate_limited×1',
+  '物理尝试失败原因：upstream_5xx×2、rate_limited×1',
+].join('\n'));
+assert.ok(diagnosticsSummaryText({...rich, service: 'xai'}).includes('请求诊断 · social ·'), 'xai maps to social label');
+assert.ok(diagnosticsSummaryText({...rich, service: 'mysearch'}).includes('请求诊断 · 全部 provider ·'), 'mysearch maps to all providers');
+assert.ok(!diagnosticsSummaryText({...rich, logical_requests: {...rich.logical_requests, degraded_count: 0}}).includes('降级'), 'zero degraded omitted');
+
+const button = {};
+lastDiagnosticsPayload = rich;
+copyDiagnosticsSummary(button);
+await flush();
+assert.equal(clipboard.at(-1), diagnosticsSummaryText(rich));
+assert.deepEqual(button.lastFlash, ['已复制', 'success']);
+lastDiagnosticsPayload = null;
+toasts.length = 0;
+copyDiagnosticsSummary(button);
+assert.deepEqual(toasts.at(-1), {message: '诊断数据尚未加载。', type: 'warn'});
 """)
 
     def test_drawer_form_grid_styles(self) -> None:

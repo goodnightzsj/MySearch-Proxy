@@ -2920,3 +2920,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`test_console_global_summary` 提取 `formatSuccessRate` 并断言 `成功 23 · 失败 2 · 成功率 92%`；
   `test_console_provider_overview` 断言 Exa 80% / 100%、Firecrawl 89%、Tavily upstream 83%；
   `test_console_token_summary` 新增 `test_token_drawer_shows_rate_cards_and_hints`；资源版本 `console-redesign-135`。
+
+## 175. 第一百六十九轮（2026-12-31 凌晨）：请求诊断「复制摘要」
+
+- 新增 `lastDiagnosticsPayload`（`loadRequestDiagnostics` 成功且 generation 匹配时保存最新 payload）、
+  `diagnosticsSummaryText(payload)` 与 `copyDiagnosticsSummary(button)`：生成纯文本摘要（Provider 范围标签、时间范围与
+  UTC 起点、逻辑请求 / 物理尝试的数量 · 成功 · 失败 · 降级（非 0 才显示）· p50 · p95，各自前 5 个失败原因按次数倒序），
+  通过 `copyText` 写入剪贴板并反馈按钮状态；尚未加载时 `showToast` 提示「诊断数据尚未加载。」。
+- 诊断抽屉动作区新增「复制摘要」按钮（`#diagnostics-copy-summary`，位于「复制链接」之后）。
+- 测试：`test_console_diagnostics` 新增 `test_copy_diagnostics_summary_formats_counts_and_reasons`，覆盖摘要格式、
+  xai → social / mysearch → 全部 provider 标签、降级为 0 省略、复制成功与未加载提示；资源版本 `console-redesign-136`。

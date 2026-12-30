@@ -1739,6 +1739,7 @@ function renderRequestDiagnostics(payload) {
 }
 
 let diagnosticsService = 'mysearch';
+let lastDiagnosticsPayload = null;
 
 function diagnosticsTitleFor(service) {
   if (PAGE_KIND === 'console' && activeService === 'overview' && service === 'mysearch') return '全站请求诊断';
@@ -1782,6 +1783,45 @@ function resetDiagnosticFilters() {
   loadRequestDiagnostics(diagnosticsService);
 }
 
+function diagnosticsSummaryText(payload = {}) {
+  const service = payload.service === 'xai' ? 'social' : payload.service;
+  const providerLabel = !service || service === 'mysearch' ? '全部 provider' : getServiceDisplayLabel(service);
+  const summarize = (summary = {}) => {
+    const pieces = [
+      `共 ${fmtNum(summary.count || 0)}`,
+      `成功 ${fmtNum(summary.success_count || 0)}`,
+      `失败 ${fmtNum(summary.failure_count || 0)}`,
+    ];
+    if (Number(summary.degraded_count || 0) > 0) pieces.push(`降级 ${fmtNum(summary.degraded_count)}`);
+    pieces.push(`p50 ${diagnosticDuration(summary.p50_ms)}`, `p95 ${diagnosticDuration(summary.p95_ms)}`);
+    return pieces.join(' · ');
+  };
+  const reasonsText = (reasons) => Object.entries(reasons || {})
+    .filter(([reason]) => reason)
+    .sort((left, right) => Number(right[1]) - Number(left[1]) || String(left[0]).localeCompare(String(right[0])))
+    .slice(0, 5)
+    .map(([reason, count]) => `${reason}×${fmtNum(count)}`)
+    .join('、');
+  const lines = [
+    `请求诊断 · ${providerLabel} · 近 ${fmtNum(payload.hours || 0)} 小时（UTC 自 ${payload.since || '未知'}）`,
+    `逻辑请求：${summarize(payload.logical_requests)}`,
+    `物理尝试：${summarize(payload.physical_attempts)}`,
+  ];
+  const logicalReasons = reasonsText(payload.logical_requests?.failure_reasons);
+  if (logicalReasons) lines.push(`逻辑请求失败原因：${logicalReasons}`);
+  const physicalReasons = reasonsText(payload.physical_attempts?.failure_reasons);
+  if (physicalReasons) lines.push(`物理尝试失败原因：${physicalReasons}`);
+  return lines.join('\n');
+}
+
+function copyDiagnosticsSummary(button) {
+  if (!lastDiagnosticsPayload) {
+    showToast('诊断数据尚未加载。', 'warn');
+    return;
+  }
+  copyText(diagnosticsSummaryText(lastDiagnosticsPayload), button);
+}
+
 async function loadRequestDiagnostics(service) {
   diagnosticsService = service;
   const generation = ++diagnosticsLoadGeneration;
@@ -1798,6 +1838,7 @@ async function loadRequestDiagnostics(service) {
     const keyword = (document.getElementById('diagnostics-q')?.value || '').trim();
     const payload = await api('GET', `/api/diagnostics?service=${encodeURIComponent(service)}&hours=${encodeURIComponent(hours)}&limit=${limit}${outcome ? `&outcome=${encodeURIComponent(outcome)}` : ''}${keyword ? `&q=${encodeURIComponent(keyword)}` : ''}`);
     if (generation !== diagnosticsLoadGeneration) return;
+    lastDiagnosticsPayload = payload;
     content.innerHTML = renderRequestDiagnostics(payload);
     setStatus('diagnostics-status', '诊断已更新。');
     button.textContent = '刷新诊断';
@@ -1865,7 +1906,7 @@ async function openRequestDiagnostics(options = {}) {
       </select></label>
       <label class="drawer-field-wide" for="diagnostics-q">关键字（tool / request_id / 失败原因）<input id="diagnostics-q" type="search" placeholder="回车筛选，如 search / rate_limited" value="${escapeHtml(q)}" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadRequestDiagnostics(diagnosticsService); }"></label>
     </div><div id="diagnostics-status" class="settings-status" role="status" aria-live="polite" aria-atomic="true"></div><div id="diagnostics-content" class="drawer-section-body"></div>`,
-    actionsHtml: `<button id="diagnostics-copy-link" class="btn btn-soft" type="button" onclick="copyDiagnosticsLink()">复制链接</button><button id="diagnostics-all-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsUsageLogs()">调用日志</button><button id="diagnostics-failed-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsFailedLogs()">失败日志</button><button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics(diagnosticsService)">刷新诊断</button>`,
+    actionsHtml: `<button id="diagnostics-copy-link" class="btn btn-soft" type="button" onclick="copyDiagnosticsLink()">复制链接</button><button id="diagnostics-copy-summary" class="btn btn-soft" type="button" onclick="copyDiagnosticsSummary(this)">复制摘要</button><button id="diagnostics-all-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsUsageLogs()">调用日志</button><button id="diagnostics-failed-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsFailedLogs()">失败日志</button><button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics(diagnosticsService)">刷新诊断</button>`,
   });
   await loadRequestDiagnostics(service);
 }
