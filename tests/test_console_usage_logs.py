@@ -582,12 +582,12 @@ assert.ok(!apiCalls.at(-1)[1].includes('min_ms='), apiCalls.at(-1)[1]);
 apiPayloads.push({hours: 168, total: 5, success_count: 4, failed_count: 1, p50_ms: 200, p95_ms: 900, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
 openUsageLogs();
 await flush();
-assert.equal(statusCalls[statusCalls.length - 1][1], '共 5 条记录 · 成功 4 · 失败 1 · p50 200 ms · p95 900 ms。');
+assert.equal(statusCalls[statusCalls.length - 1][1], '共 5 条记录 · 成功率 80% · 成功 4 · 失败 1 · p50 200 ms · p95 900 ms。');
 
 apiPayloads.push({hours: 168, total: 2, success_count: 2, failed_count: 0, p50_ms: null, p95_ms: null, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
 loadUsageLogs();
 await flush();
-assert.equal(statusCalls[statusCalls.length - 1][1], '共 2 条记录 · 成功 2 · 失败 0。', 'latency percentiles are omitted when null');
+assert.equal(statusCalls[statusCalls.length - 1][1], '共 2 条记录 · 成功率 100% · 成功 2 · 失败 0。', 'latency percentiles are omitted when null');
 """)
 
     def test_close_and_error_handling(self) -> None:

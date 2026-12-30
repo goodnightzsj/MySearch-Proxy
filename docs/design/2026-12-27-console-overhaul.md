@@ -2687,3 +2687,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   hash 路由测试补 `date_to` 解析 / 构建；全量 **Ran 1665 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、
   `ui_sweep.py` 150/150；Playwright 预览走查（UI 填起止日期、chip / 置灰 / hash / 导出、清除、倒序清空结束输入、深链还原）。
 - 资源版本 `?v=console-redesign-116`。
+
+## 150. 第一百四十五轮（2026-12-30 晚）：调用日志状态行补成功率
+
+- 前端：`loadUsageLogs` 状态行在 success_count / failed_count 均为有限数且 total > 0 时追加「成功率 X%」
+  （`Math.round(success_count / total * 100)`），位于成功 / 失败计数之前：
+  `共 N 条记录 · 成功率 X% · 成功 A · 失败 B · p50 … · p95 …。`；无记录时仍为「当前筛选没有记录。」。
+- 测试：`tests/test_console_usage_logs.py` 状态行两处断言更新；全量 **Ran 1665 tests OK**；`ruff check .`、`node --check`、
+  `check_sync.sh`、`ui_sweep.py` 150/150；Playwright 预览走查（`共 76 条记录 · 成功率 88% · 成功 67 · 失败 9 · …`）。
+- 资源版本 `?v=console-redesign-117`。

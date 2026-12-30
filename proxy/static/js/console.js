@@ -6004,7 +6004,8 @@ async function loadUsageLogs() {
       const stats = [];
       if (typeof payload.success_count === 'number' && Number.isFinite(payload.success_count)
         && typeof payload.failed_count === 'number' && Number.isFinite(payload.failed_count)) {
-        stats.push(`成功 ${fmtNum(payload.success_count)}`, `失败 ${fmtNum(payload.failed_count)}`);
+        const successRate = Math.round((payload.success_count / total) * 100);
+        stats.push(`成功率 ${successRate}%`, `成功 ${fmtNum(payload.success_count)}`, `失败 ${fmtNum(payload.failed_count)}`);
       }
       if (typeof payload.p50_ms === 'number' && Number.isFinite(payload.p50_ms)) stats.push(`p50 ${fmtNum(payload.p50_ms)} ms`);
       if (typeof payload.p95_ms === 'number' && Number.isFinite(payload.p95_ms)) stats.push(`p95 ${fmtNum(payload.p95_ms)} ms`);
