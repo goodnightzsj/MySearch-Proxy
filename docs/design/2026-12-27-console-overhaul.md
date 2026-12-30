@@ -2775,3 +2775,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`test_usage_logs_page` 行字段集合加入 `key_id` 并断言按 Key 过滤行返回 `key_id=11`；
   `test_console_usage_logs` 断言详情 API Key 下钻按钮 / 无 Key 行省略，以及 `key` 下钻写入 scope / 导出并忽略非法 id。
   资源版本 `console-redesign-123`。
+
+## 159. 第一百五十四轮（2026-12-31 凌晨）：调用日志详情「复制摘要」
+
+- 调用日志行内详情底部新增「复制摘要」按钮（`copyText(...)`，复用现有复制反馈）：摘要格式
+  `#id · UTC 时间 · 服务 · 端点 · 结果 · 耗时 · [HTTP 状态] · [失败原因] · [token=名称#id] · [key=#id]`
+  （空字段省略），由当前行字段拼装并整体转义后写入 `onclick`。
+- 测试：`test_console_usage_logs` 断言复制按钮存在与完整摘要字符串；CSS 断言 `.usage-logs-detail-actions`。
+  资源版本 `console-redesign-124`。

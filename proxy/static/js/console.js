@@ -6235,6 +6235,19 @@ function renderUsageLogs(payload) {
     const keyDetail = hasKey
       ? `<button type="button" class="usage-logs-cell-link" title="按此 API Key 筛选" onclick="drillUsageLogsScope('key', ${keyIdValue})">#${keyIdValue}</button>`
       : '—';
+    const summaryParts = [
+      `#${row.id}`,
+      String(row.created_at || ''),
+      usageLogsServiceLabel(rowService, row.endpoint || ''),
+      String(row.endpoint || ''),
+      ok ? '成功' : '失败',
+      latencyValue !== null ? `${latencyValue} ms` : '耗时未知',
+    ];
+    if (row.upstream_status !== null && row.upstream_status !== undefined) summaryParts.push(`HTTP ${row.upstream_status}`);
+    if (row.failure_reason) summaryParts.push(String(row.failure_reason));
+    if (hasToken) summaryParts.push(`token=${row.token_name ? `${row.token_name}#${tokenIdValue}` : `#${tokenIdValue}`}`);
+    if (hasKey) summaryParts.push(`key=#${keyIdValue}`);
+    const summaryText = summaryParts.join(' · ');
     const detailRow = `<tr class="usage-logs-detail-row" id="usage-log-detail-${rowId}" hidden>
       <td colspan="7">
         <div class="usage-logs-detail-grid">
@@ -6249,6 +6262,7 @@ function renderUsageLogs(payload) {
           <div class="usage-logs-detail-item"><span class="label">Token</span><span class="value">${tokenDetail}</span></div>
           <div class="usage-logs-detail-item"><span class="label">API Key</span><span class="value mono">${keyDetail}</span></div>
         </div>
+        <div class="usage-logs-detail-actions"><button type="button" class="btn btn-soft btn-sm usage-logs-detail-copy" onclick="copyText(${escapeHtml(JSON.stringify(summaryText))}, this)">复制摘要</button></div>
       </td>
     </tr>`;
     return `<tr class="recent-usage-row usage-logs-row ${ok ? 'is-ok' : 'is-fail'}">

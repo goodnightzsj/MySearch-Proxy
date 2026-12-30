@@ -179,6 +179,8 @@ assert.ok(html.includes('id="usage-log-detail-3" hidden'), 'detail rows start hi
 assert.ok(html.includes('2026-12-28T01:00:00Z') && html.includes('#3') && html.includes('demo-bot #2'), 'detail shows UTC time, id and token id');
 assert.ok(html.includes('日志 ID') && html.includes('UTC 时间') && html.includes('上游状态'), 'detail exposes extra fields');
 assert.ok(html.includes('API Key') && html.includes('drillUsageLogsScope(\'key\', 7)'), 'detail exposes key drill when key_id exists');
+assert.ok(html.includes('usage-logs-detail-copy') && html.includes('复制摘要'), 'detail offers a copy summary button');
+assert.ok(html.includes('onclick="copyText(&quot;#3 · 2026-12-28T01:00:00Z · Tavily · /api/search · 失败 · 880 ms · HTTP 429 · rate_limited · token=demo-bot#2 · key=#7&quot;, this)"'), 'summary text carries escaped row fields');
 assert.equal((html.match(/drillUsageLogsScope\('key'/g) || []).length, 1, 'rows without key_id omit the key drill');
 for (const label of ['时间', '服务', '端点', '结果', '耗时', '失败原因', 'Token']) {
   assert.ok(html.includes(`data-label="${label}"`), `label ${label}`);
@@ -987,6 +989,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
         self.assertIn(".usage-logs-cell-link {", css)
         self.assertIn(".usage-logs-detail-row td {", css)
         self.assertIn(".usage-logs-detail-grid {", css)
+        self.assertIn(".usage-logs-detail-actions {", css)
         self.assertIn(".usage-log-time-toggle[aria-expanded=\"true\"] .usage-log-caret {", css)
         self.assertIn(".usage-logs-search { flex: 1 1 280px; min-width: 260px; }", css)
         self.assertIn(".usage-logs-search-row .btn { flex: 0 0 auto; white-space: nowrap; }", css)
