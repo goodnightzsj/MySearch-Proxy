@@ -2703,3 +2703,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   范围断言（填起始 + 结束日期 → `date_to` 进入 hash / 导出、chip「日期 起 ~ 止 UTC」、时间范围置灰、两个日期输入保持可用；
   清除后两个输入清空并恢复时间范围；结束早于起始时清空结束输入）。
 - 结果：**293 状态 0 问题 0 pageerror**（生产 revision `84df08a`，`console-redesign-117`）。
+
+## 152. 第一百四十七轮（2026-12-30 深夜）：请求诊断深链（`#/diagnostics`）与复制链接
+
+- hash 路由新增 `#/diagnostics?service=&hours=&outcome=&q=&limit=`（仅写非默认项；非法值忽略回退默认）。
+  `parseDiagnosticsHash` / `buildDiagnosticsHash` / `syncDiagnosticsHash` / `clearDiagnosticsHash`；
+  `applyHash`、`applyInitialLogsHash`、`initWorkspaceHash`、`syncQuickstartHash` 识别诊断深链。
+- `openRequestDiagnostics(options)` 支持 `service / hours / outcome / q / limit`：从深链、浏览器前进后退或
+  hash 变化打开时回填表单并加载对应筛选；`loadRequestDiagnostics` 成功后同步 hash（首次从工作台打开 push
+  一条历史，筛选变更 replace）；关闭抽屉、后退或切到工作台链接时关闭抽屉并恢复工作台 / 分区 hash
+  （`/mysearch` 恢复 `#/<tab>`）。
+- 抽屉动作区新增「复制链接」按钮（`copyDiagnosticsLink`），复制当前诊断深链。
+- 详情抽屉 `openDetailDrawer({kind})` 标记抽屉类型，`closeDetailDrawer` 仅在诊断抽屉关闭时清理诊断 hash。
+- 资源版本 `console-redesign-118`；新增/更新诊断与 hash 路由测试；预览冒烟 `/tmp/win3/preview_r147.py` 全通过。

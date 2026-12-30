@@ -18,6 +18,8 @@ FUNCTIONS = (
     "renderDiagnosticUsage", "renderDiagnosticAttempt", "renderDiagnosticRequest",
     "renderRequestDiagnostics", "applyDiagnosticOutcome", "applyDiagnosticReason", "resetDiagnosticFilters", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openDiagnosticsUsageLogs", "openRequestDiagnostics",
     "openDetailDrawer", "closeDetailDrawer",
+    "parseDiagnosticsHash", "buildDiagnosticsHash", "syncDiagnosticsHash", "clearDiagnosticsHash",
+    "copyDiagnosticsLink", "copyCurrentViewLink",
 )
 
 
@@ -54,6 +56,21 @@ const usageLogCalls = [];
 const openUsageLogs = options => usageLogCalls.push(options);
 let PAGE_KIND = 'console';
 let activeService = 'tavily';
+let activeQuickstartTab = 'config';
+const historyCalls = [];
+const window = {
+  location: {hash: '', href: 'http://127.0.0.1:9874/'},
+  history: {
+    pushState: (state, title, url) => { historyCalls.push(['push', url]); window.location.hash = url; window.location.href = 'http://127.0.0.1:9874/' + url; },
+    replaceState: (state, title, url) => { historyCalls.push(['replace', url]); window.location.hash = url; window.location.href = 'http://127.0.0.1:9874/' + url; },
+  },
+};
+const workspaceHashCalls = [];
+const syncWorkspaceHash = (service, options) => { workspaceHashCalls.push([service, options]); };
+const clipboard = [];
+const writeClipboardText = async text => { clipboard.push(text); };
+const toasts = [];
+const showToast = (message, type) => toasts.push({message, type});
 const getServiceDisplayLabel = service => service;
 let api = async () => { throw new Error('API test not configured'); };
 function deferred() {
@@ -359,6 +376,92 @@ openDetailDrawer({title: 'Token details', bodyHtml: 'token-fixture'});
 late.resolve(stale);
 await pending;
 assert.equal(node('detail-drawer-body').innerHTML, 'token-fixture');
+""")
+
+
+    def test_parse_and_build_diagnostics_hash(self) -> None:
+        self.run_console(r"""
+assert.deepEqual(parseDiagnosticsHash('#/diagnostics'), {});
+assert.deepEqual(parseDiagnosticsHash('#/diagnostics?service=exa&hours=168&outcome=error&q=rate_limited&limit=50'), {
+  service: 'exa', hours: 168, outcome: 'error', q: 'rate_limited', limit: 50,
+});
+assert.deepEqual(parseDiagnosticsHash('#/diagnostics?service=bad&hours=48&outcome=weird&limit=999&q=%20'), {});
+assert.deepEqual(parseDiagnosticsHash('#/diagnostics?hours=1&limit=20'), {hours: 1, limit: 20});
+assert.equal(parseDiagnosticsHash('#/logs?service=exa'), null);
+assert.equal(parseDiagnosticsHash('#/tavily'), null);
+assert.equal(parseDiagnosticsHash(''), null);
+
+diagnosticsService = 'exa';
+node('diagnostics-hours').value = '168';
+node('diagnostics-outcome').value = 'error';
+node('diagnostics-q').value = '  rate_limited  ';
+node('diagnostics-limit').value = '50';
+assert.equal(buildDiagnosticsHash(), '#/diagnostics?service=exa&hours=168&outcome=error&q=rate_limited&limit=50');
+node('diagnostics-hours').value = '999';
+node('diagnostics-outcome').value = '';
+node('diagnostics-q').value = '   ';
+node('diagnostics-limit').value = '20';
+assert.equal(buildDiagnosticsHash(), '#/diagnostics?service=exa&hours=24', 'defaults and invalid values are normalized');
+""")
+
+    def test_open_with_options_prefills_form_and_syncs_hash(self) -> None:
+        self.run_console(r"""
+const calls = [];
+api = async (...args) => { calls.push(args); return payload(); };
+node('diagnostics-hours').value = '168';
+node('diagnostics-outcome').value = 'error';
+node('diagnostics-q').value = 'rate_limited';
+node('diagnostics-limit').value = '50';
+await openRequestDiagnostics({service: 'exa', hours: 168, outcome: 'error', q: 'rate_limited', limit: 50});
+assert.equal(calls[0][1], '/api/diagnostics?service=exa&hours=168&limit=50&outcome=error&q=rate_limited');
+const body = node('detail-drawer-body').innerHTML;
+assert.ok(body.includes('<option value="168" selected>近 7 天</option>'));
+assert.ok(body.includes('<option value="error" selected>失败 · error</option>'));
+assert.ok(body.includes('<option value="50" selected>50 条</option>'));
+assert.ok(body.includes('value="rate_limited"'), 'keyword is prefilled');
+assert.equal(node('detail-drawer-title').textContent, 'exa 请求诊断');
+assert.equal(node('detail-drawer').dataset.kind, 'diagnostics');
+assert.deepEqual(historyCalls, [['push', '#/diagnostics?service=exa&hours=168&outcome=error&q=rate_limited&limit=50']]);
+
+historyCalls.length = 0;
+node('diagnostics-hours').value = '1';
+await loadRequestDiagnostics('exa');
+assert.deepEqual(historyCalls, [['replace', '#/diagnostics?service=exa&hours=1&outcome=error&q=rate_limited&limit=50']], 'filter changes replace the diagnostics hash');
+
+historyCalls.length = 0;
+window.location.hash = '#/tavily/keys';
+node('diagnostics-hours').value = '24';
+node('diagnostics-outcome').value = '';
+node('diagnostics-q').value = '';
+node('diagnostics-limit').value = '20';
+await openRequestDiagnostics({service: 'firecrawl', hours: 24});
+assert.equal(historyCalls[0][0], 'push', 'opening from a workspace pushes a history entry');
+assert.equal(historyCalls[0][1], '#/diagnostics?service=firecrawl&hours=24');
+""")
+
+    def test_copy_and_close_clear_diagnostics_hash(self) -> None:
+        self.run_console(r"""
+api = async () => payload();
+window.location.hash = '#/tavily/keys';
+await openRequestDiagnostics();
+window.location.hash = '#/tavily/keys';
+historyCalls.length = 0;
+await copyDiagnosticsLink();
+assert.deepEqual(historyCalls, [['push', '#/diagnostics?service=tavily&hours=24']]);
+assert.equal(clipboard.at(-1), 'http://127.0.0.1:9874/#/diagnostics?service=tavily&hours=24');
+assert.deepEqual(toasts.at(-1), {message: '已复制当前视图链接', type: 'success'});
+
+workspaceHashCalls.length = 0;
+closeDetailDrawer();
+assert.deepEqual(workspaceHashCalls, [['tavily', undefined]], 'closing clears the diagnostics hash back to the workspace');
+assert.equal(node('detail-drawer').dataset.kind, '');
+
+PAGE_KIND = 'mysearch';
+window.location.hash = '#/tavily/keys';
+await openRequestDiagnostics();
+historyCalls.length = 0;
+closeDetailDrawer();
+assert.deepEqual(historyCalls, [['replace', '#/config']], 'mysearch page restores its quickstart hash');
 """)
 
     def test_drawer_form_grid_styles(self) -> None:

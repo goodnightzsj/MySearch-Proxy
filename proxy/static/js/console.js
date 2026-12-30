@@ -890,6 +890,7 @@ function parseQuickstartHash(hash) {
 function syncQuickstartHash(tab) {
   if (PAGE_KIND !== 'mysearch') return;
   if (parseLogsHash(window.location.hash)) return;  // 深链加载时首轮渲染不得覆盖调用日志 hash
+  if (parseDiagnosticsHash(window.location.hash)) return;
   const nextHash = `#/${tab}`;
   if (window.location.hash === nextHash) return;
   if (typeof window.history?.replaceState === 'function') {
@@ -993,6 +994,70 @@ function copyLogsLink() {
   return copyCurrentViewLink();
 }
 
+// 请求诊断深链：#/diagnostics?service=tavily&hours=24&outcome=error&q=rate_limited&limit=50
+function parseDiagnosticsHash(hash) {
+  const raw = String(hash || '').replace(/^#\/?/, '');
+  if (raw !== 'diagnostics' && !raw.startsWith('diagnostics?')) return null;
+  const options = {};
+  const params = new URLSearchParams(raw.includes('?') ? raw.slice(raw.indexOf('?') + 1) : '');
+  const service = params.get('service') || '';
+  if (['mysearch', 'tavily', 'exa', 'firecrawl', 'social'].includes(service)) options.service = service;
+  const hours = Number(params.get('hours'));
+  if ([1, 24, 168, 720].includes(hours)) options.hours = hours;
+  const outcome = params.get('outcome') || '';
+  if (['success', 'empty', 'degraded', 'unavailable', 'error', 'deadline', 'cancelled'].includes(outcome)) options.outcome = outcome;
+  const q = (params.get('q') || '').trim();
+  if (q) options.q = q;
+  const limit = Number(params.get('limit'));
+  if ([20, 50, 100].includes(limit)) options.limit = limit;
+  return options;
+}
+
+function buildDiagnosticsHash() {
+  const params = new URLSearchParams();
+  params.set('service', String(diagnosticsService || 'mysearch'));
+  const hours = Number(document.getElementById('diagnostics-hours')?.value);
+  params.set('hours', String([1, 24, 168, 720].includes(hours) ? hours : 24));
+  const outcome = document.getElementById('diagnostics-outcome')?.value || '';
+  if (outcome) params.set('outcome', outcome);
+  const q = (document.getElementById('diagnostics-q')?.value || '').trim();
+  if (q) params.set('q', q);
+  const limit = Number(document.getElementById('diagnostics-limit')?.value);
+  if ([50, 100].includes(limit)) params.set('limit', String(limit));
+  return `#/diagnostics?${params.toString()}`;
+}
+
+function syncDiagnosticsHash() {
+  if (typeof window === 'undefined' || typeof window.history?.replaceState !== 'function') return;
+  const shell = document.getElementById('detail-drawer');
+  if (!shell || shell.classList.contains('hidden') || shell.dataset.kind !== 'diagnostics') return;
+  const nextHash = buildDiagnosticsHash();
+  if (window.location?.hash === nextHash) return;
+  if (!parseDiagnosticsHash(window.location?.hash) && typeof window.history.pushState === 'function') {
+    window.history.pushState(null, '', nextHash);
+  } else {
+    window.history.replaceState(null, '', nextHash);
+  }
+}
+
+function clearDiagnosticsHash() {
+  if (typeof window === 'undefined' || !window.location) return;
+  if (!parseDiagnosticsHash(window.location.hash)) return;
+  if (PAGE_KIND === 'console') {
+    syncWorkspaceHash(activeService);
+    return;
+  }
+  const nextHash = `#/${activeQuickstartTab}`;
+  if (typeof window.history?.replaceState === 'function' && window.location.hash !== nextHash) {
+    window.history.replaceState(null, '', nextHash);
+  }
+}
+
+function copyDiagnosticsLink() {
+  syncDiagnosticsHash();
+  return copyCurrentViewLink();
+}
+
 function restorePageHash() {
   if (typeof window === 'undefined' || !window.location) return;
   if (!parseLogsHash(window.location.hash)) return;
@@ -1017,12 +1082,24 @@ function applyHash(hash) {
     openLogsFromHash(logsOptions);
     return true;
   }
+  const diagnosticsOptions = parseDiagnosticsHash(hash);
+  if (diagnosticsOptions) {
+    openRequestDiagnostics(diagnosticsOptions);
+    return true;
+  }
   if (isShellVisible('usage-logs')) closeUsageLogs();
+  const detailShell = document.getElementById('detail-drawer');
+  if (isShellVisible('detail-drawer') && detailShell?.dataset?.kind === 'diagnostics') closeDetailDrawer();
   return applyWorkspaceHash(hash);
 }
 
 function applyInitialLogsHash() {
   if (typeof window === 'undefined' || !window.location) return false;
+  const diagnosticsOptions = parseDiagnosticsHash(window.location.hash);
+  if (diagnosticsOptions) {
+    openRequestDiagnostics(diagnosticsOptions);
+    return true;
+  }
   const options = parseLogsHash(window.location.hash);
   if (!options) return false;
   openLogsFromHash(options);
@@ -1047,6 +1124,7 @@ function applyWorkspaceHash(hash) {
 
 function initWorkspaceHash() {
   if (parseLogsHash(window.location.hash)) return;  // 调用日志深链在登录/首轮刷新后由 applyInitialLogsHash 打开
+  if (parseDiagnosticsHash(window.location.hash)) return;
   if (PAGE_KIND === 'console') {
     const parsed = parseWorkspaceHash(window.location.hash);
     if (parsed) {
@@ -1468,12 +1546,14 @@ function openDetailDrawer({
   summaryHtml = '',
   bodyHtml = '',
   actionsHtml = '',
+  kind = '',
 } = {}) {
   const shell = document.getElementById('detail-drawer');
   if (!shell) return;
   diagnosticsLoadGeneration += 1;
   rememberOverlayFocus('detail-drawer');
   shell.dataset.tone = tone;
+  shell.dataset.kind = kind;
   document.getElementById('detail-drawer-kicker').textContent = kicker;
   document.getElementById('detail-drawer-title').textContent = title;
   document.getElementById('detail-drawer-subtitle').textContent = subtitle;
@@ -1496,13 +1576,16 @@ function openDetailDrawer({
 function closeDetailDrawer() {
   const shell = document.getElementById('detail-drawer');
   if (!shell) return;
+  const wasDiagnostics = shell.dataset.kind === 'diagnostics';
   diagnosticsLoadGeneration += 1;
   shell.classList.add('hidden');
+  shell.dataset.kind = '';
   document.getElementById('detail-drawer-summary').innerHTML = '';
   document.getElementById('detail-drawer-body').innerHTML = '';
   document.getElementById('detail-drawer-actions').innerHTML = '';
   syncOverlayState();
   restoreOverlayFocus('detail-drawer');
+  if (wasDiagnostics) clearDiagnosticsHash();
 }
 
 function summaryCard(label, value, hint = '', options = {}) {
@@ -1679,6 +1762,7 @@ async function loadRequestDiagnostics(service) {
     content.innerHTML = renderRequestDiagnostics(payload);
     setStatus('diagnostics-status', '诊断已更新。');
     button.textContent = '刷新诊断';
+    syncDiagnosticsHash();
   } catch (error) {
     if (generation !== diagnosticsLoadGeneration || error.message === 'Unauthorized') return;
     setStatus('diagnostics-status', '读取请求诊断失败，请重试。已有内容可能不是最新状态。', true);
@@ -1705,30 +1789,41 @@ function openDiagnosticsUsageLogs(service) {
   openUsageLogs(options);
 }
 
-async function openRequestDiagnostics() {
-  const service = PAGE_KIND === 'mysearch' ? 'mysearch'
-    : ['tavily', 'exa', 'firecrawl', 'social'].includes(activeService) ? activeService : 'mysearch';
+async function openRequestDiagnostics(options = {}) {
+  const requestedService = String(options?.service || '').trim();
+  const service = ['mysearch', 'tavily', 'exa', 'firecrawl', 'social'].includes(requestedService)
+    ? requestedService
+    : (PAGE_KIND === 'mysearch' ? 'mysearch'
+      : ['tavily', 'exa', 'firecrawl', 'social'].includes(activeService) ? activeService : 'mysearch');
+  const overviewScope = PAGE_KIND === 'console' && activeService === 'overview' && service === 'mysearch';
   const logService = PAGE_KIND === 'console' && activeService === 'overview' ? 'all' : service;
-  const title = PAGE_KIND === 'console' && activeService === 'overview'
-    ? '全站请求诊断'
-    : `${getServiceDisplayLabel(service)} 请求诊断`;
+  const title = overviewScope ? '全站请求诊断' : `${getServiceDisplayLabel(service)} 请求诊断`;
+  const requestedHours = Number(options?.hours);
+  const hours = [1, 24, 168, 720].includes(requestedHours) ? requestedHours : 24;
+  const requestedOutcome = String(options?.outcome || '').trim();
+  const outcome = ['success', 'empty', 'degraded', 'unavailable', 'error', 'deadline', 'cancelled'].includes(requestedOutcome) ? requestedOutcome : '';
+  const q = String(options?.q || '').trim();
+  const requestedLimit = Number(options?.limit);
+  const limit = [20, 50, 100].includes(requestedLimit) ? requestedLimit : 20;
+  const selected = (current, value) => (current === value ? ' selected' : '');
   openDetailDrawer({
     kicker: 'Request Diagnostics',
     title,
     subtitle: '区分工具调用与上游尝试；不展示搜索词、页面地址或凭证。',
+    kind: 'diagnostics',
     bodyHtml: `<div class="drawer-grid drawer-form-grid">
       <label for="diagnostics-hours">时间范围<select id="diagnostics-hours" onchange="loadRequestDiagnostics('${service}')">
-        <option value="1">近 1 小时</option><option value="24" selected>近 24 小时</option><option value="168">近 7 天</option><option value="720">近 30 天</option>
+        <option value="1"${selected(hours, 1)}>近 1 小时</option><option value="24"${selected(hours, 24)}>近 24 小时</option><option value="168"${selected(hours, 168)}>近 7 天</option><option value="720"${selected(hours, 720)}>近 30 天</option>
       </select></label>
       <label for="diagnostics-outcome">逻辑请求结果<select id="diagnostics-outcome" onchange="loadRequestDiagnostics('${service}')">
-        <option value="">全部结果</option><option value="success">成功 · success</option><option value="empty">空结果 · empty</option><option value="degraded">降级 · degraded</option><option value="unavailable">不可用 · unavailable</option><option value="error">失败 · error</option><option value="deadline">超时 · deadline</option><option value="cancelled">取消 · cancelled</option>
+        <option value="">全部结果</option><option value="success"${selected(outcome, 'success')}>成功 · success</option><option value="empty"${selected(outcome, 'empty')}>空结果 · empty</option><option value="degraded"${selected(outcome, 'degraded')}>降级 · degraded</option><option value="unavailable"${selected(outcome, 'unavailable')}>不可用 · unavailable</option><option value="error"${selected(outcome, 'error')}>失败 · error</option><option value="deadline"${selected(outcome, 'deadline')}>超时 · deadline</option><option value="cancelled"${selected(outcome, 'cancelled')}>取消 · cancelled</option>
       </select></label>
       <label for="diagnostics-limit">显示条数<select id="diagnostics-limit" onchange="loadRequestDiagnostics('${service}')">
-        <option value="20" selected>20 条</option><option value="50">50 条</option><option value="100">100 条</option>
+        <option value="20"${selected(limit, 20)}>20 条</option><option value="50"${selected(limit, 50)}>50 条</option><option value="100"${selected(limit, 100)}>100 条</option>
       </select></label>
-      <label class="drawer-field-wide" for="diagnostics-q">关键字（tool / request_id / 失败原因）<input id="diagnostics-q" type="search" placeholder="回车筛选，如 search / rate_limited" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadRequestDiagnostics('${service}'); }"></label>
+      <label class="drawer-field-wide" for="diagnostics-q">关键字（tool / request_id / 失败原因）<input id="diagnostics-q" type="search" placeholder="回车筛选，如 search / rate_limited" value="${escapeHtml(q)}" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') { event.preventDefault(); loadRequestDiagnostics('${service}'); }"></label>
     </div><div id="diagnostics-status" class="settings-status" role="status" aria-live="polite" aria-atomic="true"></div><div id="diagnostics-content" class="drawer-section-body"></div>`,
-    actionsHtml: `<button id="diagnostics-all-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsUsageLogs('${logService}')">调用日志</button><button id="diagnostics-failed-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsFailedLogs('${logService}')">失败日志</button><button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics('${service}')">刷新诊断</button>`,
+    actionsHtml: `<button id="diagnostics-copy-link" class="btn btn-soft" type="button" onclick="copyDiagnosticsLink()">复制链接</button><button id="diagnostics-all-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsUsageLogs('${logService}')">调用日志</button><button id="diagnostics-failed-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsFailedLogs('${logService}')">失败日志</button><button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics('${service}')">刷新诊断</button>`,
   });
   await loadRequestDiagnostics(service);
 }

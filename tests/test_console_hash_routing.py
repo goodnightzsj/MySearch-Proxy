@@ -81,7 +81,9 @@ const panels = {
   firecrawl: makePanel('firecrawl', ['overview', 'tokens', 'keys']),
   social: makePanel('social', ['overview', 'integration']),
 };
+let detailShell = null;
 const document = {
+  getElementById(id) { return id === 'detail-drawer' ? detailShell : null; },
   querySelector(selector) {
     const match = selector.match(/\.service-panel\[data-service="([^"]+)"\]/);
     if (match) return panels[match[1]] || null;
@@ -116,6 +118,7 @@ FUNCTIONS = (
     "copyCurrentViewLink",
     "handleTrendChartKey",
     "parseLogsHash",
+    "parseDiagnosticsHash",
     "buildLogsHash",
     "syncLogsHash",
     "restorePageHash",
@@ -321,6 +324,44 @@ opened.length = 0;
 window.location.hash = '#/logs?service=tavily&result=failed';
 assert.equal(applyInitialLogsHash(), true);
 assert.deepEqual(opened, [{service: 'mysearch', result: 'failed'}], 'mysearch page forces the mysearch scope');
+""")
+
+    def test_apply_hash_routes_diagnostics_links(self) -> None:
+        self.run_console(r"""
+globalThis.USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.USAGE_LOGS_PAGE_SIZE = 50;
+globalThis.USAGE_LOGS_PAGE_SIZE_OPTIONS = [50, 100];
+globalThis.USAGE_LOGS_MIN_MS_OPTIONS = [0, 500, 1000, 3000, 10000];
+globalThis.logsVisible = false;
+globalThis.diagnosticsVisible = false;
+globalThis.isShellVisible = id => (id === 'usage-logs' && logsVisible) || (id === 'detail-drawer' && diagnosticsVisible);
+globalThis.openedDiagnostics = [];
+globalThis.closedDiagnostics = [];
+globalThis.openRequestDiagnostics = options => { openedDiagnostics.push(options); diagnosticsVisible = true; };
+globalThis.closeDetailDrawer = () => { closedDiagnostics.push(true); diagnosticsVisible = false; };
+detailShell = {dataset: {kind: 'diagnostics'}};
+
+assert.deepEqual(parseDiagnosticsHash('#/diagnostics?service=exa&hours=168&outcome=error&q=rate_limited&limit=50'), {
+  service: 'exa', hours: 168, outcome: 'error', q: 'rate_limited', limit: 50,
+});
+assert.equal(applyHash('#/diagnostics?service=exa&hours=168&outcome=error&q=rate_limited'), true);
+assert.deepEqual(openedDiagnostics, [{service: 'exa', hours: 168, outcome: 'error', q: 'rate_limited'}]);
+assert.equal(closedDiagnostics.length, 0);
+
+diagnosticsVisible = true;
+applyHash('#/tavily/tokens');
+assert.equal(closedDiagnostics.length, 1, 'navigating to a workspace hash closes the diagnostics drawer');
+assert.equal(activeService, 'tavily');
+
+diagnosticsVisible = false;
+detailShell = null;
+openedDiagnostics.length = 0;
+window.location.hash = '#/diagnostics?service=firecrawl&hours=1';
+assert.equal(applyInitialLogsHash(), true);
+assert.deepEqual(openedDiagnostics, [{service: 'firecrawl', hours: 1}]);
+window.location.hash = '#/tavily';
+assert.equal(applyInitialLogsHash(), false, 'workspace hash is not a diagnostics link');
 """)
 
     def test_sync_workspace_hash_pushes_or_replaces(self) -> None:

@@ -201,7 +201,7 @@ DASHBOARD_BACKGROUND_SYNC_MIN_INTERVAL_SECONDS=45
 
 ## 请求诊断
 
-顶栏“请求诊断”显示当前 provider 的逻辑工具请求、实际上游尝试、失败原因与延迟；逻辑请求结果筛选覆盖全部 outcome（success / empty / degraded / unavailable / error / deadline / cancelled）；展开请求可查看两层关联。MySearch 页显示所有 provider。逻辑请求和物理尝试分别计数，避免将重试或 key 轮换误算成多个用户请求；未知用量明确标注，保留各 provider 原单位；展开的逻辑请求中 Request ID 与运行时调用 Call ID 旁提供「复制」按钮。抽屉动作区「调用日志」/「失败日志」按当前诊断时间范围与服务范围（总览为全部服务）打开调用日志（前者不限定结果，后者预置 `result=failed`）。「结果分布」与「失败原因」标签可点击：分别回填「逻辑请求结果」下拉或关键字输入框并重新加载诊断；最近逻辑请求为空且存在结果 / 关键字筛选时提示「当前筛选暂无记录」并提供「清除筛选」按钮（清空结果与关键字后重载）；无筛选时仅提示「当前范围暂无记录」且不显示清除按钮。
+顶栏“请求诊断”显示当前 provider 的逻辑工具请求、实际上游尝试、失败原因与延迟；逻辑请求结果筛选覆盖全部 outcome（success / empty / degraded / unavailable / error / deadline / cancelled）；展开请求可查看两层关联。MySearch 页显示所有 provider。逻辑请求和物理尝试分别计数，避免将重试或 key 轮换误算成多个用户请求；未知用量明确标注，保留各 provider 原单位；展开的逻辑请求中 Request ID 与运行时调用 Call ID 旁提供「复制」按钮。抽屉动作区「复制链接」复制当前诊断深链（`#/diagnostics?service=&hours=&outcome=&q=&limit=`），「调用日志」/「失败日志」按当前诊断时间范围与服务范围（总览为全部服务）打开调用日志（前者不限定结果，后者预置 `result=failed`）。「结果分布」与「失败原因」标签可点击：分别回填「逻辑请求结果」下拉或关键字输入框并重新加载诊断；最近逻辑请求为空且存在结果 / 关键字筛选时提示「当前筛选暂无记录」并提供「清除筛选」按钮（清空结果与关键字后重载）；无筛选时仅提示「当前范围暂无记录」且不显示清除按钮。
 
 Firecrawl crawl 轮询的 `creditsUsed` 为作业累计快照，不作为单次请求用量求和；没有独立用量时显示未知。旧版本已保存的累计值不自动改写，诊断汇总不能代替账单。
 
@@ -354,6 +354,7 @@ MYSEARCH_PROXY_API_KEY=mysp-...
 - 总览告警条：Tavily / Social 未接通时提供「去配置」直达设置弹窗对应 tab
 - URL 深链：控制台地址栏 hash 与当前工作台 / 分区同步（如 `#/firecrawl/keys`、`#/social/integration`、`#/overview`），刷新、收藏或浏览器前进后退可还原；`/mysearch` 同步分区（`#/config`、`#/install`、`#/tokens`）
 - 调用日志深链：打开日志弹层时 hash 同步为 `#/logs?hours=&service=&result=&reason=&q=&sort=&page=&page_size=&token_id=&key_id=&endpoint=&date=&date_to=&hour=&month=&min_ms=`（`page_size` 非 50 才写入）（仅写非默认项；筛选、翻页、下钻、重置后即时更新）；登录后或刷新带该 hash 的地址会直接打开日志弹层并还原筛选与页码（`/mysearch` 固定 `service=mysearch`）；关闭弹层、浏览器后退或点击工作台 / 接入台链接时恢复对应工作台 / 分区 hash；命令面板「复制当前视图链接」在日志打开时复制的就是该日志深链
+- 请求诊断深链：打开诊断抽屉时 hash 同步为 `#/diagnostics?service=&hours=&outcome=&q=&limit=`（仅写非默认项；筛选变更替换当前 hash，从工作台打开时推入一条历史）；登录后或刷新带该 hash 的地址直接打开抽屉并回填时间范围 / 结果 / 关键字 / 显示条数；关闭抽屉、浏览器后退或点击工作台链接时恢复对应工作台 / 分区 hash（`/mysearch` 恢复 `#/<tab>`）
 - 趋势图支持键盘逐日 / 逐小时浏览：Tab 进入图表后用方向键 / Home / End 在柱间移动并显示 tooltip；日视图柱子可点击（聚焦后 Enter / 空格同样触发）打开调用日志并预置该 UTC 日期过滤（`date=YYYY-MM-DD`），24 小时视图柱子同样可点击并预置该 UTC 小时过滤（`hour=YYYY-MM-DDTHH`）（总览为 `all`，工作台为各自服务，`/mysearch` 为 `mysearch`；本地时区与 UTC 不同时小时 tooltip 附带 `（UTC MM-DD HH:00）`）；展开的「查看数据表」中日期 / 时间单元格同样可点击下钻（日视图 `date`，小时视图 `hour`）
 - MySearch 接入台（`/mysearch`）：统一接入配置（Provider Readiness 卡片可点击跳转到控制台对应工作台 `/#/tavily`、`/#/exa`、`/#/firecrawl`、`/#/social`）、安装命令与通用 Token；另有按通用 Token 聚合的用量趋势、近 28 天活跃度热力图、「近 7 天上游分布」卡（按上游服务分组，含占比、成功/失败、p50 / p95 与较前 7 天环比；可切换「24 小时 / 7 天 / 30 天」，与总览构成卡共用 `mysearch_proxy_mix_hours`，非 7 天窗口从 `/api/usage/mix?hours=&scope=mysearch` 读取）、近 7 天失败原因（按通用 Token 过滤，chip 链接到对应控制台工作台）与「最近调用」卡（导出链接为 `service=mysearch`，只导出属于 mysearch 通用 Token 的记录，与卡片同口径）
 
