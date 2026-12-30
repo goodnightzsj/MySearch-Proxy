@@ -205,6 +205,7 @@ assert.deepEqual(parseLogsHash('#/logs?reason=%20'), {});
 assert.deepEqual(parseLogsHash('#/logs?page_size=100'), {pageSize: 100});
 assert.deepEqual(parseLogsHash('#/logs?page_size=500'), {});
 assert.deepEqual(parseLogsHash('#/logs?sort=oldest'), {sort: 'oldest'});
+assert.deepEqual(parseLogsHash('#/logs?sort=failed'), {sort: 'failed'});
 assert.deepEqual(parseLogsHash('#/logs?sort=weird'), {});
 assert.deepEqual(parseLogsHash('#/logs?date=2026-12-28'), {date: '2026-12-28'});
 assert.deepEqual(parseLogsHash('#/logs?date=2026-12-20&date_to=2026-12-22'), {date: '2026-12-20', dateTo: '2026-12-22'});
@@ -259,6 +260,8 @@ globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', s
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&min_ms=1000');
 globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'oldest', page: 1, pageSize: 50, tokenId: null, endpoint: ''};
 assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&sort=oldest');
+globalThis.usageLogsState = {hours: 168, service: 'all', result: 'all', q: '', sort: 'failed', page: 1, pageSize: 50, tokenId: null, endpoint: ''};
+assert.equal(buildLogsHash(), '#/logs?hours=168&service=all&result=all&sort=failed');
 """)
 
     def test_sync_logs_hash_and_restore_page_hash(self) -> None:

@@ -2868,3 +2868,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `/mysearch` 全部 → `mysearch`；其他 Provider → 对应服务），显式传参调用保持兼容。
 - 测试：`test_console_diagnostics` 新增 `test_service_selector_updates_title_hash_and_log_scope`，更新动作区 / 表单 / CSS
   断言；资源版本 `console-redesign-129`。
+
+## 169. 第一百六十三轮（2026-12-31 凌晨）：调用日志「失败优先」排序
+
+- 后端 `USAGE_LOGS_SORT_VALUES` 新增 `"failed"`，`get_usage_logs_page` 排序分支为
+  `ORDER BY (u.success = 0) DESC, u.id DESC`（失败记录在前，组内最新在前）；导出不参与排序。
+- 前端排序下拉新增「失败优先」（`value="failed"`）；`parseLogsHash` / `buildLogsHash` / `openUsageLogs` 接受并保留
+  `sort=failed`。
+- 测试：`test_usage_logs_page` 新增 `test_failed_sort_puts_failures_first_newest_first`；`test_console_hash_routing`
+  断言解析 / 构建 `sort=failed`；`test_console_usage_logs` 新增 `test_failed_sort_option_round_trips`；资源版本
+  `console-redesign-130`。

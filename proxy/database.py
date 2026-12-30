@@ -1434,7 +1434,7 @@ USAGE_BREAKDOWN_HOURS_MAX = 720
 
 USAGE_LOGS_PAGE_HOURS_MAX = 720
 USAGE_LOGS_PAGE_SIZE_MAX = 100
-USAGE_LOGS_SORT_VALUES = ("newest", "slowest", "oldest")
+USAGE_LOGS_SORT_VALUES = ("newest", "slowest", "oldest", "failed")
 USAGE_LOGS_RESULT_VALUES = ("all", "success", "failed")
 
 
@@ -1458,7 +1458,8 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     reason 精确过滤某个 failure_reason（可与其余过滤叠加）。reasons 返回当前时间 / 服务 /
     token_id / endpoint 范围内出现过的非空失败原因及次数（按次数倒序，最多 50 个；不受
     result / q / reason 影响，供筛选下拉稳定展示）。
-    sort: "newest"（id 倒序）、"slowest"（latency_ms 倒序，无耗时排最后）或 "oldest"（id 正序）。
+    sort: "newest"（id 倒序）、"slowest"（latency_ms 倒序，无耗时排最后）、"oldest"（id 正序）或 "failed"
+    （失败记录优先、组内 id 倒序）。
     date 为 "YYYY-MM-DD"（UTC 自然日）时按该日 [00:00, 次日 00:00) 过滤并覆盖 hours 窗口（非法格式抛
     ValueError）；reasons 范围同步限定在该日。date_to 为可选结束日（YYYY-MM-DD，须与 date 同时提供且不早于 date），
     与 date 组成闭区间 [date 00:00, date_to 次日 00:00)。hour 为 "YYYY-MM-DDTHH"（UTC 小时）时按该小时
@@ -1602,6 +1603,8 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         order_by = " ORDER BY (u.latency_ms IS NULL), u.latency_ms DESC, u.id DESC"
     elif normalized_sort == "oldest":
         order_by = " ORDER BY u.id ASC"
+    elif normalized_sort == "failed":
+        order_by = " ORDER BY (u.success = 0) DESC, u.id DESC"
     else:
         order_by = " ORDER BY u.id DESC"
     rows = conn.execute(

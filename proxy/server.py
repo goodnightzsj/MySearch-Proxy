@@ -2895,7 +2895,7 @@ async def export_usage_csv(
 USAGE_LOGS_HOURS_DEFAULT = 168
 USAGE_LOGS_PAGE_SIZE_DEFAULT = 50
 USAGE_LOGS_RESULT_VALUES = ("", "all", "success", "failed")
-USAGE_LOGS_SORT_VALUES = ("newest", "slowest", "oldest")
+USAGE_LOGS_SORT_VALUES = db.USAGE_LOGS_SORT_VALUES
 
 
 @app.get("/api/usage/logs")

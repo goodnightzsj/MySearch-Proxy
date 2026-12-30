@@ -220,6 +220,29 @@ toggleUsageLogDetail(999);
 assert.equal(toggle.attrs['aria-expanded'], 'false', 'missing rows are ignored');
 """)
 
+    def test_failed_sort_option_round_trips(self) -> None:
+        self.run_console(r"""
+globalThis.window = {
+  location: {hash: ''},
+  history: {replaceState: (state, title, url) => { window.location.hash = url; }},
+};
+globalThis.isShellVisible = id => id === 'usage-logs' && !elements['usage-logs'].classList.contains('hidden');
+apiPayloads.push({hours: 168, total: 2, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'failed', rows: []});
+openUsageLogs({sort: 'failed'});
+assert.equal(usageLogsState.sort, 'failed');
+assert.equal(elements['usage-logs-sort'].value, 'failed');
+await flush();
+assert.ok(apiCalls.at(-1)[1].includes('sort=failed'), apiCalls.at(-1)[1]);
+assert.equal(window.location.hash, '#/logs?hours=168&service=all&result=all&sort=failed');
+elements['usage-logs-sort'].value = 'failed';
+elements['usage-logs-hours'].value = '720';
+apiPayloads.push({hours: 720, total: 2, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'failed', rows: []});
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.sort, 'failed', 'select change keeps failed sort');
+assert.ok(apiCalls.at(-1)[1].includes('sort=failed'), apiCalls.at(-1)[1]);
+""")
+
     def test_filters_pagination_and_export_mapping(self) -> None:
         self.run_console(r"""
 apiPayloads.push({hours: 720, total: 120, page: 1, page_size: 50, pages: 3, service: 'all', result: 'failed', q: 'rate_limited', sort: 'slowest', rows: [

@@ -193,6 +193,16 @@ class UsageLogsPageTests(unittest.TestCase):
         rows = self.db.get_usage_logs_page(sort="slowest")["rows"]
         self.assertEqual([row["endpoint"] for row in rows], ["b", "d", "a", "c"])
 
+    def test_failed_sort_puts_failures_first_newest_first(self) -> None:
+        ids = [
+            self._log("tavily", 1, self.now - timedelta(hours=4), endpoint="s1"),
+            self._log("tavily", 0, self.now - timedelta(hours=3), endpoint="f1", failure_reason="rate_limited"),
+            self._log("tavily", 1, self.now - timedelta(hours=2), endpoint="s2"),
+            self._log("tavily", 0, self.now - timedelta(hours=1), endpoint="f2", failure_reason="upstream_error"),
+        ]
+        rows = self.db.get_usage_logs_page(sort="failed")["rows"]
+        self.assertEqual([row["id"] for row in rows], [ids[3], ids[1], ids[2], ids[0]])
+
     def test_token_id_and_endpoint_filters(self) -> None:
         tok = self.db.create_token("bot", service="tavily")
         other = self.db.create_token("other", service="tavily")
@@ -445,6 +455,16 @@ class UsageLogsEndpointTests(unittest.IsolatedAsyncioTestCase):
         oldest = (await self._get("/api/usage/logs?sort=oldest", headers)).json()
         self.assertEqual(oldest["sort"], "oldest")
         self.assertEqual(oldest["rows"][-1]["endpoint"], "/api/search", "oldest sorts ascending by id")
+
+        failed_first = (await self._get("/api/usage/logs?sort=failed", headers)).json()
+        self.assertEqual(failed_first["sort"], "failed")
+        self.assertFalse(failed_first["rows"][0]["success"], "failed rows sort first")
+        seen_success = False
+        for row in failed_first["rows"]:
+            if row["success"]:
+                seen_success = True
+            else:
+                self.assertFalse(seen_success, "no failed row appears after a success row")
 
         clamped = (await self._get(
             "/api/usage/logs?hours=9999&page_size=999&page=0&service=all&result=failed&sort=slowest", headers
