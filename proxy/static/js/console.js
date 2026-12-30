@@ -5764,6 +5764,7 @@ const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const USAGE_LOGS_MIN_MS_OPTIONS = [0, 500, 1000, 3000, 10000];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
 let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', dateTo: '', hour: '', month: '', minMs: 0 };
+let usageLogsPages = 1;
 let usageLogsGeneration = 0;
 
 function usageLogsDefaultService() {
@@ -6087,6 +6088,13 @@ function setUsageLogsPage(delta) {
   loadUsageLogs();
 }
 
+function jumpUsageLogsPage(target) {
+  const next = target === 'last' ? usageLogsPages : 1;
+  if (!Number.isFinite(next) || next < 1) return;
+  usageLogsState.page = Math.max(1, Math.floor(next));
+  loadUsageLogs();
+}
+
 async function loadUsageLogs() {
   const generation = ++usageLogsGeneration;
   const body = document.getElementById('usage-logs-body');
@@ -6158,14 +6166,19 @@ function renderUsageLogs(payload) {
   const total = Number(payload?.total) || 0;
   const page = Math.max(1, Number(payload?.page) || 1);
   const pages = Math.max(1, Number(payload?.pages) || 1);
+  usageLogsPages = pages;
   const summary = document.getElementById('usage-logs-summary');
   if (summary) summary.textContent = `共 ${fmtNum(total)} 条 · 每页 ${fmtNum(payload?.page_size || USAGE_LOGS_PAGE_SIZE)} 条`;
   const pageLabel = document.getElementById('usage-logs-page-label');
   if (pageLabel) pageLabel.textContent = `第 ${fmtNum(page)} / ${fmtNum(pages)} 页`;
+  const first = document.getElementById('usage-logs-first');
   const prev = document.getElementById('usage-logs-prev');
   const next = document.getElementById('usage-logs-next');
+  const last = document.getElementById('usage-logs-last');
+  if (first) first.disabled = page <= 1;
   if (prev) prev.disabled = page <= 1;
   if (next) next.disabled = page >= pages;
+  if (last) last.disabled = page >= pages;
   const exportLink = document.getElementById('usage-logs-export');
   if (exportLink) {
     const hours = Number(payload?.hours) || 168;

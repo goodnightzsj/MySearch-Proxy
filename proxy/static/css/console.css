@@ -2997,7 +2997,7 @@ body.theme-dark .usage-logs-filters input[type="date"] { color-scheme: dark; }
 }
 .usage-logs-summary { color: var(--muted); font-size: 12px; }
 .usage-logs-foot-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.usage-logs-pager { display: flex; align-items: center; gap: 8px; }
+.usage-logs-pager { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 .usage-logs-page-size {
   display: inline-flex;

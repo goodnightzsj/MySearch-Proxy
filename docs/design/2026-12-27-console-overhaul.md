@@ -2841,3 +2841,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   触发 `openRequestDiagnostics()`；`?` 快捷键说明两张页面模板在 `L` 行后新增「`D` 打开请求诊断」。
 - 测试：`test_console_shortcut_help` 断言键盘分支字符串与两模板 `<kbd>D</kbd>` / 打开请求诊断；资源版本
   `console-redesign-126`。
+
+## 166. 第一百六十轮（2026-12-31 凌晨）：调用日志分页「首页 / 末页」
+
+- `renderUsageLogs` 记录 `usageLogsPages`（模块变量），新增 `jumpUsageLogsPage('first' | 'last')`：
+  `first` 跳第 1 页、`last` 跳当前总页数（非法值忽略）并调用 `loadUsageLogs()`；底栏在上一页 / 下一页两侧
+  新增「首页」「末页」按钮，首尾页时对应按钮禁用；`.usage-logs-pager` 增加 `flex-wrap: wrap` 防止窄屏溢出。
+- 测试：`test_console_usage_logs` 新增 `test_jump_usage_logs_page_first_and_last`，并断言首页 / 末页按钮的禁用状态
+  与模板标记；资源版本 `console-redesign-127`。

@@ -30,6 +30,7 @@ const USAGE_LOGS_HOURS_OPTIONS = [1, 24, 168, 720];
 const USAGE_LOGS_MIN_MS_OPTIONS = [0, 500, 1000, 3000, 10000];
 const USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
 let usageLogsState = { hours: 168, service: 'all', result: 'all', reason: '', q: '', sort: 'newest', page: 1, pageSize: 50, tokenId: null, keyId: null, endpoint: '', date: '', dateTo: '', hour: '', month: '', minMs: 0 };
+let usageLogsPages = 1;
 let usageLogsGeneration = 0;
 let latestServices = {};
 let latestMySearch = {};
@@ -96,8 +97,10 @@ elements['usage-logs-status'] = makeEl('usage-logs-status');
 elements['usage-logs-body'] = makeEl('usage-logs-body');
 elements['usage-logs-summary'] = makeEl('usage-logs-summary');
 elements['usage-logs-page-label'] = makeEl('usage-logs-page-label');
+elements['usage-logs-first'] = makeEl('usage-logs-first');
 elements['usage-logs-prev'] = makeEl('usage-logs-prev');
 elements['usage-logs-next'] = makeEl('usage-logs-next');
+elements['usage-logs-last'] = makeEl('usage-logs-last');
 elements['usage-logs-export'] = makeEl('usage-logs-export');
 const document = {getElementById: id => elements[id] || null};
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -114,6 +117,7 @@ FUNCTIONS = (
     "closeUsageLogs",
     "applyUsageLogsFilters",
     "setUsageLogsPage",
+    "jumpUsageLogsPage",
     "loadUsageLogs",
     "renderUsageLogs",
     "toggleUsageLogDetail",
@@ -190,8 +194,10 @@ for (const label of ['时间', '服务', '端点', '结果', '耗时', '失败�
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
 assert.equal(elements['usage-logs-summary'].textContent, '共 3 条 · 每页 50 条');
 assert.equal(elements['usage-logs-page-label'].textContent, '第 1 / 1 页');
+assert.equal(elements['usage-logs-first'].disabled, true);
 assert.equal(elements['usage-logs-prev'].disabled, true);
 assert.equal(elements['usage-logs-next'].disabled, true);
+assert.equal(elements['usage-logs-last'].disabled, true);
 assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=7&service=tavily');
 assert.equal(statusCalls[statusCalls.length - 1][1], '共 3 条记录 · p95 800 ms。', 'p95 is shown even when counts are absent');
 assert.equal(elements['usage-logs-body'].attrs['aria-busy'], 'false');
@@ -231,8 +237,10 @@ await flush();
 assert.deepEqual(apiCalls[apiCalls.length - 1], ['GET', '/api/usage/logs?hours=720&service=all&result=failed&q=rate_limited&sort=slowest&page=1&page_size=50'], 'filters reset page to 1');
 assert.equal(elements['usage-logs-export'].href, '/api/usage/export.csv?days=30&service=all&result=failed&q=rate_limited', '720h maps to 30-day export and keeps result/q filters');
 assert.equal(elements['usage-logs-page-label'].textContent, '第 1 / 3 页');
+assert.equal(elements['usage-logs-first'].disabled, true);
 assert.equal(elements['usage-logs-prev'].disabled, true);
 assert.equal(elements['usage-logs-next'].disabled, false);
+assert.equal(elements['usage-logs-last'].disabled, false);
 assert.equal(elements['usage-logs-summary'].textContent, '共 120 条 · 每页 50 条');
 
 apiPayloads.push({hours: 720, total: 120, page: 2, page_size: 50, pages: 3, service: 'all', result: 'failed', q: 'rate_limited', sort: 'slowest', rows: []});
@@ -240,7 +248,9 @@ setUsageLogsPage(1);
 await flush();
 assert.ok(apiCalls[apiCalls.length - 1][1].includes('page=2'));
 assert.equal(elements['usage-logs-page-label'].textContent, '第 2 / 3 页');
+assert.equal(elements['usage-logs-first'].disabled, false);
 assert.equal(elements['usage-logs-prev'].disabled, false);
+assert.equal(elements['usage-logs-last'].disabled, false);
 assert.equal(elements['usage-logs-body'].innerHTML.includes('usage-logs-empty'), true, 'empty page shows empty hint');
 assert.ok(elements['usage-logs-body'].innerHTML.includes('当前筛选条件下没有调用记录'));
 assert.ok(elements['usage-logs-body'].innerHTML.includes('onclick="resetUsageLogsFilters()"'), 'empty page offers filter reset');
@@ -280,6 +290,30 @@ drillUsageLogsScope('key', 0);
 drillUsageLogsScope('key', 'abc');
 assert.equal(usageLogsState.keyId, 11, 'invalid key ids are ignored');
 """, functions=FUNCTIONS + ("drillUsageLogsScope",))
+
+    def test_jump_usage_logs_page_first_and_last(self) -> None:
+        self.run_console(r"""
+apiPayloads.push({hours: 168, total: 120, page: 1, page_size: 50, pages: 3, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+loadUsageLogs();
+await flush();
+assert.equal(usageLogsPages, 3);
+apiPayloads.push({hours: 168, total: 120, page: 3, page_size: 50, pages: 3, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+jumpUsageLogsPage('last');
+await flush();
+assert.ok(apiCalls.at(-1)[1].includes('page=3'), apiCalls.at(-1)[1]);
+assert.equal(usageLogsState.page, 3);
+assert.equal(elements['usage-logs-page-label'].textContent, '第 3 / 3 页');
+assert.equal(elements['usage-logs-next'].disabled, true);
+assert.equal(elements['usage-logs-last'].disabled, true);
+assert.equal(elements['usage-logs-first'].disabled, false);
+apiPayloads.push({hours: 168, total: 120, page: 1, page_size: 50, pages: 3, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+jumpUsageLogsPage('first');
+await flush();
+assert.ok(apiCalls.at(-1)[1].includes('page=1'), apiCalls.at(-1)[1]);
+assert.equal(usageLogsState.page, 1);
+assert.equal(elements['usage-logs-first'].disabled, true);
+assert.equal(elements['usage-logs-last'].disabled, false);
+""")
 
     def test_mysearch_page_hides_service_filter_and_fixes_scope(self) -> None:
         self.run_console(r"""
@@ -974,7 +1008,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
             'id="usage-logs-reason" onchange="applyUsageLogsFilters()"', '<option value="">全部原因</option>',
             'id="usage-logs-sort"', '<option value="oldest">最早优先</option>', 'id="usage-logs-min-ms" onchange="applyUsageLogsFilters()"', '<option value="1000">≥ 1 秒</option>', 'id="usage-logs-q"', 'id="usage-logs-body"',
             'id="usage-logs-page-size" onchange="applyUsageLogsFilters()"', '<option value="100">100</option>',
-            'id="usage-logs-prev"', 'id="usage-logs-next"', 'id="usage-logs-export"',
+            'id="usage-logs-first" onclick="jumpUsageLogsPage(\'first\')"', 'id="usage-logs-prev"', 'id="usage-logs-next"', 'id="usage-logs-last" onclick="jumpUsageLogsPage(\'last\')"', 'id="usage-logs-export"',
             'id="usage-logs-scope" class="usage-logs-scope hidden"',
             'id="usage-logs-body" class="usage-logs-body" tabindex="0" role="region" aria-label="调用日志列表"',
             'onchange="applyUsageLogsFilters()"', 'onclick="setUsageLogsPage(-1)"', 'onclick="setUsageLogsPage(1)"',

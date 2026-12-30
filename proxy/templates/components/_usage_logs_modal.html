@@ -86,9 +86,11 @@
               <option value="100">100</option>
             </select>
           </label>
+          <button type="button" class="btn btn-soft btn-sm" id="usage-logs-first" onclick="jumpUsageLogsPage('first')">首页</button>
           <button type="button" class="btn btn-soft btn-sm" id="usage-logs-prev" onclick="setUsageLogsPage(-1)">上一页</button>
           <span id="usage-logs-page-label">第 1 / 1 页</span>
           <button type="button" class="btn btn-soft btn-sm" id="usage-logs-next" onclick="setUsageLogsPage(1)">下一页</button>
+          <button type="button" class="btn btn-soft btn-sm" id="usage-logs-last" onclick="jumpUsageLogsPage('last')">末页</button>
         </div>
       </div>
     </div>
