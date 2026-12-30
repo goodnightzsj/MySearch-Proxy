@@ -4643,6 +4643,10 @@ function renderGlobalSummary(services, social) {
   const totalWorkspaces = routeCards.length;
   const connectedWorkspaces = routeCards.filter((card) => card.tone !== 'danger').length;
   const pendingLabels = routeCards.filter((card) => card.tone === 'danger').map((card) => card.label);
+  const todayLogsOnclick = `openUsageLogs({ service: 'all', date: utcDateString(0) })`;
+  const todayFailedOnclick = todayFailed > 0
+    ? `openUsageLogs({ service: 'all', date: utcDateString(0), result: 'failed' })`
+    : todayLogsOnclick;
 
   root.innerHTML = `
     <div class="summary-box summary-box-accent">
@@ -4650,16 +4654,16 @@ function renderGlobalSummary(services, social) {
       <div class="value">${fmtNum(connectedWorkspaces)} <span class="muted">/ ${fmtNum(totalWorkspaces)}</span></div>
       <div class="hint">${pendingLabels.length ? `待接通：${escapeHtml(pendingLabels.join(' / '))}` : '全部工作台已接通'}</div>
     </div>
-    <div class="summary-box">
+    <button type="button" class="summary-box summary-box-action" onclick="${todayLogsOnclick}" title="查看今日（UTC）调用日志">
       <div class="label">今日调用</div>
       <div class="value">${fmtNum(todayCount)}</div>
       <div class="hint">成功 ${fmtNum(todaySuccess)} · 失败 ${fmtNum(todayFailed)}</div>
-    </div>
-    <div class="summary-box">
+    </button>
+    <button type="button" class="summary-box summary-box-action" onclick="${todayFailedOnclick}" title="${todayFailed > 0 ? '查看今日（UTC）失败调用日志' : '查看今日（UTC）调用日志'}">
       <div class="label">今日成功率</div>
       <div class="value">${successRate}</div>
       <div class="hint">来自本地 usage_logs 聚合</div>
-    </div>
+    </button>
     <div class="summary-box">
       <div class="label">本月调用</div>
       <div class="value">${fmtNum(monthCount)}</div>
@@ -5039,7 +5043,8 @@ function renderUsageTrend(service, payload) {
     ? `按 UTC 小时汇总${scopePart}，时间按本地时区显示；柱高为该小时调用总数，自下而上为成功与失败；点击柱子查看该小时调用日志。`
     : `按 UTC 日期汇总${scopePart}；柱高为该日调用总数，自下而上为成功与失败；点击柱子查看当日调用日志。`)
     + (showPrevious ? (hourlyMode ? ' 空心柱为前 24 小时同时段调用量。' : ' 空心柱为上一周期同日调用量。') : '');
-  const summary = `<span>${windowSize} ${unitLabel}合计 <b>${fmtNum(totals)}</b> 次</span>${deltaHtml}`;
+  const average = Math.round((totals / windowSize) * 10) / 10;
+  const summary = `<span>${windowSize} ${unitLabel}合计 <b>${fmtNum(totals)}</b> 次</span>${deltaHtml}<span>平均 <b>${fmtNum(average)}</b> 次/${hourlyMode ? '小时' : '日'}</span>`;
   const peakStamp = hourlyMode ? peak.stamp : peak.axis;
   const legendPrevious = showPrevious
     ? '<span class="trend-key"><i class="trend-swatch trend-swatch-prev"></i>上期</span>'

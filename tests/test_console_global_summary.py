@@ -49,6 +49,8 @@ assert.ok(html.includes('2 <span class="muted">/ 3</span>'), 'connected workspac
 assert.ok(html.includes('待接通：Firecrawl'), 'pending provider label');
 assert.ok(html.includes('>10<'), 'today count');
 assert.ok(html.includes('成功 9 · 失败 1'), 'today split');
+assert.ok(html.includes('<button type="button" class="summary-box summary-box-action" onclick="openUsageLogs({ service: \'all\', date: utcDateString(0) })" title="查看今日（UTC）调用日志">'), 'today count card drills into today logs');
+assert.ok(html.includes('onclick="openUsageLogs({ service: \'all\', date: utcDateString(0), result: \'failed\' })" title="查看今日（UTC）失败调用日志"'), 'success rate card drills into today failed logs when failures exist');
 assert.ok(html.includes('>90%<'), 'success rate');
 assert.ok(html.includes('>25<'), 'month count');
 assert.ok(html.includes('4 <span class="muted">/ 6</span>'), 'schedulable keys');
@@ -58,9 +60,13 @@ assert.equal(document.title, '(3) MySearch Proxy Console', 'document title carri
 
 updateDocumentTitleBadge(0);
 assert.equal(document.title, 'MySearch Proxy Console', 'title resets without alerts');
+
 PAGE_KIND = 'mysearch';
 updateDocumentTitleBadge(2);
 assert.equal(document.title, 'MySearch Proxy Console', 'mysearch page title is left alone');
+
+renderGlobalSummary({tavily: {overview: {today_count: 0, today_success: 0, today_failed: 0, month_count: 0}, keys_active: 0, keys_total: 0}}, {});
+assert.ok(!root.innerHTML.includes("result: 'failed'"), 'no failure drill without today failures');
 """
         script = HARNESS + "\n".join(functions) + "\n" + scenario
         result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)

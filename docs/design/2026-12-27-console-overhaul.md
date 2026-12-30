@@ -2589,3 +2589,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 宿主恢复（load 0.76，`/health` 200 / MCP 406）后重跑 `raw/prod_qa_r102.py`：前两次失败为 QA 脚本自身等待竞态（慢调用日志
   等待 `sort=slowest` hash 与行渲染；趋势日柱下钻等待 `date=` 进入 hash 与导出链接），改为 `wait_for_function` 后
   **297 状态 0 问题 0 pageerror**（生产 revision `ca177c3`，`console-redesign-111`）。
+
+## 142. 第一百三十八轮（2026-12-30 傍晚）：趋势摘要平均 + 总览今日卡片下钻
+
+- 趋势摘要：`renderUsageTrend` 摘要行新增「平均 X 次/日」（小时视图为「次/小时」），`Math.round((totals / windowSize) * 10) / 10`，
+  与合计 / 环比 / 成功率 / 失败 / 峰值并列。
+- 总览全局摘要条：`renderGlobalSummary` 的「今日调用」与「今日成功率」从静态 `div` 改为 `button.summary-box.summary-box-action`；
+  今日调用点击 `openUsageLogs({ service: 'all', date: utcDateString(0) })`；今日成功率在今日有失败时打开今日失败日志
+  （`result: 'failed'`），否则打开今日全部日志；CSS 增加 hover 边框与 focus-visible 轮廓。
+- 测试：`tests/test_console_usage_trend.py` 增加日 / 小时平均值断言；`tests/test_console_global_summary.py` 增加两张按钮卡片
+  onclick / title 与无失败时不带 `result: 'failed'` 断言；全量 **Ran 1656 tests OK**；`ruff check .`、`node --check`、`check_sync.sh`、
+  `ui_sweep.py` 150/150；Playwright 预览走查（摘要 `平均 13 次/日`；两张按钮卡片点击打开今日日期日志，成功率卡片在有失败时带 failed）。
+- 资源版本 `?v=console-redesign-112`。
