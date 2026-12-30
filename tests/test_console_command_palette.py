@@ -150,7 +150,7 @@ const ids = items.map(item => item.id);
 for (const expected of [
   'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
-  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-scroll-top', 'action-diagnostics', 'action-usage-logs', 'action-usage-logs-failed', 'action-settings', 'action-copy-link', 'action-mysearch',
+  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-scroll-top', 'action-diagnostics', 'action-usage-logs', 'action-usage-logs-failed', 'action-usage-logs-failed-first', 'action-usage-logs-month-failed', 'action-settings', 'action-copy-link', 'action-mysearch',
   'action-settings-tavily', 'action-settings-social', 'action-shortcuts',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
   'key-tavily-11', 'key-tavily-12',
@@ -267,6 +267,16 @@ assert.deepEqual(calls, [['openUsageLogs', {sort: 'slowest'}]]);
 calls.length = 0;
 byId['action-usage-logs-today-failed'].run();
 assert.deepEqual(calls, [['openUsageLogs', {date: todayUtc, result: 'failed'}]]);
+const monthUtc = new Date().toISOString().slice(0, 7);
+assert.ok(ids.includes('action-usage-logs-failed-first') && ids.includes('action-usage-logs-month-failed'), 'failed-first and month-failed log commands exist');
+assert.equal(byId['action-usage-logs-failed-first'].hint, '失败记录在前，组内最新在前');
+assert.equal(byId['action-usage-logs-month-failed'].hint, `UTC ${monthUtc}`);
+calls.length = 0;
+byId['action-usage-logs-failed-first'].run();
+assert.deepEqual(calls, [['openUsageLogs', {sort: 'failed'}]]);
+calls.length = 0;
+byId['action-usage-logs-month-failed'].run();
+assert.deepEqual(calls, [['openUsageLogs', {month: monthUtc, result: 'failed'}]]);
 byId['action-mysearch'].run();
 assert.equal(window.location.href, '/mysearch');
 

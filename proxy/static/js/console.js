@@ -542,6 +542,14 @@ function getCommandPaletteItems() {
     run: () => openUsageLogs({ sort: 'slowest' }),
   });
   items.push({
+    id: 'action-usage-logs-failed-first',
+    group: '动作',
+    label: '打开失败优先日志',
+    hint: '失败记录在前，组内最新在前',
+    keywords: 'failed first failures 失败 优先 日志 调用日志',
+    run: () => openUsageLogs({ sort: 'failed' }),
+  });
+  items.push({
     id: 'action-usage-logs-today-failed',
     group: '动作',
     label: '打开今日失败日志',
@@ -556,6 +564,14 @@ function getCommandPaletteItems() {
     hint: `UTC ${utcMonthString()}`,
     keywords: 'logs month 本月 月度 日志 调用日志',
     run: () => openUsageLogs({ month: utcMonthString() }),
+  });
+  items.push({
+    id: 'action-usage-logs-month-failed',
+    group: '动作',
+    label: '打开本月失败日志',
+    hint: `UTC ${utcMonthString()}`,
+    keywords: 'failed month 本月 月度 失败 错误 日志 调用日志',
+    run: () => openUsageLogs({ month: utcMonthString(), result: 'failed' }),
   });
   items.push({
     id: 'action-settings',

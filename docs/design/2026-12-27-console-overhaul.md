@@ -2902,3 +2902,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   「成功率」卡片（无样本显示 `—`，网格凑成 2×2）。
 - 测试：`test_console_operations` 新增 `test_key_usage_summary_rate_and_drawer_metric_hint` 并断言 Key 行成功率；
   `COMMON_FUNCTIONS` 纳入 `formatSuccessRate`；资源版本 `console-redesign-133`。
+
+## 173. 第一百六十七轮（2026-12-31 凌晨）：命令面板新增「失败优先日志」与「本月失败日志」
+
+- 命令面板动作组新增 `action-usage-logs-failed-first`（标签「打开失败优先日志」，提示「失败记录在前，组内最新在前」，
+  执行 `openUsageLogs({ sort: 'failed' })`）与 `action-usage-logs-month-failed`（标签「打开本月失败日志」，
+  hint 为 `UTC YYYY-MM`，执行 `openUsageLogs({ month: utcMonthString(), result: 'failed' })`），与已有慢调用 / 今日失败 /
+  本月调用命令对齐。
+- 测试：`test_console_command_palette` 更新预期 id 列表并断言两条命令的 hint 与 `openUsageLogs` 参数；资源版本
+  `console-redesign-134`。
