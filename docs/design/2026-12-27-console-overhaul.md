@@ -3096,3 +3096,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `成功 A · 失败 B` 前缀不变）。
 - 测试：`test_usage_breakdown` 更新 3 处行尾断言并新增 `成功率 97%` / `0%` / `100%` / `83%` 断言，FUNCTIONS 加入
   `formatSuccessRate`；资源版本 `console-redesign-148`。
+
+## 191. 第一百八十四轮（2026-12-31）：Social 状态面板去重
+
+- `renderSocialBoard` 非完整模式删除与顶部概览卡重复的 `social-board-grid`（可调度 Key / 客户端 Token 数 / 后台状态 / 搜索转发）
+  以及摘要里的 Token 来源 / 工作模式，改为 4 个不重复摘要项：当前状态 / 搜索转发 / 客户端访问 / 后台状态。
+- 完整模式保留上游指标网格，摘要改为当前状态 / 客户端访问 / 管理接口（`grok2api v3` 或 `legacy v2`）/ 搜索转发，
+  不再重复工作模式与 Token 来源。
+- 测试：新增 `tests/test_console_social_board.py`（4 项：非完整去重、就绪与错误行、完整 v3、完整 legacy）；
+  资源版本 `console-redesign-149`。

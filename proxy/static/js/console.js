@@ -3148,9 +3148,7 @@ function renderSocialBoard(social) {
   const isV3Admin = social?.admin_api_version === 'v3' || stats.schema === 'grok2api_v3_accounts';
   const socialState = getSocialUpstreamState(social || {});
   const localMode = social?.mode === 'local';
-  const mode = socialModeLabel(social?.mode || 'local');
   const statusText = socialStatusLabel(social);
-  const tokenSource = socialTokenSourceLabel(social?.token_source || '');
   const authText = social?.client_auth_configured ? '已允许客户端调用 /social/search' : '还没有设置客户端 token';
   const videoValue = stats.video_remaining === null
     ? '<div class="value muted is-text">无法统计</div>'
@@ -3182,40 +3180,22 @@ function renderSocialBoard(social) {
       <div class="social-board-desc">
         ${localMode ? '当前明确使用本地 Key 池，只展示本地调度和客户端鉴权状态。' : '当前还没有拿到完整后台 token 面板，所以这里只展示基础接线状态。'}
       </div>
-      <div class="social-board-grid">
-        <div class="social-metric">
-          <div class="label">可调度 Key</div>
-          <div class="value ${socialState.upstreamAvailableKeyCount ? 'ok' : 'danger'}">${fmtNum(socialState.upstreamAvailableKeyCount)} <span class="muted">/ ${fmtNum(socialState.upstreamApiKeyCount)}</span></div>
-        </div>
-        <div class="social-metric">
-          <div class="label">客户端 Token 数</div>
-          <div class="value ok">${fmtNum(socialState.acceptedTokenCount)}</div>
-        </div>
-        <div class="social-metric">
-          <div class="label">后台状态</div>
-          <div class="value muted is-text">${localMode ? '不参与' : (socialState.adminConnected ? '已接通' : '未接通')}</div>
-        </div>
-        <div class="social-metric">
-          <div class="label">搜索转发</div>
-          <div class="value ${socialState.canProxySearch ? 'ok' : 'warn'} is-text">${socialState.canProxySearch ? '已可转发' : '待补鉴权'}</div>
-        </div>
-      </div>
       <div class="social-board-summary">
         <div class="social-board-summary-item">
           <div class="label">当前状态</div>
           <div class="value">${escapeHtml(statusText)}</div>
         </div>
         <div class="social-board-summary-item">
-          <div class="label">Token 来源</div>
-          <div class="value">${escapeHtml(tokenSource)}</div>
+          <div class="label">搜索转发</div>
+          <div class="value">${socialState.canProxySearch ? '已可转发' : '待补鉴权'}</div>
         </div>
         <div class="social-board-summary-item">
           <div class="label">客户端访问</div>
           <div class="value">${escapeHtml(authText)}</div>
         </div>
         <div class="social-board-summary-item">
-          <div class="label">工作模式</div>
-          <div class="value">${escapeHtml(mode)}</div>
+          <div class="label">后台状态</div>
+          <div class="value">${localMode ? '不参与' : (socialState.adminConnected ? '已接通' : '未接通')}</div>
         </div>
       </div>
       <div class="social-board-foot">
@@ -3305,16 +3285,16 @@ function renderSocialBoard(social) {
         <div class="value">${escapeHtml(statusText)}</div>
       </div>
       <div class="social-board-summary-item">
-        <div class="label">Token 来源</div>
-        <div class="value">${escapeHtml(tokenSource)}</div>
-      </div>
-      <div class="social-board-summary-item">
         <div class="label">客户端访问</div>
         <div class="value">${escapeHtml(authText)}</div>
       </div>
       <div class="social-board-summary-item">
-        <div class="label">工作模式</div>
-        <div class="value">${escapeHtml(mode)}</div>
+        <div class="label">管理接口</div>
+        <div class="value">${isV3Admin ? 'grok2api v3' : 'legacy v2'}</div>
+      </div>
+      <div class="social-board-summary-item">
+        <div class="label">搜索转发</div>
+        <div class="value">${socialState.canProxySearch ? '已可转发' : '待补鉴权'}</div>
       </div>
     </div>
     <div class="social-board-foot">
