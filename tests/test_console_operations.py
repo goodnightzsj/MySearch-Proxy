@@ -89,7 +89,7 @@ COMMON_FUNCTIONS = (
     "describeConfiguredSecret", "tavilyModeLabel", "tavilyModeSourceLabel", "socialModeLabel",
     "socialAdminVersionLabel", "socialTokenSourceLabel", "setTavilyMode", "setSocialMode",
     "fmtNum", "escapeHtml", "formatTime", "formatSuccessRate", "renderSocialKeySchedule", "renderSocialSettingsMeta",
-    "getSelectedKeyIds", "pruneKeySelection", "syncKeyBulkBar",
+    "getSelectedKeyIds", "pruneKeySelection", "syncKeyBulkBar", "syncKeyFilterSelectButton",
     "fillTavilySettingsForm", "fillSocialSettingsForm", "fillSettingsForm",
     "collectTavilySettingsForm", "collectSocialSettingsForm",
 )

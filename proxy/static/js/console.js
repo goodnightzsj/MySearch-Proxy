@@ -1362,6 +1362,29 @@ function toggleVisibleKeysSelection(service) {
   setVisibleKeysSelected(service, !allSelected);
 }
 
+function toggleFilteredKeysSelection(service) {
+  const selected = getSelectedKeyIds(service);
+  const keys = getServicePayload(service).keys || [];
+  const filtered = getFilteredKeys(service, keys);
+  if (!filtered.length) return;
+  const allSelected = filtered.every((key) => selected.has(Number(key.id)));
+  filtered.forEach((key) => {
+    const id = Number(key.id);
+    if (!Number.isFinite(id)) return;
+    if (allSelected) selected.delete(id); else selected.add(id);
+  });
+  renderKeys(service, keys);
+}
+
+function syncKeyFilterSelectButton(service, filtered, selected) {
+  const button = document.getElementById(`key-select-filtered-${service}`);
+  if (!button) return;
+  const count = filtered.length;
+  const allSelected = count > 0 && filtered.every((key) => selected.has(Number(key.id)));
+  button.disabled = count === 0;
+  button.textContent = allSelected ? '取消筛选结果' : `全选筛选结果（${fmtNum(count)}）`;
+}
+
 function clearKeySelection(service) {
   getSelectedKeyIds(service).clear();
   renderKeys(service, getServicePayload(service).keys || []);
@@ -4539,7 +4562,10 @@ function renderServiceShells() {
                       </div>
                     </div>
                   </div>
-                  <div class="detail-caption">可调度不代表实时健康，余额以最近同步为准。点击 Key 查看完整邮箱、错误原因与维护记录。</div>
+                  <div class="detail-caption key-caption-row">
+                    <span>可调度不代表实时健康，余额以最近同步为准。点击 Key 查看完整邮箱、错误原因与维护记录。</span>
+                    <button class="btn btn-soft btn-sm" type="button" id="key-select-filtered-${service}" onclick="toggleFilteredKeysSelection('${service}')">全选筛选结果</button>
+                  </div>
                   ${renderTableLegend('key')}
                   <div id="key-bulk-bar-${service}" class="key-bulk-bar hidden" role="group" aria-label="${meta.label} 批量操作">
                     <span class="key-bulk-count" id="key-bulk-count-${service}">已选 0 个 Key</span>
@@ -7310,6 +7336,7 @@ function renderKeys(service, keys) {
   if (!keys || keys.length === 0) {
     if (pagination) pagination.innerHTML = '';
     syncKeyBulkBar(service, { selectedCount: 0, selectedOnPage: 0, allVisibleSelected: false, hasVisible: false });
+    syncKeyFilterSelectButton(service, [], selected);
     tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">
       <div class="empty-state-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" focusable="false"><circle cx="8" cy="16" r="4"/><path d="m10.8 13.2 8.2-8.2M15.5 8.5l2 2M18.5 5.5l2 2"/></svg></div>
       <strong>当前 service 还没有导入 Key</strong>
@@ -7322,6 +7349,7 @@ function renderKeys(service, keys) {
   if (!filtered.length) {
     if (pagination) pagination.innerHTML = '';
     syncKeyBulkBar(service, { selectedCount: selected.size, selectedOnPage: 0, allVisibleSelected: false, hasVisible: false });
+    syncKeyFilterSelectButton(service, [], selected);
     tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">
       <div class="empty-state-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" focusable="false"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg></div>
       <strong>没有符合当前筛选条件的 Key</strong>
@@ -7344,6 +7372,7 @@ function renderKeys(service, keys) {
     allVisibleSelected,
     hasVisible: visibleKeys.length > 0,
   });
+  syncKeyFilterSelectButton(service, filtered, selected);
 
   tbody.innerHTML = visibleKeys.map((key) => {
     const availability = getKeyAvailability(key);

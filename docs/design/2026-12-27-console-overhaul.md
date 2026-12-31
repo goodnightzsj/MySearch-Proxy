@@ -3288,3 +3288,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   参数校验、ID 去重）；新增 `tests/test_console_key_bulk.py`（5 项：选择/全选/清理/批量条同步、启用保留选择与
   删除清空、取消删除保留选择、错误与重复提交、标记与样式）；`test_console_operations.py` 补复选框断言；
   资源版本 `console-redesign-164`。
+
+## 212. 第二百轮（2027-01-01）：按当前筛选全选 API Key
+
+- 表格上方说明行右侧增加 `全选筛选结果（N）` 按钮（`#key-select-filtered-<service>`，`toggleFilteredKeysSelection`），
+  按 `getFilteredKeys` 当前筛选条件跨页加入 / 移除选中集合，不影响筛选外已选 Key；按钮文案随全部选中变为
+  `取消筛选结果`，无匹配时禁用并显示 `全选筛选结果（0）`（`syncKeyFilterSelectButton` 在 `renderKeys` 正常与空状态
+  分支同步）；新增 `.key-caption-row` 布局样式。
+- 测试：`tests/test_console_key_bulk.py` 增加筛选全选 / 取消 / 空筛选 no-op / 按钮文案与禁用状态测试（共 6 项）；
+  `test_console_operations.py` 公共函数补 `syncKeyFilterSelectButton`；资源版本 `console-redesign-165`。

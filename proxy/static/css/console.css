@@ -3455,6 +3455,8 @@ table td .mono {
   border-radius: 12px;
   background: var(--surface);
 }
+.key-caption-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.key-caption-row .btn { flex-shrink: 0; }
 .key-bulk-count { font-size: 13px; font-weight: 600; color: var(--text); }
 .key-bulk-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 

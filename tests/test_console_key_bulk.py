@@ -43,6 +43,8 @@ const document = {
 const fmtNum = value => Number(value).toLocaleString('en-US');
 const calls = {rendered: [], api: [], toasts: [], refresh: [], confirm: []};
 const getServicePayload = () => ({keys: [{id: 1}, {id: 2}, {id: 3}]});
+let filteredKeys = [];
+const getFilteredKeys = (service, keys) => filteredKeys;
 const renderKeys = (service, keys) => calls.rendered.push([service, keys.length]);
 const getRefreshScopeForService = service => ({service});
 const showToast = (message, type) => calls.toasts.push({message, type});
@@ -114,6 +116,30 @@ syncKeyBulkBar('firecrawl', {selectedCount: 0, selectedOnPage: 0, allVisibleSele
 assert.equal(node('key-bulk-bar-firecrawl').classList.contains('hidden'), true);
 """)
 
+    def test_filtered_selection_toggles_only_filtered_and_syncs_button(self) -> None:
+        self.run_console(("getSelectedKeyIds", "toggleFilteredKeysSelection", "syncKeyFilterSelectButton"), r"""
+getSelectedKeyIds('firecrawl').add(3);
+getSelectedKeyIds('firecrawl').add(1);
+filteredKeys = [{id: 1}, {id: 2}];
+toggleFilteredKeysSelection('firecrawl');
+assert.deepEqual([...getSelectedKeyIds('firecrawl')].sort(), [1, 2, 3]);
+toggleFilteredKeysSelection('firecrawl');
+assert.deepEqual([...getSelectedKeyIds('firecrawl')], [3], 'toggle off removes only filtered keys');
+filteredKeys = [];
+const before = calls.rendered.length;
+toggleFilteredKeysSelection('firecrawl');
+assert.equal(calls.rendered.length, before, 'empty filter is a no-op');
+syncKeyFilterSelectButton('firecrawl', [{id: 1}, {id: 2}], getSelectedKeyIds('firecrawl'));
+assert.equal(node('key-select-filtered-firecrawl').textContent, '全选筛选结果（2）');
+assert.equal(node('key-select-filtered-firecrawl').disabled, false);
+getSelectedKeyIds('firecrawl').add(1);
+getSelectedKeyIds('firecrawl').add(2);
+syncKeyFilterSelectButton('firecrawl', [{id: 1}, {id: 2}], getSelectedKeyIds('firecrawl'));
+assert.equal(node('key-select-filtered-firecrawl').textContent, '取消筛选结果');
+syncKeyFilterSelectButton('firecrawl', [], getSelectedKeyIds('firecrawl'));
+assert.equal(node('key-select-filtered-firecrawl').disabled, true);
+""")
+
     def test_bulk_key_action_enable_keeps_selection_and_delete_clears(self) -> None:
         self.run_console(("getSelectedKeyIds", "bulkKeyAction"), r"""
 getSelectedKeyIds('firecrawl').add(11);
@@ -177,12 +203,14 @@ const button = {disabled: false};
         self.assertIn('id="key-bulk-bar-${service}"', source)
         self.assertIn('id="key-select-all-${service}"', source)
         self.assertIn('class="key-select"', source)
+        self.assertIn('id="key-select-filtered-${service}"', source)
+        self.assertIn("toggleFilteredKeysSelection('${service}')", source)
         self.assertIn("bulkKeyAction('${service}', 'enable', this)", source)
         self.assertIn("bulkKeyAction('${service}', 'disable', this)", source)
         self.assertIn("bulkKeyAction('${service}', 'delete', this)", source)
         self.assertIn("toggleKeySelection('${service}', ${key.id}, this.checked)", source)
         css = CSS.read_text(encoding="utf-8")
-        for selector in (".key-bulk-bar", ".key-bulk-actions", ".key-select-all-label", ".key-identity-row", ".key-identity-main"):
+        for selector in (".key-bulk-bar", ".key-bulk-actions", ".key-select-all-label", ".key-identity-row", ".key-identity-main", ".key-caption-row"):
             self.assertIn(selector, css)
 
 
