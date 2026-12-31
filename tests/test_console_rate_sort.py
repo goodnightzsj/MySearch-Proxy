@@ -81,6 +81,26 @@ const keys = [
 assert.deepEqual(getFilteredKeys('tavily', keys).map(k => k.id), [2, 7, 6, 4, 1, 5, 3]);
 """)
 
+
+    def test_token_month_sort_orders_by_month_total_desc(self) -> None:
+        self.run_console(("successRateRatio", "getFilteredTokens"), r"""
+tokenState = {search: '', sort: 'month'};
+const tokens = [
+  {id: 1, name: 'A', created_at: '2026-12-01', stats: {month_success: 5, month_failed: 5, today_success: 99}},
+  {id: 2, name: 'B', created_at: '2026-12-02', stats: {month_success: 40, month_failed: 10}},
+  {id: 3, name: 'C', created_at: '2026-12-03', stats: {}},
+  {id: 4, name: 'D', created_at: '2026-12-04', stats: {month_success: 12, month_failed: 0}},
+  {id: 5, name: 'E', created_at: '2026-12-05', stats: {month_success: 10, month_failed: 0}},
+];
+assert.deepEqual(getFilteredTokens('tavily', tokens).map(t => t.id), [2, 4, 5, 1, 3]);
+""")
+
+    def test_toolbars_expose_month_sort_buttons(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        self.assertEqual(source.count('data-token-sort="month"'), 2)
+        self.assertIn("setTokenSort('${service}', 'month')", source)
+        self.assertIn("setTokenSort('mysearch', 'month')", source)
+
     def test_toolbars_expose_rate_sort_buttons(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertEqual(source.count('data-token-sort="rate"'), 2)

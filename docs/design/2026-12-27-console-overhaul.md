@@ -3599,3 +3599,9 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 删除 `proxy/server.py` 的 `get_token_usage_scope` 与 `proxy/database.py` 的 `import_keys_from_text`（无引用）；
   顺带收敛 server.py / database.py 中多处 4 行以上连续空行（PEP8 两行）。共 -152 行。
 - 行为不变：控制台 225 项、全量 unittest 1771 项、ruff、node --check、ui_sweep 150/150 通过；资源版本 `console-redesign-183`。
+
+## 237. 第二百一十九轮（2027-01-01）：Token 列表「本月调用」排序
+
+- `getFilteredTokens` 新增 `sort === 'month'`：按本月调用总数（`month_success + month_failed`）降序，同量按创建时间倒序；
+  Provider 工作台与 `/mysearch` Token 排序控件各新增「本月调用 / 按本月调用」按钮（`data-token-sort="month"`）。
+- 测试：`tests/test_console_rate_sort.py` +2（本月排序顺序、两处按钮标记，6 项）；资源版本 `console-redesign-184`。

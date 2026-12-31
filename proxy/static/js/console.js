@@ -1721,6 +1721,12 @@ function getFilteredTokens(service, tokens) {
       if (rightToday !== leftToday) return rightToday - leftToday;
       return parseTimeValue(right.created_at) - parseTimeValue(left.created_at);
     }
+    if (state.sort === 'month') {
+      const leftMonth = Number(left?.stats?.month_success || 0) + Number(left?.stats?.month_failed || 0);
+      const rightMonth = Number(right?.stats?.month_success || 0) + Number(right?.stats?.month_failed || 0);
+      if (rightMonth !== leftMonth) return rightMonth - leftMonth;
+      return parseTimeValue(right.created_at) - parseTimeValue(left.created_at);
+    }
     const delta = getTokenActivity(right) - getTokenActivity(left);
     if (delta !== 0) return delta;
     return parseTimeValue(right.created_at) - parseTimeValue(left.created_at);
@@ -4040,6 +4046,7 @@ function renderMySearchQuickstart(mysearch, social) {
                   <button class="mini-switch-btn" type="button" data-token-sort="rate" data-service="mysearch" aria-pressed="false" title="按本月成功率从低到高（无样本排后）" onclick="setTokenSort('mysearch', 'rate')">成功率低</button>
                   <button class="mini-switch-btn" type="button" data-token-sort="activity" data-service="mysearch" aria-pressed="false" onclick="setTokenSort('mysearch', 'activity')">按活跃度</button>
                   <button class="mini-switch-btn" type="button" data-token-sort="today" data-service="mysearch" aria-pressed="false" onclick="setTokenSort('mysearch', 'today')">按今日调用</button>
+                  <button class="mini-switch-btn" type="button" data-token-sort="month" data-service="mysearch" aria-pressed="false" onclick="setTokenSort('mysearch', 'month')">按本月调用</button>
                   <button class="mini-switch-btn" type="button" data-token-sort="name" data-service="mysearch" aria-pressed="false" onclick="setTokenSort('mysearch', 'name')">按名称</button>
                 </div>
               </div>
@@ -4823,6 +4830,7 @@ function renderServiceShells() {
                       <button type="button" class="mini-switch-btn" data-service="${service}" data-token-sort="rate" aria-pressed="false" title="按本月成功率从低到高（无样本排后）" onclick="setTokenSort('${service}', 'rate')">成功率低</button>
                       <button type="button" class="mini-switch-btn" data-service="${service}" data-token-sort="activity" aria-pressed="false" onclick="setTokenSort('${service}', 'activity')">活跃度</button>
                       <button type="button" class="mini-switch-btn" data-service="${service}" data-token-sort="today" aria-pressed="false" onclick="setTokenSort('${service}', 'today')">今日调用</button>
+                      <button type="button" class="mini-switch-btn" data-service="${service}" data-token-sort="month" aria-pressed="false" onclick="setTokenSort('${service}', 'month')">本月调用</button>
                       <button type="button" class="mini-switch-btn" data-service="${service}" data-token-sort="name" aria-pressed="false" onclick="setTokenSort('${service}', 'name')">名称</button>
                     </div>
                   </div>
