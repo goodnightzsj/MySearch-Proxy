@@ -64,9 +64,9 @@
         </select>
       </label>
       <form class="usage-logs-search" onsubmit="applyUsageLogsFilters(); return false;">
-        <label for="usage-logs-q">搜索端点或失败原因</label>
+        <label for="usage-logs-q">搜索端点、失败原因或 Token 名称</label>
         <div class="usage-logs-search-row">
-          <input type="search" id="usage-logs-q" placeholder="如 rate_limited / /api/search" autocomplete="off" spellcheck="false">
+          <input type="search" id="usage-logs-q" placeholder="如 rate_limited / /api/search / Claude Code" autocomplete="off" spellcheck="false">
           <button type="submit" class="btn btn-soft btn-sm">筛选</button>
           <button type="button" class="btn btn-soft btn-sm" onclick="resetUsageLogsFilters()">重置</button>
         </div>

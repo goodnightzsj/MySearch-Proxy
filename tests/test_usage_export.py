@@ -121,6 +121,10 @@ class ExportUsageLogsTests(unittest.TestCase):
         combined = self.db.export_usage_logs(days=7, q="social", result="success")
         self.assertEqual([row["endpoint"] for row in combined["rows"]], ["social/search"])
         self.assertEqual(self.db.export_usage_logs(days=7, q="%")["rows"], [], "LIKE wildcard is literal")
+        named = self.db.create_token("Claude Code", service="tavily")
+        self._log("tavily", 1, self.now - timedelta(minutes=30), endpoint="/api/extract", token_id=named["id"])
+        by_token = self.db.export_usage_logs(days=7, q="claude")
+        self.assertEqual([row["token_name"] for row in by_token["rows"]], ["Claude Code"], "export q matches token name")
         with self.assertRaises(ValueError):
             self.db.export_usage_logs(days=7, result="weird")
 

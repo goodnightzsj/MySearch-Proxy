@@ -150,6 +150,12 @@ class UsageLogsPageTests(unittest.TestCase):
             "underscore is matched literally, not as a single-char wildcard",
         )
         self.assertEqual(self.db.get_usage_logs_page(q="nomatch")["total"], 0)
+        named = self.db.create_token("Claude Code", service="tavily")
+        self._log("tavily", 1, self.now - timedelta(minutes=30), endpoint="/api/extract", token_id=named["id"])
+        named_rows = self.db.get_usage_logs_page(q="claude code")["rows"]
+        self.assertEqual([row["token_name"] for row in named_rows], ["Claude Code"], "q matches token name case-insensitively")
+        self.assertEqual(self.db.get_usage_logs_page(q="claude")["total"], 1)
+        self.assertEqual(self.db.get_usage_logs_page(q="extract")["total"], 1, "endpoint match still works alongside token name join")
 
     def test_reason_filter_and_reasons_list(self) -> None:
         self._log("firecrawl", 0, self.now - timedelta(hours=5), endpoint="v2/search", failure_reason="rate_limited")

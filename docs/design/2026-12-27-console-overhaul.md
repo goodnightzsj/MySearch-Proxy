@@ -3141,3 +3141,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - `renderPoolGlance` 汇总各 Key 的 `total_used` / `total_failed`，Key 池「可调度 Key」卡提示改为
   `隔离 N · 总数 M · 累计成功率 X%`（无样本时省略成功率）。
 - 测试：`test_console_pool_glance` 的 Key 概览用例新增累计成功率与无样本省略断言；资源版本 `console-redesign-153`。
+
+## 197. 第一百八十九轮（2026-12-31）：调用日志关键字支持 Token 名称
+
+- `get_usage_logs_page` / `export_usage_logs` 的 `q` 关键字在 endpoint / failure_reason 之外追加
+  `COALESCE(t.name, '') LIKE ?`（`LEFT JOIN tokens t ON t.id = u.token_id`，LIKE 通配符仍按字面匹配）；
+  日志弹层标签改为「搜索端点、失败原因或 Token 名称」，placeholder 增加 Token 示例。
+- 测试：`test_usage_logs_page` 与 `test_usage_export` 各新增 Token 名称大小写不敏感搜索断言（41 passed）；
+  资源版本 `console-redesign-154`。
