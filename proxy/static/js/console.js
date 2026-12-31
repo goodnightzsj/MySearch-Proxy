@@ -2462,7 +2462,9 @@ function renderAdminEvents(events, total = null) {
     ? `<div class="admin-events-more"><button class="btn btn-soft btn-sm" type="button" onclick="loadAdminEvents({append: true})">加载更多（已载入 ${fmtNum(loaded)} / 共 ${fmtNum(totalCount)}）</button></div>`
     : '';
   if (!lastAdminEvents.length) {
-    container.innerHTML = '<p class="hint">还没有管理操作记录。创建 Token、编辑 Key、保存设置或备份后会记录在这里。</p>';
+    container.innerHTML = adminEventsHours > 0
+      ? '<p class="hint">当前时间范围内没有操作记录。</p>'
+      : '<p class="hint">还没有管理操作记录。创建 Token、编辑 Key、保存设置或备份后会记录在这里。</p>';
     return;
   }
   if (!filtered.length) {
@@ -2480,7 +2482,8 @@ async function loadAdminEvents(options = {}) {
   const generation = ++adminEventsGeneration;
   if (!append) container.innerHTML = '<p class="hint">正在读取操作记录…</p>';
   try {
-    const payload = await api('GET', `/api/admin/events?limit=${adminEventsLimit}&offset=${offset}`);
+    const hoursQuery = adminEventsHours > 0 ? `&hours=${adminEventsHours}` : '';
+    const payload = await api('GET', `/api/admin/events?limit=${adminEventsLimit}&offset=${offset}${hoursQuery}`);
     if (generation !== adminEventsGeneration) return;
     const events = Array.isArray(payload?.events) ? payload.events : [];
     if (append) {
@@ -2504,10 +2507,18 @@ function setAdminEventsLimit(value) {
   loadAdminEvents();
 }
 
+function setAdminEventsHours(value) {
+  const parsed = Number(value);
+  adminEventsHours = ADMIN_EVENTS_HOURS_OPTIONS.includes(parsed) ? parsed : 0;
+  loadAdminEvents();
+}
+
 const ADMIN_EVENTS_PAGE_SIZES = [50, 100, 200];
+const ADMIN_EVENTS_HOURS_OPTIONS = [0, 24, 168, 720];
 let adminEventsGeneration = 0;
 let adminEventFilter = 'all';
 let adminEventsLimit = 50;
+let adminEventsHours = 0;
 let adminEventsTotal = 0;
 let lastAdminEvents = [];
 let targetEventsGeneration = 0;
@@ -2537,6 +2548,7 @@ async function loadTargetAdminEvents(kind, service, id) {
 function openAdminEvents() {
   adminEventFilter = 'all';
   adminEventsLimit = 50;
+  adminEventsHours = 0;
   openDetailDrawer({
     kicker: 'Admin Events',
     title: '操作记录',
@@ -2546,10 +2558,13 @@ function openAdminEvents() {
       <label for="admin-event-filter">类别<select id="admin-event-filter" onchange="setAdminEventFilter(this.value)">
         <option value="all">全部类别</option><option value="key">Key</option><option value="token">Token</option><option value="settings">设置</option><option value="system">系统</option>
       </select></label>
+      <label for="admin-events-hours">时间范围<select id="admin-events-hours" onchange="setAdminEventsHours(this.value)">
+        <option value="0">全部时间</option><option value="24">近 24 小时</option><option value="168">近 7 天</option><option value="720">近 30 天</option>
+      </select></label>
       <label for="admin-events-limit">每页条数<select id="admin-events-limit" onchange="setAdminEventsLimit(this.value)">
         <option value="50">50 条</option><option value="100">100 条</option><option value="200">200 条</option>
       </select></label>
-      <label class="drawer-field-wide" for="admin-events-search">搜索<input id="admin-events-search" type="search" placeholder="动作 / 目标 / 摘要" autocomplete="off" spellcheck="false" oninput="renderAdminEvents(lastAdminEvents)"></label>
+      <label for="admin-events-search">搜索<input id="admin-events-search" type="search" placeholder="动作 / 目标 / 摘要" autocomplete="off" spellcheck="false" oninput="renderAdminEvents(lastAdminEvents)"></label>
     </div><div id="admin-events-count" class="table-note"></div><div id="admin-events-list" aria-live="polite"><p class="hint">正在读取操作记录…</p></div>`,
     actionsHtml: '<button class="btn btn-soft" type="button" onclick="exportAdminEventsCsv()">导出 CSV</button><button class="btn btn-soft" type="button" onclick="loadAdminEvents()">刷新</button>',
   });

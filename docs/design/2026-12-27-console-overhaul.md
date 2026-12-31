@@ -3505,3 +3505,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_admin_events_endpoint.py` +2（offset 分页 / total / 非法与负数、target 下 total 只计匹配）；
   `tests/test_console_admin_events.py` +3（加载更多追加与总数、每页条数切换与回退、追加失败保留列表）；
   资源版本 `console-redesign-177`。
+
+## 230. 第二百一十三轮（2027-01-01）：操作记录时间范围筛选
+
+- 后端：`_admin_events_where(target, hours)` 统一拼接过滤条件；`get_admin_events` / `count_admin_events` 增 `hours`
+  （`created_at >= now - hours`，UTC ISO Z）；`GET /api/admin/events` 新增 `hours` 查询参数（正整数，越界夹取 720，
+  非法 / 非正 400），响应加 `"hours"`（未传为 null）。
+- 前端：操作记录抽屉新增「时间范围」下拉（`ADMIN_EVENTS_HOURS_OPTIONS=[0,24,168,720]`、`setAdminEventsHours`），
+  表单重排为 2×2（类别 / 时间范围 / 每页条数 / 搜索），`loadAdminEvents` 在 `hours > 0` 时附加 `&hours=`。
+- 测试：`tests/test_admin_events_endpoint.py` +2（hours 过滤与 total / 夹取 / 非法、hours + offset + target 组合）；
+  `tests/test_console_admin_events.py` +1（时间范围请求参数与非法回退）；资源版本 `console-redesign-178`。

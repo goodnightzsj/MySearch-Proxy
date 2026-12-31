@@ -3056,12 +3056,23 @@ async def list_admin_events(request: Request, _=Depends(verify_admin)):
     except ValueError:
         raise HTTPException(status_code=400, detail="offset must be an integer")
     offset = max(0, offset)
+    raw_hours = (request.query_params.get("hours") or "").strip()
+    hours = None
+    if raw_hours:
+        try:
+            hours = int(raw_hours)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="hours must be an integer")
+        if hours <= 0:
+            raise HTTPException(status_code=400, detail="hours must be positive")
+        hours = min(hours, 720)
     target = (request.query_params.get("target") or "").strip() or None
     return {
-        "events": db.get_admin_events(limit=limit, target=target, offset=offset),
+        "events": db.get_admin_events(limit=limit, target=target, offset=offset, hours=hours),
         "limit": limit,
         "offset": offset,
-        "total": db.count_admin_events(target=target),
+        "total": db.count_admin_events(target=target, hours=hours),
+        "hours": hours,
     }
 
 

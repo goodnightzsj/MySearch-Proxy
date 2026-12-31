@@ -169,6 +169,49 @@ class AdminEventsEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([event["detail"] for event in page["events"]], ["match2", "match1"])
         self.assertTrue(all(event["target"] == "firecrawl#9" for event in page["events"]))
 
+    async def test_hours_filter_limits_events_and_total(self) -> None:
+        for index in range(3):
+            server.db.record_admin_event("test.hours", f"t{index}", f"d{index}")
+        conn = server.db.get_conn()
+        conn.execute(
+            "UPDATE admin_events SET created_at = ? WHERE detail = 'd2'",
+            ("2020-01-01T00:00:00Z",),
+        )
+        conn.execute(
+            "UPDATE admin_events SET created_at = ? WHERE detail = 'd1'",
+            (server.db.datetime.now(server.db.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),),
+        )
+        conn.commit()
+        recent = (await self.client.get("/api/admin/events?hours=24", headers=HEADERS)).json()
+        self.assertEqual([event["detail"] for event in recent["events"]], ["d1", "d0"])
+        self.assertEqual(recent["total"], 2)
+        self.assertEqual(recent["hours"], 24)
+        all_time = (await self.client.get("/api/admin/events", headers=HEADERS)).json()
+        self.assertEqual(len(all_time["events"]), 3)
+        self.assertEqual(all_time["total"], 3)
+        self.assertIsNone(all_time["hours"])
+        clamped = (await self.client.get("/api/admin/events?hours=99999", headers=HEADERS)).json()
+        self.assertEqual(clamped["hours"], 720)
+        self.assertEqual(len(clamped["events"]), 2)
+        for bad in ("abc", "0", "-5"):
+            response = await self.client.get(f"/api/admin/events?hours={bad}", headers=HEADERS)
+            self.assertEqual(response.status_code, 400, bad)
+
+    async def test_hours_with_offset_and_target(self) -> None:
+        for index in range(3):
+            server.db.record_admin_event("key.email", "firecrawl#9", f"m{index}")
+        conn = server.db.get_conn()
+        conn.execute("UPDATE admin_events SET created_at = '2020-01-01T00:00:00Z' WHERE detail = 'm0'")
+        conn.commit()
+        page = (
+            await self.client.get(
+                "/api/admin/events?limit=1&offset=1&hours=24&target=firecrawl%239",
+                headers=HEADERS,
+            )
+        ).json()
+        self.assertEqual(page["total"], 2)
+        self.assertEqual([event["detail"] for event in page["events"]], ["m1"])
+
 
 if __name__ == "__main__":
     unittest.main()

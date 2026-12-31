@@ -49,9 +49,11 @@ const escapeHtml = value => String(value ?? '')
 const formatTime = value => `time:${value}`;
 const fmtNum = value => Number(value).toLocaleString('en-US');
 const ADMIN_EVENTS_PAGE_SIZES = [50, 100, 200];
+const ADMIN_EVENTS_HOURS_OPTIONS = [0, 24, 168, 720];
 let adminEventsGeneration = 0;
 let adminEventFilter = 'all';
 let adminEventsLimit = 50;
+let adminEventsHours = 0;
 let adminEventsTotal = 0;
 let lastAdminEvents = [];
 let targetEventsGeneration = 0;
@@ -71,7 +73,7 @@ const api = async (method, path) => {
 };
 """
 
-FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "parseAuditTarget", "openAuditEventTarget", "renderAdminEventRow", "filterAdminEvents", "csvSafeCell", "exportAdminEventsCsv", "renderAdminEvents", "loadAdminEvents", "setAdminEventsLimit", "openAdminEvents", "loadTargetAdminEvents")
+FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "parseAuditTarget", "openAuditEventTarget", "renderAdminEventRow", "filterAdminEvents", "csvSafeCell", "exportAdminEventsCsv", "renderAdminEvents", "loadAdminEvents", "setAdminEventsLimit", "setAdminEventsHours", "openAdminEvents", "loadTargetAdminEvents")
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -328,6 +330,31 @@ assert.ok(node('admin-events-list').innerHTML.includes('firecrawl#9'));
 assert.deepEqual(toasts.at(-1), {message: '加载更多操作记录失败，请重试', type: 'error'});
 """)
 
+
+    def test_set_hours_filters_request_and_falls_back(self) -> None:
+        self.run_console(r"""
+apiHandler = async () => ({total: 1, events: [
+  {id: 1, created_at: '2027-01-01T00:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'a'},
+]});
+await setAdminEventsHours('24');
+assert.equal(adminEventsHours, 24);
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=0&hours=24']);
+await setAdminEventsHours('168');
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=0&hours=168']);
+await setAdminEventsHours('0');
+assert.equal(adminEventsHours, 0);
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=0']);
+await setAdminEventsHours('999');
+assert.equal(adminEventsHours, 0);
+await setAdminEventsHours('bogus');
+assert.equal(adminEventsHours, 0);
+apiHandler = async () => ({total: 0, events: []});
+await setAdminEventsHours('24');
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.match(node('admin-events-list').innerHTML, /当前时间范围内没有操作记录/);
+assert.equal(node('admin-events-count').textContent, '');
+""")
+
     def test_markup_entries_present(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn("id: 'action-admin-events'", source)
@@ -342,6 +369,7 @@ assert.deepEqual(toasts.at(-1), {message: '加载更多操作记录失败，请�
         self.assertIn(".admin-events-list", css)
         self.assertIn(".admin-events-more", css)
         self.assertIn('id="admin-events-limit"', source)
+        self.assertIn('id="admin-events-hours"', source)
         self.assertIn(".admin-event-target-link", css)
         self.assertIn(".admin-event-row", css)
 

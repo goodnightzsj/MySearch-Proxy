@@ -784,7 +784,25 @@ def record_admin_event(action, target="", detail=""):
         pass  # connection reused via thread-local
 
 
-def get_admin_events(limit=50, target=None, offset=0):
+def _admin_events_where(target=None, hours=None):
+    clauses = []
+    params = []
+    if target:
+        clauses.append("target = ?")
+        params.append(str(target))
+    try:
+        hours_value = int(hours) if hours is not None else 0
+    except (TypeError, ValueError):
+        hours_value = 0
+    if hours_value > 0:
+        since = (datetime.now(timezone.utc) - timedelta(hours=hours_value)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        clauses.append("created_at >= ?")
+        params.append(since)
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    return where, params
+
+
+def get_admin_events(limit=50, target=None, offset=0, hours=None):
     try:
         limit = int(limit)
     except (TypeError, ValueError):
@@ -795,30 +813,19 @@ def get_admin_events(limit=50, target=None, offset=0):
     except (TypeError, ValueError):
         offset = 0
     offset = max(0, offset)
+    where, params = _admin_events_where(target, hours)
     conn = get_conn()
-    try:
-        if target:
-            rows = conn.execute(
-                "SELECT id, created_at, action, target, detail FROM admin_events "
-                "WHERE target = ? ORDER BY id DESC LIMIT ? OFFSET ?",
-                (str(target), limit, offset),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT id, created_at, action, target, detail FROM admin_events ORDER BY id DESC LIMIT ? OFFSET ?",
-                (limit, offset),
-            ).fetchall()
-        return [dict(row) for row in rows]
-    finally:
-        pass  # connection reused via thread-local
+    rows = conn.execute(
+        f"SELECT id, created_at, action, target, detail FROM admin_events{where} ORDER BY id DESC LIMIT ? OFFSET ?",
+        (*params, limit, offset),
+    ).fetchall()
+    return [dict(row) for row in rows]
 
 
-def count_admin_events(target=None):
+def count_admin_events(target=None, hours=None):
+    where, params = _admin_events_where(target, hours)
     conn = get_conn()
-    if target:
-        row = conn.execute("SELECT COUNT(*) FROM admin_events WHERE target = ?", (str(target),)).fetchone()
-    else:
-        row = conn.execute("SELECT COUNT(*) FROM admin_events").fetchone()
+    row = conn.execute(f"SELECT COUNT(*) FROM admin_events{where}", params).fetchone()
     return int(row[0] or 0)
 
 
