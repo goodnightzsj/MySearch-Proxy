@@ -3246,3 +3246,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：控制台测试 182 项；DB breakdown 25 项；overview/mix endpoint 5 项；logs/export 41 项；本地全量 unittest 1706 项
   （2 项 `test_mcp_maintenance_limits` 为本地 venv `mcp 1.26.0` 既有 env 错误，CI 用 `mcp[cli]==1.30.0` 通过）；
   每轮 CI Verify + 三镜像成功。
+
+## 209. 第一百九十七轮（2026-12-31）：API Key 列表支持每页条数选择
+
+- `KEY_PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100]`；`getKeyTableState` 增加 `pageSize`，新增
+  `defaultKeyPageSize` / `getKeyPageSize(service)` / `setKeyPageSize(service, value)`；`renderKeys` 分页底栏加入
+  `每页` 下拉（`#key-page-size-<service>`，切换重置到第 1 页并重渲染）；窗口 resize 仅对未显式选择每页条数的
+  服务按默认值重置；CSS `.table-page-size` 复用日志分页下拉样式。
+- 测试：新增 `tests/test_console_key_pagination.py`（2 项：默认值 / 显式覆盖 / 非法值忽略、标记与样式断言）；
+  资源版本 `console-redesign-162`。

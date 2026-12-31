@@ -168,6 +168,7 @@ let autoThemeIntervalId = 0;
 const tableControls = { tokens: {}, keys: {} };
 const KEY_PAGE_SIZE = 20;
 const MOBILE_KEY_PAGE_SIZE = 5;
+const KEY_PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100];
 let activeQuickstartTab = 'config';
 const TREND_DAYS_KEY = 'mysearch_proxy_trend_days';
 let usageTrendDays = (() => {
@@ -1284,13 +1285,28 @@ function getTokenTableState(service) {
 
 function getKeyTableState(service) {
   if (!tableControls.keys[service]) {
-    tableControls.keys[service] = { search: '', filter: 'all', sort: 'risk', page: 1 };
+    tableControls.keys[service] = { search: '', filter: 'all', sort: 'risk', page: 1, pageSize: null };
   }
   return tableControls.keys[service];
 }
 
-function getKeyPageSize() {
+function defaultKeyPageSize() {
   return window.matchMedia('(max-width: 720px)').matches ? MOBILE_KEY_PAGE_SIZE : KEY_PAGE_SIZE;
+}
+
+function getKeyPageSize(service) {
+  const state = service ? getKeyTableState(service) : null;
+  if (state && KEY_PAGE_SIZE_OPTIONS.includes(state.pageSize)) return state.pageSize;
+  return defaultKeyPageSize();
+}
+
+function setKeyPageSize(service, value) {
+  const size = Number(value);
+  if (!KEY_PAGE_SIZE_OPTIONS.includes(size)) return;
+  const state = getKeyTableState(service);
+  state.pageSize = size;
+  state.page = 1;
+  renderKeys(service, getServicePayload(service).keys || []);
 }
 
 function parseTimeValue(value) {
@@ -7243,7 +7259,7 @@ function renderKeys(service, keys) {
   }
 
   const state = getKeyTableState(service);
-  const pageSize = getKeyPageSize();
+  const pageSize = getKeyPageSize(service);
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   state.page = Math.min(Math.max(1, state.page || 1), pageCount);
   const pageStart = (state.page - 1) * pageSize;
@@ -7279,9 +7295,13 @@ function renderKeys(service, keys) {
   }).join('');
 
   if (pagination) {
+    const pageSizeOptions = KEY_PAGE_SIZE_OPTIONS.map((size) => `<option value="${size}"${size === pageSize ? ' selected' : ''}>${size}</option>`).join('');
     pagination.innerHTML = `
       <span class="table-pagination-count">第 ${fmtNum(state.page)} / ${fmtNum(pageCount)} 页 · 共 ${fmtNum(filtered.length)} 个 Key</span>
       <div class="table-pagination-actions">
+        <label class="table-page-size" for="key-page-size-${service}">每页
+          <select id="key-page-size-${service}" aria-label="${escapeHtml(getServiceDisplayLabel(service))} Key 每页条数" onchange="setKeyPageSize('${service}', this.value)">${pageSizeOptions}</select>
+        </label>
         <button class="btn btn-soft btn-sm" type="button" ${state.page <= 1 ? 'disabled' : ''} onclick="setKeyPage('${service}', ${state.page - 1})">上一页</button>
         <button class="btn btn-soft btn-sm" type="button" ${state.page >= pageCount ? 'disabled' : ''} onclick="setKeyPage('${service}', ${state.page + 1})">下一页</button>
       </div>
@@ -7289,15 +7309,17 @@ function renderKeys(service, keys) {
   }
 }
 
-let lastKeyPageSize = getKeyPageSize();
+let lastKeyPageSize = defaultKeyPageSize();
 window.addEventListener('resize', () => {
-  const nextPageSize = getKeyPageSize();
+  const nextPageSize = defaultKeyPageSize();
   if (nextPageSize === lastKeyPageSize) return;
   lastKeyPageSize = nextPageSize;
   Object.keys(tableControls.keys).forEach((service) => {
     const tbody = document.getElementById(`keys-body-${service}`);
     if (!tbody) return;
-    getKeyTableState(service).page = 1;
+    const state = getKeyTableState(service);
+    if (state.pageSize !== null && state.pageSize !== undefined) return;
+    state.page = 1;
     renderKeys(service, getServicePayload(service).keys || []);
   });
 });

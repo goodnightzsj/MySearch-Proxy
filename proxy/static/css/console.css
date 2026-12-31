@@ -3000,7 +3000,8 @@ body.theme-dark .usage-logs-filters input[type="date"] { color-scheme: dark; }
 .usage-logs-foot-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .usage-logs-pager { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-.usage-logs-page-size {
+.usage-logs-page-size,
+.table-page-size {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -3008,7 +3009,8 @@ body.theme-dark .usage-logs-filters input[type="date"] { color-scheme: dark; }
   color: var(--muted);
 }
 
-.usage-logs-page-size select {
+.usage-logs-page-size select,
+.table-page-size select {
   width: auto;
   padding: 4px 8px;
   font-size: 12px;
