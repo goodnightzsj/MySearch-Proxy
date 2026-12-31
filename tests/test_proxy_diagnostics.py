@@ -96,6 +96,33 @@ class ProxyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         for secret in ("private-search-text", "secret-first", "secret-second", self.token["token"]):
             self.assertNotIn(secret, serialized)
 
+    async def test_physical_attempts_include_provider_breakdown(self):
+        stamp = datetime.now(timezone.utc).isoformat()
+        rows = []
+        for provider, outcome, reason in (
+            ("tavily", "success", ""),
+            ("tavily", "error", "upstream_5xx"),
+            ("firecrawl", "success", ""),
+            ("xai", "deadline", "timeout"),
+        ):
+            rows.append({
+                "token_id": self.token["id"], "request_id": uuid4().hex, "call_id": uuid4().hex,
+                "provider": provider, "operation": "search", "phase": "search", "started_at": stamp,
+                "elapsed_ms": 100, "status_code": 200 if outcome == "success" else 500,
+                "outcome": outcome, "failure_reason": reason, "upstream_request_id": "", "usage": [],
+            })
+        server.db.save_request_attempts(rows)
+        data = server.db.get_diagnostics()
+        providers = data["physical_attempts"]["providers"]
+        self.assertEqual(list(providers), ["tavily", "firecrawl", "xai"])
+        self.assertEqual(providers["tavily"], {"count": 2, "success_count": 1, "failure_count": 1,
+                                               "degraded_count": 0, "outcomes": {"success": 1, "error": 1}})
+        self.assertEqual(providers["firecrawl"]["count"], 1)
+        self.assertEqual(providers["xai"]["failure_count"], 1)
+        self.assertNotIn("providers", data["logical_requests"])
+        filtered = server.db.get_diagnostics(service="firecrawl")
+        self.assertEqual(list(filtered["physical_attempts"]["providers"]), ["firecrawl"])
+
     async def test_outcome_filter_precedes_limit_and_preserves_window_summaries(self):
         for outcome in ["deadline", "degraded", "success", "success"]:
             report = self.report()

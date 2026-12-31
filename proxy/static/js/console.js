@@ -1659,6 +1659,20 @@ function renderDiagnosticDistribution(values, emptyText, options = {}) {
 }
 
 function renderDiagnosticSummary(title, summary, hint, options = {}) {
+  const providerEntries = Object.entries(summary.providers || {});
+  const showProviders = providerEntries.length > 0 && (!options.service || options.service === 'mysearch');
+  const providerBlock = showProviders
+    ? `<div><strong>按 Provider 分布</strong><p>${providerEntries.map(([provider, data]) => {
+      const normalized = provider === 'xai' ? 'social' : provider;
+      const label = getServiceDisplayLabel(normalized);
+      const active = options.service === normalized;
+      const content = `${escapeHtml(label)} · ${escapeHtml(fmtNum(data.count))}${Number(data.failure_count || 0) > 0 ? ` · 失败 ${escapeHtml(fmtNum(data.failure_count))}` : ''}${Number(data.degraded_count || 0) > 0 ? ` · 降级 ${escapeHtml(fmtNum(data.degraded_count))}` : ''}`;
+      if (['tavily', 'firecrawl', 'exa', 'social'].includes(normalized)) {
+        return `<button type="button" class="tag tag-button${active ? ' is-active' : ''}" aria-pressed="${active ? 'true' : 'false'}" title="按此 Provider 筛选诊断" onclick="applyDiagnosticService(${escapeHtml(JSON.stringify(String(normalized)))})">${content}</button>`;
+      }
+      return `<span class="tag">${content}</span>`;
+    }).join(' ')}</p></div>`
+    : '';
   return drawerSection(title, `
     <p class="hint">${escapeHtml(hint)}</p>
     <div class="drawer-grid drawer-grid-compact">
@@ -1667,6 +1681,7 @@ function renderDiagnosticSummary(title, summary, hint, options = {}) {
       ${drawerMetric('p50', diagnosticDuration(summary.p50_ms))}
       ${drawerMetric('p95', diagnosticDuration(summary.p95_ms))}
     </div>
+    ${providerBlock}
     <div><strong>结果分布</strong><p>${renderDiagnosticDistribution(summary.outcomes, '暂无样本', {kind: 'outcome', active: options.outcome})}</p></div>
     <div><strong>失败原因</strong><p>${renderDiagnosticDistribution(summary.failure_reasons, '暂无已记录的失败原因', {kind: 'reason', active: options.q})}</p></div>
   `);
@@ -1739,7 +1754,7 @@ function renderRequestDiagnostics(payload) {
     `<p class="hint">近 ${escapeHtml(fmtNum(payload.hours))} 小时 · 汇总从 ${escapeHtml(payload.since)}（UTC）起。明细最多 ${escapeHtml(fmtNum(payload.limit || 20))} 条；用量仅展示各条已报告值，不估算窗口总额。${activeFilterClear}</p>`,
     drawerSection('最近逻辑请求', `<p class="hint">结果与关键字筛选仅影响此列表，汇总和物理尝试按时间范围统计。</p>${requests.length ? requests.map(renderDiagnosticRequest).join('') : emptyRequests}`),
     renderDiagnosticSummary('逻辑请求', payload.logical_requests, '一次 MCP 工具调用计一次；成功包含空结果，降级单列。Provider 筛选保留请求整体耗时。', {outcome: payload.outcome || '', q: payload.q || ''}),
-    renderDiagnosticSummary('物理尝试', payload.physical_attempts, '代理每次实际发送计一次，包括重试与回退；仅统计当前 Provider 范围。', {outcome: payload.outcome || '', q: payload.q || ''}),
+    renderDiagnosticSummary('物理尝试', payload.physical_attempts, '代理每次实际发送计一次，包括重试与回退；仅统计当前 Provider 范围。', {outcome: payload.outcome || '', q: payload.q || '', service: payload.service === 'xai' ? 'social' : (payload.service || 'mysearch')}),
     drawerSection('最近物理尝试', attempts.length ? `<ol class="drawer-section-body">${attempts.map(renderDiagnosticAttempt).join('')}</ol>` : '<p class="hint">当前范围暂无已记录的物理尝试。</p>'),
   ].join('');
 }

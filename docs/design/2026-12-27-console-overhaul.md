@@ -2985,3 +2985,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   （`console-redesign-138`，restarts=0），`/health` 200 / MCP 406 / DB integrity ok，回滚容器已删除。
 - 操作教训：`docker-publish.yml` 的 `concurrency.cancel-in-progress: true` —— 上一轮 CI 结束前 push 下一轮会取消上一轮
   镜像构建；部署 stop 停滞期间不要提前 pull 下一轮镜像（脚本稍后 `docker run :latest` 会直接启动新标签）。
+
+## 180. 第一百七十三轮（2026-12-31 凌晨）：请求诊断「物理尝试」按 Provider 分布
+
+- 后端 `get_diagnostics` 的 `summarize(..., logical=False)` 额外查询 `GROUP BY provider, outcome`，在
+  `physical_attempts.providers` 返回按次数倒序（同次数按 provider 名）的 `{count, success_count, failure_count,
+  degraded_count, outcomes}`；`logical_requests` 不含该键。
+- 前端 `renderDiagnosticSummary` 在存在 `summary.providers` 且为全部 Provider 范围（`options.service` 为空或
+  `mysearch`）时渲染「按 Provider 分布」标签行：显示 `Provider · 次数`（有失败 / 降级时追加 `· 失败 N` / `· 降级 N`），
+  `tavily` / `firecrawl` / `exa` / `social`（`xai` 归一为 `social`）为可点击按钮（`applyDiagnosticService(...)`），
+  其他 Provider（如 `web`）显示为只读标签；Provider 筛选范围内不重复展示。
+- `renderRequestDiagnostics` 给物理尝试汇总传入 `service`（`xai` → `social`），逻辑请求汇总保持 outcome / q。
+- 测试：`test_proxy_diagnostics` 新增 `test_physical_attempts_include_provider_breakdown`（多 Provider 计数 / 排序 /
+  失败数 / 过滤范围 / 逻辑汇总无 providers）；`test_console_diagnostics` 新增
+  `test_physical_provider_breakdown_chips_filter_by_provider`；资源版本 `console-redesign-139`。

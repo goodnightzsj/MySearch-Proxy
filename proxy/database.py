@@ -1097,9 +1097,30 @@ def get_diagnostics(service="", limit=20, hours=24, outcome="", q=""):
         ).fetchall()
         successes = sum(outcomes.get(name, 0) for name in (("success", "empty") if logical else ("success",)))
         failures = sum(outcomes.get(name, 0) for name in ("unavailable", "error", "deadline", "cancelled"))
-        return {"count": count, "success_count": successes, "failure_count": failures,
-                "degraded_count": outcomes.get("degraded", 0),
-                "outcomes": outcomes, "failure_reasons": {row["failure_reason"]: row["count"] for row in reasons}, **percentiles}
+        result = {"count": count, "success_count": successes, "failure_count": failures,
+                  "degraded_count": outcomes.get("degraded", 0),
+                  "outcomes": outcomes, "failure_reasons": {row["failure_reason"]: row["count"] for row in reasons}, **percentiles}
+        if not logical:
+            provider_outcomes = {}
+            for row in conn.execute(
+                f"SELECT provider, outcome, COUNT(*) AS count FROM {table} WHERE {where} GROUP BY provider, outcome",
+                params,
+            ).fetchall():
+                provider_outcomes.setdefault(row["provider"] or "unknown", {})[row["outcome"]] = row["count"]
+            providers = {}
+            for provider, outcomes_by_provider in sorted(
+                provider_outcomes.items(), key=lambda item: (-sum(item[1].values()), item[0]),
+            ):
+                provider_count = sum(outcomes_by_provider.values())
+                providers[provider] = {
+                    "count": provider_count,
+                    "success_count": outcomes_by_provider.get("success", 0),
+                    "failure_count": sum(outcomes_by_provider.get(name, 0) for name in ("unavailable", "error", "deadline", "cancelled")),
+                    "degraded_count": outcomes_by_provider.get("degraded", 0),
+                    "outcomes": outcomes_by_provider,
+                }
+            result["providers"] = providers
+        return result
 
     def attempt_dict(row):
         result = dict(row)

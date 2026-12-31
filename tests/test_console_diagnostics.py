@@ -316,6 +316,29 @@ await flush();
 assert.equal(diagnosticsService, 'mysearch', 'unknown provider falls back to all-provider scope');
 """)
 
+    def test_physical_provider_breakdown_chips_filter_by_provider(self) -> None:
+        self.run_console(r"""
+const base = summary(5, 100, 300);
+const withProviders = {...base, providers: {
+  tavily: {count: 2, success_count: 1, failure_count: 1, degraded_count: 0, outcomes: {success: 1, error: 1}},
+  firecrawl: {count: 1, success_count: 1, failure_count: 0, degraded_count: 0, outcomes: {success: 1}},
+  xai: {count: 1, success_count: 0, failure_count: 0, degraded_count: 1, outcomes: {degraded: 1}},
+  web: {count: 1, success_count: 1, failure_count: 0, degraded_count: 0, outcomes: {success: 1}},
+}};
+const html = renderDiagnosticSummary('物理尝试', withProviders, 'hint', {service: 'mysearch'});
+assert.ok(html.includes('按 Provider 分布'), html);
+assert.ok(html.includes('tavily · 2 · 失败 1'), html);
+assert.ok(html.includes('firecrawl · 1'), html);
+assert.ok(html.includes('social · 1 · 降级 1'), html);
+assert.ok(html.includes('onclick="applyDiagnosticService(&quot;tavily&quot;)"'), html);
+assert.ok(html.includes('onclick="applyDiagnosticService(&quot;social&quot;)"'), html);
+assert.ok(html.includes('<span class="tag">web · 1</span>'), html);
+const hidden = renderDiagnosticSummary('物理尝试', withProviders, 'hint', {service: 'tavily'});
+assert.ok(!hidden.includes('按 Provider 分布'), hidden);
+const noProviders = renderDiagnosticSummary('物理尝试', base, 'hint', {service: 'mysearch'});
+assert.ok(!noProviders.includes('按 Provider 分布'), noProviders);
+""")
+
     def test_distribution_chips_apply_filters_and_reload(self) -> None:
         self.run_console(r"""
 const data = payload();
