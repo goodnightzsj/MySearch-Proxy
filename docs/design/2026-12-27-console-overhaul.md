@@ -3450,3 +3450,30 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   「导出 CSV」按钮。
 - 测试：`tests/test_console_admin_events.py` 增加按筛选导出 / 文件名 / BOM / 表头 / 公式转义 / 空筛选警告测试
   （8 项）；资源版本 `console-redesign-175`。
+
+## 226. QA v104（2027-01-01）：生产 321 状态复扫 r208–r210
+
+- `raw/prod_qa_r121.py`（v104，基于 v103 增加 r208–r210 只读断言）：资产版本 `console-redesign-175`，
+  新增 Key 当前筛选 CSV 表头 / 行数（`buildKeysCsv`）、Key 抽屉「同步此 Key 额度」按钮 onclick、
+  操作记录「导出 CSV」按钮与 `filterAdminEvents` 类别过滤；生产 321 状态 0 问题 0 pageerror。
+
+## 227. 窗口续段总结（2027-01-01 02:30–03:20）：r208–r210
+
+- 交付 r208–r210（均 commit + push + CI 成功 + 部署 122）：
+  r208 `dfee670` Key 抽屉单 Key 额度同步（`syncKeyUsage`，资源 173）；
+  r209 `938ddd1` API Key 当前筛选导出 CSV（`csvSafeCell` / `buildKeysCsv` / `exportFilteredKeys`，资源 174）；
+  r210 `b62b40f` 操作记录导出 CSV（`filterAdminEvents` / `exportAdminEventsCsv`，资源 175）；
+  收尾 docs 见最终 revision。
+- 生产终态：122 `mysearch-stack` 运行 `:latest` revision `b62b40f`（`b62b40f0b509f9d04548bbfab8170dc98ddf15b6`，
+  `console-redesign-175`，restarts=0）；`/health` 200 / DB integrity ok；备份
+  `backups/proxy-before-b62b40f-20270101-025549.db`；rollback 已删除。
+- QA：v104（r210，asset 175）321 状态 0 问题 0 pageerror；r208 后新增 UI 状态 axe 审计（Key/Token 抽屉、
+  操作记录抽屉、批量条，明暗主题）0 违规。
+- 验证：每轮 CI `docker-publish.yml` Verify + 三镜像成功；本地控制台测试 215 项；全量本地 unittest 1756 项
+  （2 项 `test_mcp_maintenance_limits` 为本地 venv `mcp 1.26.0` 既有 env 错误，CI 用 `mcp[cli]==1.30.0` 通过）；
+  ruff 每轮通过；每轮预览冒烟与生产冒烟 `/tmp/prod_smoke_r208.py` … `r210.py` 通过。
+- 部署序列：r208 `dfee670`（stop 4m03s）、r209 `938ddd1`（stop 37s）、r210 `b62b40f`（stop 13m48s 未 kill）。
+- 操作教训：`docker stop` 仍会不定时停滞 4–14 分钟，脚本不 kill；生产 CSV 导出冒烟用
+  `page.expect_download()` 读取下载文件校验文件名 / BOM / 表头 / 行数；QA 脚本内嵌 JS 正则 / 字符串中的
+  `\r\n` 需写成 `String.fromCharCode(13, 10)` 或在文件中保留双反斜杠，避免 Python 提前转义成真实换行。
+- 真相：`docs/design/2026-12-27-console-overhaul.md` §209–§227；`.codex-tasks/20261227-design-overhaul/{PROGRESS.md,RESULTS.md,SUBTASKS.csv,raw/deploy-*.md}`。
