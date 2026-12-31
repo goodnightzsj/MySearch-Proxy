@@ -1164,6 +1164,8 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
         mobile_block = css[media_start:index + 1]
         self.assertIn("overflow-y: auto;", mobile_block.split(".usage-logs-dialog {", 1)[1].split("}", 1)[0], "mobile logs dialog scrolls as a whole")
         self.assertIn("flex: 1 0 auto;", mobile_block.split(".usage-logs-body {", 1)[1].split("}", 1)[0], "mobile logs body keeps natural height")
+        self.assertIn("position: sticky;", mobile_block.split(".usage-logs-head {", 1)[1].split("}", 1)[0], "mobile logs header sticks while scrolling")
+        self.assertIn(".usage-logs-desc { display: none; }", mobile_block, "mobile logs hide the long description")
 
 
 if __name__ == "__main__":

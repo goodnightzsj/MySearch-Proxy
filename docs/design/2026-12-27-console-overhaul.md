@@ -3538,3 +3538,10 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_admin_events_endpoint.py` +1（类别过滤 / total / 分页 / 非法 400）；`tests/test_console_admin_events.py`
   过滤测试改为服务端请求断言（+ flush 辅助）、加载更多测试补类别切换；`tests/test_console_usage_logs.py` 移动端 CSS 守卫
   补弹层滚动断言；资源版本 `console-redesign-180`。
+
+## 233. 第二百一十六轮（2027-01-01）：移动端调用日志弹层吸顶标题栏
+
+- 承接 r215 的整层滚动：≤720px 时 `.usage-logs-head` 改 `position: sticky; top: -18px`（负边距贴齐弹层左右 / 顶部，
+  `background: var(--surface-strong)` + 底边线，z-index 3），关闭按钮 `top/right: 18px`，滚动浏览日志时标题与
+  「关闭」始终可达；窄屏隐藏 `.usage-logs-desc` 让出约 90px 高度（桌面端保持原样：描述可见、头部不吸顶）。
+- 测试：`tests/test_console_usage_logs.py` 移动端 CSS 守卫补吸顶与描述隐藏断言；资源版本 `console-redesign-181`。
