@@ -1036,6 +1036,7 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
             'id="usage-logs-body" class="usage-logs-body" tabindex="0" role="region" aria-label="调用日志列表"',
             'onchange="applyUsageLogsFilters()"', 'onclick="setUsageLogsPage(-1)"', 'onclick="setUsageLogsPage(1)"',
             'onclick="resetUsageLogsFilters()"',
+            'id="usage-logs-refresh" onclick="loadUsageLogs()"',
             'id="usage-logs-copy-link" onclick="copyLogsLink()"',
             'title="按当前筛选条件导出 CSV（排序不参与导出）"',
         ):

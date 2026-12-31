@@ -78,6 +78,7 @@
     <div class="usage-logs-foot">
       <span id="usage-logs-summary" class="usage-logs-summary"></span>
       <div class="usage-logs-foot-actions">
+        <button type="button" class="btn btn-soft btn-sm" id="usage-logs-refresh" onclick="loadUsageLogs()" title="重新读取当前筛选条件下的调用日志">刷新</button>
         <button type="button" class="btn btn-soft btn-sm" id="usage-logs-copy-link" onclick="copyLogsLink()" title="复制当前筛选条件的调用日志链接">复制链接</button>
         <a class="btn btn-soft btn-sm" id="usage-logs-export" href="/api/usage/export.csv?days=7&service=all" download title="按当前筛选条件导出 CSV（排序不参与导出）">导出 CSV</a>
         <div class="usage-logs-pager">

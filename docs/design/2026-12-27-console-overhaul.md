@@ -3184,3 +3184,9 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`test_usage_breakdown` 新增 DB 分组 / other / token_ids 过滤与 Key 模式渲染断言（25 项）；
   `test_overview_endpoint` / `test_usage_mix_endpoint` 更新键集合与 `breakdown_keys` 断言；`test_console_command_palette`
   更新维度循环；资源版本 `console-redesign-155`。
+
+## 201. 第一百九十一轮（2026-12-31）：调用日志弹层增加刷新按钮
+
+- `_usage_logs_modal.html` 底栏动作区新增 `#usage-logs-refresh`（`onclick="loadUsageLogs()"`，title
+  「重新读取当前筛选条件下的调用日志」），按当前 `usageLogsState` 重新请求 `/api/usage/logs`，不重置筛选或页码。
+- 测试：`test_console_usage_logs` 模板断言加入刷新按钮；资源版本 `console-redesign-156`。
