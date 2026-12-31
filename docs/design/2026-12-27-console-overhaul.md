@@ -3149,3 +3149,25 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   日志弹层标签改为「搜索端点、失败原因或 Token 名称」，placeholder 增加 Token 示例。
 - 测试：`test_usage_logs_page` 与 `test_usage_export` 各新增 Token 名称大小写不敏感搜索断言（41 passed）；
   资源版本 `console-redesign-154`。
+
+## 198. QA v100（2026-12-31）：终态生产 321 状态
+
+- `raw/prod_qa_r117.py` 在 r189 `15c3392`（`console-redesign-154`）执行：321 状态 0 问题 0 pageerror。
+  在 v99 基础上新增：Firecrawl Key 池概览卡累计成功率（`key-glance-rate`）、调用日志搜索标签
+  「搜索端点、失败原因或 Token 名称」与 Token 名称搜索返回行（`logs-search-label` / `logs-token-name-search`）。
+
+## 199. 窗口总结（2026-12-31 傍晚，r173–r189）
+
+- 窗口 17:59–20:35（Asia/Shanghai），16 轮功能（r173–r177、r179–r189）全部 commit + push + CI 成功 + 部署 122：
+  r173 `5ed0958` 诊断物理尝试按 Provider 分布；r174 `39b2e6d` Provider 今日成功率卡；r175 `2c9ad8a` Token / Key
+  抽屉深链；r176 `17f869f` 抽屉复制链接；r177 `65e3aa9` `/mysearch` Token 深链；r179 `570174e` Token / Key 成功率低
+  排序；r180 `80db53c` 诊断摘要 Provider 行；r181 `5e863af` 最近调用汇总成功率；r182 `517b542` 诊断 Provider 标签
+  成功率；r183 `a75f16b` 调用构成行成功率；r184 `da34c3f` Social 状态面板去重；r185 `3afeecd` `/mysearch` 命令
+  面板 Token 直达；r186 `9db5347` 诊断复制摘要成功率；r187 `da50d66` Token 池概览卡今日调用成功率；r188 `37afdb5`
+  Key 池概览卡累计成功率；r189 `15c3392` 调用日志关键字匹配 Token 名称。
+- QA：v99（r186，asset 151）321 状态 0 问题；v100（r189，asset 154）321 状态 0 问题。
+- 生产终态：revision `15c3392`，`console-redesign-154`，restarts=0，`/health` 200 / MCP 406 / DB integrity ok；
+  备份 `backups/proxy-before-15c3392-20261231-202812.db`；rollback 已删除。stop 停滞最长 r188 4m13s，未 kill。
+- 测试：控制台测试 178 项；`test_usage_logs_page.py` + `test_usage_export.py` 41 项；本地全量 unittest 1699 项
+  （2 项 `test_mcp_maintenance_limits` 为本地 venv `mcp 1.26.0` 既有 env 错误，CI 用 `mcp[cli]==1.30.0` 通过）；
+  每轮 CI Verify + 三镜像成功。
