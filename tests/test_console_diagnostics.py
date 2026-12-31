@@ -13,7 +13,7 @@ from jinja2 import Environment, FileSystemLoader
 ROOT = Path(__file__).resolve().parents[1]
 CSS = ROOT / "proxy/static/css/console.css"
 FUNCTIONS = (
-    "escapeHtml", "fmtNum", "formatTime", "drawerMetric", "drawerSection", "setStatus",
+    "escapeHtml", "fmtNum", "formatTime", "formatSuccessRate", "drawerMetric", "drawerSection", "setStatus",
     "diagnosticDuration", "renderDiagnosticDistribution", "renderDiagnosticSummary",
     "renderDiagnosticUsage", "renderDiagnosticAttempt", "renderDiagnosticRequest",
     "renderRequestDiagnostics", "diagnosticsTitleFor", "diagnosticsLogScope", "applyDiagnosticService", "applyDiagnosticOutcome", "applyDiagnosticReason", "resetDiagnosticFilters", "diagnosticsSummaryText", "copyDiagnosticsSummary", "copyText", "loadRequestDiagnostics", "openDiagnosticsFailedLogs", "openDiagnosticsUsageLogs", "openRequestDiagnostics",
@@ -327,12 +327,13 @@ const withProviders = {...base, providers: {
 }};
 const html = renderDiagnosticSummary('物理尝试', withProviders, 'hint', {service: 'mysearch'});
 assert.ok(html.includes('按 Provider 分布'), html);
-assert.ok(html.includes('tavily · 2 · 失败 1'), html);
-assert.ok(html.includes('firecrawl · 1'), html);
+assert.ok(html.includes('tavily · 2 · 成功率 50%'), html);
+assert.ok(html.includes('firecrawl · 1 · 成功率 100%'), html);
 assert.ok(html.includes('social · 1 · 降级 1'), html);
+assert.ok(html.includes('title="成功 1 · 失败 1 · 降级 0 · 按此 Provider 筛选诊断"'), html);
 assert.ok(html.includes('onclick="applyDiagnosticService(&quot;tavily&quot;)"'), html);
 assert.ok(html.includes('onclick="applyDiagnosticService(&quot;social&quot;)"'), html);
-assert.ok(html.includes('<span class="tag">web · 1</span>'), html);
+assert.ok(html.includes('<span class="tag" title="成功 1 · 失败 0 · 降级 0 · 按此 Provider 筛选诊断">web · 1 · 成功率 100%</span>'), html);
 const hidden = renderDiagnosticSummary('物理尝试', withProviders, 'hint', {service: 'tavily'});
 assert.ok(!hidden.includes('按 Provider 分布'), hidden);
 const noProviders = renderDiagnosticSummary('物理尝试', base, 'hint', {service: 'mysearch'});

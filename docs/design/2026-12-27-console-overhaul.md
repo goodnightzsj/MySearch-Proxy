@@ -3080,3 +3080,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   payload.failed_count)`，无样本省略）。
 - 测试：`test_console_recent_usage` 断言 `成功率 <b>95%</b>` 并把 `formatSuccessRate` 加入提取函数；
   `test_console_token_recent` 断言 `成功率 <b>83%</b>` 并加入 `formatSuccessRate`；资源版本 `console-redesign-146`。
+
+## 189. 第一百八十二轮（2026-12-31）：诊断 Provider 分布标签显示成功率
+
+- `renderDiagnosticSummary` 的「按 Provider 分布」标签改为 `Provider · 次数 · 成功率 X%`（`formatSuccessRate(success_count,
+  failure_count)`，无样本省略成功率；有降级时附 `· 降级 N`）；标签 title 显示 `成功 A · 失败 B · 降级 C · 按此 Provider 筛选诊断`
+  （只读 `web` 标签同样带 title）。
+- 测试：`test_console_diagnostics` 的 `test_physical_provider_breakdown_chips_filter_by_provider` 更新标签文案与 title 断言，
+  FUNCTIONS 加入 `formatSuccessRate`；资源版本 `console-redesign-147`。

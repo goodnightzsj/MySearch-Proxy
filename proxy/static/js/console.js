@@ -1815,11 +1815,14 @@ function renderDiagnosticSummary(title, summary, hint, options = {}) {
       const normalized = provider === 'xai' ? 'social' : provider;
       const label = getServiceDisplayLabel(normalized);
       const active = options.service === normalized;
-      const content = `${escapeHtml(label)} · ${escapeHtml(fmtNum(data.count))}${Number(data.failure_count || 0) > 0 ? ` · 失败 ${escapeHtml(fmtNum(data.failure_count))}` : ''}${Number(data.degraded_count || 0) > 0 ? ` · 降级 ${escapeHtml(fmtNum(data.degraded_count))}` : ''}`;
+      const rate = formatSuccessRate(data.success_count, data.failure_count);
+      const degraded = Number(data.degraded_count || 0) > 0 ? ` · 降级 ${escapeHtml(fmtNum(data.degraded_count))}` : '';
+      const content = `${escapeHtml(label)} · ${escapeHtml(fmtNum(data.count))}${rate ? ` · 成功率 ${rate}` : ''}${degraded}`;
+      const detailTitle = `成功 ${fmtNum(data.success_count || 0)} · 失败 ${fmtNum(data.failure_count || 0)} · 降级 ${fmtNum(data.degraded_count || 0)} · 按此 Provider 筛选诊断`;
       if (['tavily', 'firecrawl', 'exa', 'social'].includes(normalized)) {
-        return `<button type="button" class="tag tag-button${active ? ' is-active' : ''}" aria-pressed="${active ? 'true' : 'false'}" title="按此 Provider 筛选诊断" onclick="applyDiagnosticService(${escapeHtml(JSON.stringify(String(normalized)))})">${content}</button>`;
+        return `<button type="button" class="tag tag-button${active ? ' is-active' : ''}" aria-pressed="${active ? 'true' : 'false'}" title="${escapeHtml(detailTitle)}" onclick="applyDiagnosticService(${escapeHtml(JSON.stringify(String(normalized)))})">${content}</button>`;
       }
-      return `<span class="tag">${content}</span>`;
+      return `<span class="tag" title="${escapeHtml(detailTitle)}">${content}</span>`;
     }).join(' ')}</p></div>`
     : '';
   return drawerSection(title, `
