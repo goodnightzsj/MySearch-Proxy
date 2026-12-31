@@ -3667,3 +3667,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_system_endpoint.py` 新增 `test_runtime_revision_from_env`（去空白、64 字符截断、空串、未设置）；
   `tests/test_console_system_info.py` 首渲染带 revision 断言 `· 版本 d7bc00f`，无 revision 时断言不出现「版本」；
   资源版本 `console-redesign-187`。
+
+## 242. 第二百二十三轮（2027-01-01）：重复路由装饰器与未使用兼容桩清理
+
+- 清理：`proxy/server.py` 中 `/api/search` / `/api/extract` 各重复注册两次（4 个装饰器只留 2 个）、
+  `/firecrawl/{path:path}` 的 `@app.api_route` 重复两次（只留 1 个）；同一 (method, path) 在 FastAPI 路由表里
+  重复注册无功能收益，只增加路由表噪音与误导。`proxy/database.py` 删除无引用的 `check_quota` 兼容桩
+  （恒返回 `(True, "")`，仓库内无任何调用方）。
+- 测试：`tests/test_proxy_module_boundaries.py` 新增 `test_app_routes_have_no_duplicate_method_path_pairs`
+  （遍历 `app.routes` 断言无重复 (method, path)，且 `/api/search` 仅注册一次）；无 JS / CSS / 模板改动，
+  资源版本保持 `console-redesign-187`。

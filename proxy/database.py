@@ -2441,8 +2441,3 @@ def get_token_usage_stats(token_ids, service=None):
         return stats
     finally:
         pass  # connection reused via thread-local
-
-
-def check_quota(token_id, hourly_limit, daily_limit, monthly_limit, service=None):
-    """保留兼容接口：当前版本不对 token 做调用限额拦截。"""
-    return True, ""

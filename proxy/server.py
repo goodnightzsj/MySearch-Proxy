@@ -2095,8 +2095,6 @@ async def _forward_via_key_pool(
 
 @app.post("/api/search")
 @app.post("/api/extract")
-@app.post("/api/search")
-@app.post("/api/extract")
 async def proxy_tavily(request: Request):
     try:
         body = await request.json()
@@ -2201,7 +2199,6 @@ async def proxy_tavily(request: Request):
 
 # ═══ Firecrawl 代理端点 ═══
 
-@app.api_route("/firecrawl/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 @app.api_route("/firecrawl/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def proxy_firecrawl(path: str, request: Request):
     raw_body, body_json = await parse_json_body(request)

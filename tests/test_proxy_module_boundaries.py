@@ -48,6 +48,22 @@ def _summary_config():
 
 
 class ProxyModuleBoundaryTests(unittest.TestCase):
+    def test_app_routes_have_no_duplicate_method_path_pairs(self):
+        from starlette.routing import Route
+
+        seen = set()
+        duplicates = []
+        for route in server.app.routes:
+            if not isinstance(route, Route):
+                continue
+            for method in route.methods or ():
+                key = (method, route.path)
+                if key in seen:
+                    duplicates.append(key)
+                seen.add(key)
+        self.assertEqual(duplicates, [])
+        self.assertEqual(sum(1 for route in server.app.routes if isinstance(route, Route) and route.path == "/api/search"), 1)
+
     def test_server_reexports_moved_helpers_by_identity(self):
         self.assertIs(server.parse_usage_number, runtime.parse_usage_number)
         self.assertIs(server.normalize_usage_payload, usage_payloads.normalize_usage_payload)
