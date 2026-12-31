@@ -34,6 +34,10 @@ let targetEventsGeneration = 0;
 let drawer = null;
 const openDetailDrawer = value => { drawer = value; };
 const calls = [];
+const detailCalls = [];
+const openKeyDetail = (service, id) => detailCalls.push(['key', service, id]);
+const openTokenDetail = (service, id) => detailCalls.push(['token', service, id]);
+const SERVICE_META = {tavily: {label: 'Tavily'}, firecrawl: {label: 'Firecrawl'}, exa: {label: 'Exa'}};
 let apiHandler = async () => ({events: []});
 const api = async (method, path) => {
   calls.push([method, path]);
@@ -41,7 +45,7 @@ const api = async (method, path) => {
 };
 """
 
-FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "renderAdminEventRow", "renderAdminEvents", "loadAdminEvents", "openAdminEvents", "loadTargetAdminEvents")
+FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "parseAuditTarget", "openAuditEventTarget", "renderAdminEventRow", "renderAdminEvents", "loadAdminEvents", "openAdminEvents", "loadTargetAdminEvents")
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -93,6 +97,26 @@ assert.ok(html.includes('&lt;script&gt;x&lt;/script&gt;'), html);
 assert.ok(html.includes('name &lt;b&gt;&quot;A&quot;&lt;/b&gt;'), html);
 assert.ok(!html.includes('<script>'), html);
 assert.ok(!html.includes('<b>'), html);
+""")
+
+    def test_audit_target_links_open_entity_drawers(self) -> None:
+        self.run_console(r"""
+assert.deepEqual(parseAuditTarget('key.email', 'firecrawl#9'), {kind: 'key', service: 'firecrawl', id: 9});
+assert.deepEqual(parseAuditTarget('token.rename', 'mysearch#3'), {kind: 'token', service: 'mysearch', id: 3});
+assert.equal(parseAuditTarget('key.email', 'unknown#9'), null);
+assert.equal(parseAuditTarget('system.backup', 'tavily#9'), null);
+assert.equal(parseAuditTarget('key.email', 'firecrawl'), null);
+assert.equal(parseAuditTarget('key.email', 'firecrawl#0'), null);
+const keyRow = renderAdminEventRow({created_at: '2027-01-01T00:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'ops@example.com'});
+assert.ok(keyRow.includes(`onclick="openAuditEventTarget('key', 'firecrawl', 9)"`), keyRow);
+assert.ok(keyRow.includes('admin-event-target-link'), keyRow);
+const tokenRow = renderAdminEventRow({created_at: '2027-01-01T00:00:00Z', action: 'token.rename', target: 'tavily#1', detail: 'A'});
+assert.ok(tokenRow.includes(`onclick="openAuditEventTarget('token', 'tavily', 1)"`), tokenRow);
+const systemRow = renderAdminEventRow({created_at: '2027-01-01T00:00:00Z', action: 'system.backup', target: 'proxy-before.db', detail: 'size=10'});
+assert.ok(!systemRow.includes('admin-event-target-link'), systemRow);
+openAuditEventTarget('key', 'firecrawl', 9);
+openAuditEventTarget('token', 'tavily', 1);
+assert.deepEqual(detailCalls, [['key', 'firecrawl', 9], ['token', 'tavily', 1]]);
 """)
 
     def test_filter_and_search_narrow_events_and_update_count(self) -> None:
@@ -187,6 +211,7 @@ assert.match(node('key-recent-events').innerHTML, /读取最近操作失败/);
         self.assertIn("loadTargetAdminEvents('token', service, token.id)", source)
         self.assertIn("loadTargetAdminEvents('key', service, key.id)", source)
         self.assertIn(".admin-events-list", css)
+        self.assertIn(".admin-event-target-link", css)
         self.assertIn(".admin-event-row", css)
 
 

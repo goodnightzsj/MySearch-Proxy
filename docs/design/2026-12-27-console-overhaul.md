@@ -3364,3 +3364,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_admin_events_endpoint.py` 增加 target 过滤测试（7 项）；`tests/test_console_admin_events.py`
   增加目标事件加载 / 空结果 / 错误测试（6 项）；`test_console_token_summary.py` 与 `test_console_operations.py`
   补抽屉区块与加载 stub；资源版本 `console-redesign-170`。
+
+## 219. 第二百零六轮（2027-01-01）：操作记录目标可点击打开详情
+
+- 新增 `parseAuditTarget(action, target)`：解析 `service#id`（正整数），仅对 `key.*`（service 在 `SERVICE_META`）与
+  `token.*`（`SERVICE_META` 或 `mysearch`）返回 `{kind, service, id}`；`openAuditEventTarget(kind, service, id)`
+  调用 `openKeyDetail` / `openTokenDetail`。`renderAdminEventRow` 将可解析目标渲染为
+  `button.admin-event-target-link`（`onclick="openAuditEventTarget(...)"`，title 提示打开详情），其余保持文本；
+  新增 `.admin-event-target-link` 链接样式与 focus-visible 轮廓。
+- 测试：`tests/test_console_admin_events.py` 增加目标解析 / 按钮渲染 / 非实体目标不渲染链接 / 点击分发测试
+  （7 项）；资源版本 `console-redesign-171`。

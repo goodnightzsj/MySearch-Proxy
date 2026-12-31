@@ -4887,6 +4887,18 @@ body.theme-dark .detail-drawer {
 .admin-event-target,
 .admin-event-detail { overflow-wrap: anywhere; }
 .admin-event-detail { color: var(--text-soft); }
+.admin-event-target-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-event-target-link:hover { text-decoration: underline; }
+.admin-event-target-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .drawer-nav-position {
   align-self: center;

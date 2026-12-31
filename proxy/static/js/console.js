@@ -2259,14 +2259,38 @@ function setAdminEventFilter(value) {
   renderAdminEvents(lastAdminEvents);
 }
 
+function parseAuditTarget(action, target) {
+  const value = String(target || '');
+  const match = value.match(/^([a-z]+)#(\d+)$/);
+  if (!match) return null;
+  const service = match[1];
+  const id = Number(match[2]);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const actionValue = String(action || '');
+  if (actionValue.startsWith('key.') && SERVICE_META[service]) return { kind: 'key', service, id };
+  if (actionValue.startsWith('token.') && (SERVICE_META[service] || service === 'mysearch')) {
+    return { kind: 'token', service, id };
+  }
+  return null;
+}
+
+function openAuditEventTarget(kind, service, id) {
+  if (kind === 'key') openKeyDetail(service, Number(id));
+  else openTokenDetail(service, Number(id));
+}
+
 function renderAdminEventRow(event) {
   const action = String(event.action || '');
   const tone = adminEventTone(action);
   const tagClass = tone === 'danger' ? 'tag-off' : (tone === 'ok' ? 'tag-ok' : 'tag-neutral');
+  const targetLink = parseAuditTarget(action, event.target);
+  const targetHtml = targetLink
+    ? `<button type="button" class="mono admin-event-target admin-event-target-link" title="打开 ${targetLink.kind === 'key' ? 'Key' : 'Token'} 详情" onclick="openAuditEventTarget('${targetLink.kind}', '${targetLink.service}', ${targetLink.id})">${escapeHtml(event.target)}</button>`
+    : `<span class="mono admin-event-target">${escapeHtml(event.target || '—')}</span>`;
   return `<div class="admin-event-row">
     <time class="mono admin-event-time" datetime="${escapeHtml(event.created_at || '')}">${escapeHtml(formatTime(event.created_at))}</time>
     <span class="tag ${tagClass}" title="${escapeHtml(action)}">${escapeHtml(adminEventLabel(action))}</span>
-    <span class="mono admin-event-target">${escapeHtml(event.target || '—')}</span>
+    ${targetHtml}
     <span class="admin-event-detail">${escapeHtml(event.detail || '—')}</span>
   </div>`;
 }
