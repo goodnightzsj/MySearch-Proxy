@@ -2935,7 +2935,7 @@ def _system_table_counts():
 def _system_backups(db_path):
     directory = os.path.join(os.path.dirname(db_path), "backups")
     if not os.path.isdir(directory):
-        return {"available": False, "count": 0, "latest": None, "items": []}
+        return {"available": False, "count": 0, "total_bytes": 0, "latest": None, "items": []}
     entries = []
     for entry in os.scandir(directory):
         try:
@@ -2953,11 +2953,17 @@ def _system_backups(db_path):
         }
         for mtime, name, size in entries[:5]
     ]
-    return {"available": True, "count": len(entries), "latest": items[0] if items else None, "items": items}
+    return {
+        "available": True,
+        "count": len(entries),
+        "total_bytes": sum(size for _, _, size in entries),
+        "latest": items[0] if items else None,
+        "items": items,
+    }
 
 
 def build_system_payload():
-    """系统与数据概况：DB 文件大小与各表行数、最近备份（latest + 最近 5 个 items）、运行时信息；不含路径、凭证与请求内容。"""
+    """系统与数据概况：DB 文件大小与各表行数、最近备份（latest + 最近 5 个 items + total_bytes）、运行时信息；不含路径、凭证与请求内容。"""
     db_path = db.get_db_path()
     size_bytes = os.path.getsize(db_path) if os.path.isfile(db_path) else 0
     return {
@@ -3027,6 +3033,30 @@ async def system_backup(_=Depends(verify_admin)):
         raise HTTPException(status_code=500, detail="创建备份失败") from exc
     record_admin_event("system.backup", entry.get("name", ""), f"size={entry.get('size_bytes', 0)}")
     return {"ok": True, "backup": entry}
+
+
+@app.post("/api/system/backups/prune")
+async def system_backups_prune(request: Request, _=Depends(verify_admin)):
+    """删除 backups 目录中除最近 keep 个外的旧 .db 备份（默认保留 30 个）；返回删除统计。"""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Expected JSON request body")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Expected JSON request body")
+    keep = body.get("keep", 30)
+    if isinstance(keep, bool) or not isinstance(keep, int) or keep < 1 or keep > 1000:
+        raise HTTPException(status_code=400, detail="keep must be an integer between 1 and 1000")
+    try:
+        result = await asyncio.to_thread(db.prune_db_backups, keep)
+    except (OSError, sqlite3.Error) as exc:
+        raise HTTPException(status_code=500, detail="清理旧备份失败") from exc
+    record_admin_event(
+        "system.backup_prune",
+        f"keep={keep}",
+        f"removed={result['removed']} freed={result['freed_bytes']} failed={result['failed']}",
+    )
+    return {"ok": True, **result}
 
 
 @app.get("/api/settings")

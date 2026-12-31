@@ -38,9 +38,11 @@ const document = {getElementById: id => elements[id] || null};
 const statusCalls = [];
 const setStatus = (id, message, isError = false) => { statusCalls.push([id, message, isError]); };
 const apiCalls = [];
+const apiBodies = [];
 const apiPayloads = [];
-async function api(method, path) {
+async function api(method, path, body) {
   apiCalls.push([method, path]);
+  apiBodies.push(body);
   if (!apiPayloads.length) throw new Error('no payload queued');
   const next = apiPayloads.shift();
   if (next instanceof Error) throw next;
@@ -49,6 +51,10 @@ async function api(method, path) {
 let systemInfoGeneration = 0;
 const toastCalls = [];
 const showToast = (message, type = 'info') => { toastCalls.push([message, type]); };
+const SYSTEM_BACKUP_KEEP = 30;
+let confirmResult = true;
+const confirmCalls = [];
+const showConfirmDialog = async options => { confirmCalls.push(options); return confirmResult; };
 """
 
 FUNCTIONS = (
@@ -58,6 +64,7 @@ FUNCTIONS = (
     "renderSystemInfo",
     "loadSystemInfo",
     "createSystemBackup",
+    "pruneSystemBackups",
 )
 
 
@@ -98,7 +105,7 @@ assert.equal(formatUptime(undefined), '0 分钟');
         self.run_console(r"""
 renderSystemInfo({
   db: {size_bytes: 4198400, counts: {usage_logs: 123, tool_requests: 10, request_attempts: 20, tokens: 3, api_keys: 5}},
-  backups: {available: true, count: 2, latest: {name: 'proxy-before-bbb.db', size_bytes: 2097152, created_at: '2026-12-28T12:00:00Z'},
+  backups: {available: true, count: 2, total_bytes: 2098176, latest: {name: 'proxy-before-bbb.db', size_bytes: 2097152, created_at: '2026-12-28T12:00:00Z'},
     items: [{name: 'proxy-before-bbb.db', size_bytes: 2097152, created_at: '2026-12-28T12:00:00Z'},
             {name: 'proxy-before-aaa.db', size_bytes: 1024, created_at: '2026-12-27T12:00:00Z'}]},
   runtime: {python: '3.11.9', platform: 'Linux', started_at: '2026-12-28T10:00:00Z', uptime_seconds: 7500},
@@ -109,7 +116,7 @@ assert.ok(html.includes('usage_logs 123 行 · tokens 3 · keys 5'));
 assert.ok(html.includes('请求诊断记录') && html.includes('10 次调用'));
 assert.ok(html.includes('tool_requests 10 · attempts 20'));
 assert.ok(html.includes('最近备份') && html.includes('T(2026-12-28T12:00:00Z)'));
-assert.ok(html.includes('proxy-before-bbb.db · 2.0 MB · 共 2 个'));
+assert.ok(html.includes('proxy-before-bbb.db · 2.0 MB · 共 2 个 · 合计 2.0 MB'));
 assert.ok(html.includes('运行时长') && html.includes('2 小时 5 分'));
 assert.ok(html.includes('Python 3.11.9 · Linux · 启动于 T(2026-12-28T10:00:00Z)'));
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
@@ -182,6 +189,53 @@ assert.notEqual(statusCalls[statusCalls.length - 1][1], '创建备份失败，�
 assert.equal(button.disabled, false);
 """)
 
+    def test_prune_system_backups_flow(self) -> None:
+        self.run_console(r"""
+const button = {disabled: false};
+confirmResult = false;
+await pruneSystemBackups(button);
+assert.equal(confirmCalls.length, 1);
+assert.equal(confirmCalls[0].tone, 'danger');
+assert.ok(confirmCalls[0].message.includes('保留最近 30 个'));
+assert.deepEqual(apiCalls, [], 'cancel does not call the API');
+assert.equal(button.disabled, false);
+
+confirmResult = true;
+apiPayloads.push({ok: true, removed: 3, freed_bytes: 3145728, kept: 30, remaining: 30, failed: 0});
+apiPayloads.push({db: {size_bytes: 4096, counts: {}}, backups: {available: true, count: 30, total_bytes: 6291456, latest: {name: 'proxy-before-z.db', size_bytes: 4096, created_at: '2026-12-28T22:30:00Z'}, items: []},
+  runtime: {python: '3.11', platform: 'Linux', started_at: '', uptime_seconds: 60}});
+await pruneSystemBackups(button);
+assert.deepEqual(apiCalls, [['POST', '/api/system/backups/prune'], ['GET', '/api/system']]);
+assert.deepEqual(apiBodies, [{keep: 30}, undefined]);
+assert.equal(button.disabled, false, 'button is re-enabled after success');
+assert.equal(statusCalls[statusCalls.length - 1][1], '已删除 3 个旧备份，释放 3.0 MB。');
+assert.deepEqual(toastCalls[toastCalls.length - 1], ['已删除 3 个旧备份，释放 3.0 MB。', 'success']);
+assert.ok(elements['settings-system-grid'].innerHTML.includes('合计 6.0 MB'), 'grid refreshes with total size');
+
+apiPayloads.push({ok: true, removed: 0, freed_bytes: 0, kept: 30, remaining: 30, failed: 0});
+apiPayloads.push({db: {size_bytes: 4096, counts: {}}, backups: {available: true, count: 30, latest: null}, runtime: {python: '3.11', platform: 'Linux', started_at: '', uptime_seconds: 60}});
+await pruneSystemBackups(button);
+assert.equal(statusCalls[statusCalls.length - 1][1], '没有需要清理的旧备份。');
+assert.deepEqual(toastCalls[toastCalls.length - 1], ['没有需要清理的旧备份。', 'success']);
+
+apiPayloads.push({ok: true, removed: 2, freed_bytes: 2048, kept: 30, remaining: 31, failed: 1});
+apiPayloads.push({db: {size_bytes: 4096, counts: {}}, backups: {available: true, count: 31, latest: null}, runtime: {python: '3.11', platform: 'Linux', started_at: '', uptime_seconds: 60}});
+await pruneSystemBackups(button);
+assert.equal(statusCalls[statusCalls.length - 1][1], '已删除 2 个旧备份，释放 2 KB。另有 1 个删除失败。');
+assert.deepEqual(toastCalls[toastCalls.length - 1], ['已删除 2 个旧备份，释放 2 KB。另有 1 个删除失败。', 'error']);
+
+apiPayloads.push(new Error('boom'));
+await pruneSystemBackups(button);
+assert.equal(statusCalls[statusCalls.length - 1][2], true, 'failure is flagged as error');
+assert.equal(statusCalls[statusCalls.length - 1][1], '清理旧备份失败，请重试。');
+assert.equal(button.disabled, false, 'button is re-enabled after failure');
+
+apiPayloads.push(new Error('Unauthorized'));
+await pruneSystemBackups(button);
+assert.notEqual(statusCalls[statusCalls.length - 1][1], '清理旧备份失败，请重试。', '401 is left to the logout path');
+assert.equal(button.disabled, false);
+""")
+
     def test_markup_and_open_settings_wiring(self) -> None:
         modal = SETTINGS_MODAL.read_text(encoding="utf-8")
         for needle in (
@@ -191,7 +245,9 @@ assert.equal(button.disabled, false);
             'id="settings-system-status"',
             'onclick="loadSystemInfo()"',
             'onclick="createSystemBackup(this)"',
+            'onclick="pruneSystemBackups(this)"',
             '立即备份',
+            '清理旧备份',
             '系统与数据',
         ):
             self.assertIn(needle, modal, needle)

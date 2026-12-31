@@ -3636,3 +3636,22 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 操作教训：QA / 冒烟脚本内嵌 JS 的 CSS 属性选择器优先用无引号形式 `[data-token-sort=month]`，避免 Python 字符串
   转义把 `\"` 变成语法错误；`page.evaluate` 里的引号嵌套优先单引号包裹选择器。
 - 真相：`docs/design/2026-12-27-console-overhaul.md` §236–§239；`.codex-tasks/20261227-design-overhaul/{PROGRESS.md,RESULTS.md,SUBTASKS.csv,raw/deploy-*.md}`。
+
+## 240. 第二百二十一轮（2027-01-01）：备份占用与清理旧备份
+
+- 背景：生产 `backups/` 已有 258 个 `.db`（约 980 MB），每次部署都会再增一份，此前只能看到数量、看不到占用，也没有清理入口。
+- `GET /api/system` 的 `backups` 增加 `total_bytes`（全部 `.db` 备份大小之和，目录不可用时为 0）；设置弹窗「系统与数据」的
+  「最近备份」卡提示变为 `文件名 · 大小 · 共 N 个 · 合计 X`。
+- 新增 `POST /api/system/backups/prune`（管理员鉴权）：JSON 体 `{"keep": 30}`，`keep` 为 1–1000 的整数（缺省 30，布尔 /
+  非整数 / 越界 / 非 JSON 体返回 400）；保留 `backups/` 下按 mtime 最新的 `keep` 个 `.db`（同 mtime 按文件名倒序），删除更早的
+  `.db` 及其 `-wal` / `-shm` 旁文件（其它文件不动，目录不存在时返回全 0 且不创建目录），返回
+  `{"ok": true, "removed", "freed_bytes", "kept", "remaining", "failed"}` 并记录管理事件 `system.backup_prune`
+  （目标 `keep=N`，摘要 `removed=… freed=… failed=…`）。
+- 控制台：`database.prune_db_backups(keep)` 与端点共用排序规则；设置弹窗「系统与数据」新增「清理旧备份」按钮
+  （`pruneSystemBackups`），点击先弹危险确认弹窗（`showConfirmDialog` tone=danger，说明保留最近 30 个、删除更早备份且不可恢复），
+  确认后调用端点、刷新卡片与备份列表并提示「已删除 N 个旧备份，释放 X。」（无可清理时提示「没有需要清理的旧备份。」；
+  有删除失败时追加「另有 M 个删除失败。」并以 error toast 提示）；`ADMIN_EVENT_LABELS` 补 `system.backup_prune` → 清理旧备份。
+- 测试：`tests/test_system_endpoint.py` 7 项（total_bytes 求和、prune 需管理员、保留最新 + 旁文件清理 + 管理事件、缺省 keep=30、
+  目录不存在不创建、非法 keep 400、`prune_db_backups` 校验）；`tests/test_console_system_info.py` 新增 prune 流程
+  （取消不发请求 / 成功 / 无可清理 / 失败计数 / 错误与 401 / 合计提示）；`tests/test_console_admin_events.py` 补 prune 标签断言；
+  资源版本 `console-redesign-186`。

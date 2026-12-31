@@ -2324,6 +2324,7 @@ const ADMIN_EVENT_LABELS = {
   'settings.social': '保存 Social 设置',
   'social.key.resume': '恢复 Social Key',
   'system.backup': '创建备份',
+  'system.backup_prune': '清理旧备份',
   'system.password': '修改管理密码',
   'usage.sync': '同步额度',
 };
@@ -8680,10 +8681,11 @@ function renderSystemInfo(payload) {
   const backupValue = backups.available === false
     ? '目录不可用'
     : (latest ? formatTime(latest.created_at) : '暂无备份');
+  const backupTotal = Number(backups.total_bytes) > 0 ? ` · 合计 ${formatBytes(backups.total_bytes)}` : '';
   const backupHint = backups.available === false
     ? '当前数据目录下没有 backups 文件夹'
     : (latest
-      ? `${latest.name} · ${formatBytes(latest.size_bytes)} · 共 ${fmtNum(backups.count)} 个`
+      ? `${latest.name} · ${formatBytes(latest.size_bytes)} · 共 ${fmtNum(backups.count)} 个${backupTotal}`
       : '数据目录 backups 下暂无 .db 备份');
   grid.innerHTML = [
     summaryCard(
@@ -8744,6 +8746,40 @@ async function createSystemBackup(button) {
   } catch (error) {
     if (error.message === 'Unauthorized') return;
     setStatus('settings-system-status', '创建备份失败，请重试。', true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+const SYSTEM_BACKUP_KEEP = 30;
+
+async function pruneSystemBackups(button) {
+  const confirmed = await showConfirmDialog({
+    title: '清理旧备份',
+    message: `将保留最近 ${SYSTEM_BACKUP_KEEP} 个备份，删除 backups 目录中更早的 .db 备份文件（含旁文件，不可恢复）。`,
+    confirmText: '清理旧备份',
+    cancelText: '取消',
+    tone: 'danger',
+    kicker: 'Backup Cleanup',
+  });
+  if (!confirmed) return;
+  if (button) button.disabled = true;
+  setStatus('settings-system-status', '正在清理旧备份…');
+  try {
+    const payload = await api('POST', '/api/system/backups/prune', { keep: SYSTEM_BACKUP_KEEP });
+    await loadSystemInfo();
+    const removed = Number(payload?.removed) || 0;
+    const freed = Number(payload?.freed_bytes) || 0;
+    const failed = Number(payload?.failed) || 0;
+    let message = removed > 0
+      ? `已删除 ${fmtNum(removed)} 个旧备份，释放 ${formatBytes(freed)}。`
+      : '没有需要清理的旧备份。';
+    if (failed > 0) message += `另有 ${fmtNum(failed)} 个删除失败。`;
+    setStatus('settings-system-status', message);
+    showToast(message, failed > 0 ? 'error' : 'success');
+  } catch (error) {
+    if (error.message === 'Unauthorized') return;
+    setStatus('settings-system-status', '清理旧备份失败，请重试。', true);
   } finally {
     if (button) button.disabled = false;
   }

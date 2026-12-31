@@ -68,11 +68,12 @@
           <div class="settings-footer" id="settings-system-info">
             <div class="settings-footer-copy">
               <strong>系统与数据</strong>
-              <span>数据库大小、各表行数、最近备份与进程运行时长；不展示文件路径、凭证与请求内容。</span>
+              <span>数据库大小、各表行数、最近备份与占用、进程运行时长；不展示文件路径、凭证与请求内容。</span>
             </div>
             <div class="settings-footer-actions">
               <button type="button" class="btn btn-soft btn-sm" onclick="openAdminEvents()">操作记录</button>
               <button type="button" class="btn btn-soft btn-sm" onclick="createSystemBackup(this)">立即备份</button>
+              <button type="button" class="btn btn-soft btn-sm" onclick="pruneSystemBackups(this)">清理旧备份</button>
               <button type="button" class="btn btn-soft btn-sm" onclick="loadSystemInfo()">刷新系统信息</button>
             </div>
           </div>

@@ -68,7 +68,10 @@ class SystemEndpointTests(unittest.IsolatedAsyncioTestCase):
             payload["db"]["counts"],
             {"usage_logs": 1, "tool_requests": 0, "request_attempts": 0, "tokens": 1, "api_keys": 0},
         )
-        self.assertEqual(payload["backups"], {"available": False, "count": 0, "latest": None, "items": []})
+        self.assertEqual(
+            payload["backups"],
+            {"available": False, "count": 0, "total_bytes": 0, "latest": None, "items": []},
+        )
         runtime = payload["runtime"]
         self.assertEqual(runtime["python"], platform.python_version())
         self.assertEqual(runtime["platform"], platform.system())
@@ -118,7 +121,10 @@ class SystemEndpointTests(unittest.IsolatedAsyncioTestCase):
     async def test_backups_directory_present_but_empty(self) -> None:
         (Path(self.directory.name) / "backups").mkdir()
         payload = server.build_system_payload()
-        self.assertEqual(payload["backups"], {"available": True, "count": 0, "latest": None, "items": []})
+        self.assertEqual(
+            payload["backups"],
+            {"available": True, "count": 0, "total_bytes": 0, "latest": None, "items": []},
+        )
 
     async def test_create_backup_requires_admin(self) -> None:
         with patch.object(server, "get_admin_password", return_value="admin-test"):
@@ -167,6 +173,118 @@ class SystemEndpointTests(unittest.IsolatedAsyncioTestCase):
         backups = Path(self.directory.name) / "backups"
         self.assertEqual(sorted(p.name for p in backups.iterdir()), sorted([first["name"], second["name"]]))
         self.assertEqual(server.build_system_payload()["backups"]["count"], 2)
+
+    async def test_backups_total_bytes(self) -> None:
+        backups = Path(self.directory.name) / "backups"
+        backups.mkdir()
+        for index, size in enumerate((10, 20, 30)):
+            path = backups / f"proxy-before-{index}.db"
+            path.write_bytes(b"x" * size)
+            os.utime(path, (1_700_000_000 + index, 1_700_000_000 + index))
+        (backups / "notes.txt").write_text("ignored")
+        payload = server.build_system_payload()
+        self.assertEqual(payload["backups"]["total_bytes"], 60)
+
+    async def _post(self, path: str, body, headers=None):
+        with patch.object(server, "get_admin_password", return_value="admin-test"):
+            return await self.client.post(path, json=body, headers=headers)
+
+    async def test_prune_requires_admin(self) -> None:
+        backups = Path(self.directory.name) / "backups"
+        backups.mkdir()
+        (backups / "proxy-before-a.db").write_bytes(b"x")
+        response = await self._post("/api/system/backups/prune", {"keep": 1})
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue((backups / "proxy-before-a.db").exists())
+
+    async def test_prune_keeps_newest_and_removes_sidecars(self) -> None:
+        backups = Path(self.directory.name) / "backups"
+        backups.mkdir()
+        for index in range(5):
+            path = backups / f"proxy-before-{index}.db"
+            path.write_bytes(b"x" * (index + 1))
+            os.utime(path, (1_700_000_000 + index, 1_700_000_000 + index))
+        (backups / "proxy-before-0.db-wal").write_bytes(b"w")
+        (backups / "proxy-before-0.db-shm").write_bytes(b"s")
+        (backups / "notes.txt").write_text("keep me")
+        response = await self._post(
+            "/api/system/backups/prune", {"keep": 2}, {"X-Admin-Password": "admin-test"}
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(
+            payload,
+            {"ok": True, "removed": 3, "freed_bytes": 6, "kept": 2, "remaining": 2, "failed": 0},
+        )
+        self.assertEqual(
+            sorted(p.name for p in backups.iterdir() if p.name.endswith(".db")),
+            ["proxy-before-3.db", "proxy-before-4.db"],
+        )
+        self.assertFalse((backups / "proxy-before-0.db-wal").exists())
+        self.assertFalse((backups / "proxy-before-0.db-shm").exists())
+        self.assertTrue((backups / "notes.txt").exists())
+        conn = server.db.get_conn()
+        rows = conn.execute(
+            "SELECT action, target, detail FROM admin_events WHERE action = 'system.backup_prune'"
+        ).fetchall()
+        self.assertEqual(
+            [tuple(row) for row in rows],
+            [("system.backup_prune", "keep=2", "removed=3 freed=6 failed=0")],
+        )
+
+    async def test_prune_defaults_to_keep_30(self) -> None:
+        backups = Path(self.directory.name) / "backups"
+        backups.mkdir()
+        for index in range(35):
+            path = backups / f"proxy-before-{index:02d}.db"
+            path.write_bytes(b"x")
+            os.utime(path, (1_700_000_000 + index, 1_700_000_000 + index))
+        response = await self._post(
+            "/api/system/backups/prune", {}, {"X-Admin-Password": "admin-test"}
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["removed"], 5)
+        self.assertEqual(payload["kept"], 30)
+        self.assertEqual(payload["remaining"], 30)
+        self.assertEqual(server.build_system_payload()["backups"]["count"], 30)
+
+    async def test_prune_without_backups_directory(self) -> None:
+        response = await self._post(
+            "/api/system/backups/prune", {"keep": 5}, {"X-Admin-Password": "admin-test"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {"ok": True, "removed": 0, "freed_bytes": 0, "kept": 0, "remaining": 0, "failed": 0},
+        )
+        self.assertFalse(
+            (Path(self.directory.name) / "backups").exists(),
+            "prune must not create the backups folder",
+        )
+
+    async def test_prune_rejects_invalid_keep(self) -> None:
+        backups = Path(self.directory.name) / "backups"
+        backups.mkdir()
+        (backups / "proxy-before-a.db").write_bytes(b"x")
+        for body in ({"keep": 0}, {"keep": -1}, {"keep": "10"}, {"keep": True}, {"keep": 1001}, {"keep": 1.5}):
+            response = await self._post(
+                "/api/system/backups/prune", body, {"X-Admin-Password": "admin-test"}
+            )
+            self.assertEqual(response.status_code, 400, body)
+        with patch.object(server, "get_admin_password", return_value="admin-test"):
+            response = await self.client.post(
+                "/api/system/backups/prune",
+                content=b"not json",
+                headers={"X-Admin-Password": "admin-test", "Content-Type": "application/json"},
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue((backups / "proxy-before-a.db").exists(), "invalid requests must not delete anything")
+
+    async def test_prune_db_backups_validates_keep(self) -> None:
+        for keep in (0, -3, True, "5", 1.5):
+            with self.assertRaises(ValueError, msg=repr(keep)):
+                server.db.prune_db_backups(keep)
 
 
 if __name__ == "__main__":

@@ -105,6 +105,9 @@ assert.equal(adminEventTone('system.password'), 'danger');
 assert.equal(adminEventTone('key.disable'), 'warn');
 assert.equal(adminEventTone('key.enable'), 'ok');
 assert.equal(adminEventTone('system.backup'), 'ok');
+assert.equal(adminEventLabel('system.backup_prune'), '清理旧备份');
+assert.equal(adminEventTone('system.backup_prune'), 'ok');
+assert.equal(adminEventCategory('system.backup_prune'), 'system');
 assert.equal(adminEventTone('key.email'), 'neutral');
 """)
 

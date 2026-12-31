@@ -109,6 +109,48 @@ def create_db_backup(prefix="proxy-manual"):
     }
 
 
+def prune_db_backups(keep=30):
+    """删除 backups 目录中除最近 keep 个 .db 外的旧备份（含 -wal/-shm 旁文件），返回删除统计。"""
+    if isinstance(keep, bool) or not isinstance(keep, int) or keep < 1:
+        raise ValueError("keep must be a positive integer")
+    db_path = get_db_path()
+    backup_dir = os.path.join(os.path.dirname(db_path), "backups")
+    if not os.path.isdir(backup_dir):
+        return {"removed": 0, "freed_bytes": 0, "kept": 0, "remaining": 0, "failed": 0}
+    entries = []
+    for entry in os.scandir(backup_dir):
+        try:
+            if entry.is_file() and entry.name.endswith(".db"):
+                stat = entry.stat()
+                entries.append((stat.st_mtime, entry.name, stat.st_size))
+        except OSError:
+            continue
+    entries.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    removed = 0
+    freed_bytes = 0
+    failed = 0
+    for _, name, size in entries[keep:]:
+        try:
+            os.remove(os.path.join(backup_dir, name))
+        except OSError:
+            failed += 1
+            continue
+        for suffix in ("-wal", "-shm"):
+            try:
+                os.remove(os.path.join(backup_dir, name + suffix))
+            except OSError:
+                pass
+        removed += 1
+        freed_bytes += size
+    return {
+        "removed": removed,
+        "freed_bytes": freed_bytes,
+        "kept": min(keep, len(entries)),
+        "remaining": len(entries) - removed,
+        "failed": failed,
+    }
+
+
 def get_conn():
     conn = getattr(_thread_local, "conn", None)
     if conn is not None:
