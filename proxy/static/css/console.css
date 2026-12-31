@@ -2904,6 +2904,12 @@ body.theme-dark .usage-logs-dialog {
 .usage-logs-filters input[type="month"] { color-scheme: light; }
 body.theme-dark .usage-logs-filters input[type="date"],
 body.theme-dark .usage-logs-filters input[type="month"] { color-scheme: dark; }
+.usage-logs-date-shortcuts {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.usage-logs-date-shortcuts .btn { min-height: 36px; }
 .usage-logs-search { flex: 1 1 280px; min-width: 260px; }
 .usage-logs-search-row { display: flex; gap: 8px; }
 .usage-logs-search-row input { flex: 1 1 auto; min-width: 0; }
@@ -6028,6 +6034,7 @@ body.theme-dark .shortcut-help {
   .usage-logs-desc { display: none; }
   .usage-logs-head h2 { font-size: 24px; line-height: 1.2; }
   .usage-logs-filters label { flex: 1 1 140px; }
+  .usage-logs-date-shortcuts .btn { min-height: 44px; }
   .usage-logs-filters select,
   .usage-logs-filters input[type="date"],
   .usage-logs-filters input[type="month"],

@@ -3545,3 +3545,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `background: var(--surface-strong)` + 底边线，z-index 3），关闭按钮 `top/right: 18px`，滚动浏览日志时标题与
   「关闭」始终可达；窄屏隐藏 `.usage-logs-desc` 让出约 90px 高度（桌面端保持原样：描述可见、头部不吸顶）。
 - 测试：`tests/test_console_usage_logs.py` 移动端 CSS 守卫补吸顶与描述隐藏断言；资源版本 `console-redesign-181`。
+
+## 234. 第二百一十七轮（2027-01-01）：调用日志快捷日期（今天 / 昨天 UTC）
+
+- `_usage_logs_modal.html` 筛选栏新增 `.usage-logs-date-shortcuts` 按钮组「今天 / 昨天」，调用
+  `applyUsageLogsDateShortcut(offsetDays)`：`utcDateString(offset)` 写入 `#usage-logs-date`、清空 `#usage-logs-date-to`、
+  清除 `usageLogsState.hour`（月份由 `applyUsageLogsFilters` 的日期优先规则自动清除），随后应用筛选。
+- CSS：`.usage-logs-date-shortcuts` flex 底部对齐、按钮 36px（≤720px 44px 触控）。
+- 测试：`tests/test_console_usage_logs.py` +1（今天 / 昨天 / 清空结束日期 / 清除小时与月份 / 非法偏移回退今天，27 项）；
+  资源版本 `console-redesign-182`。

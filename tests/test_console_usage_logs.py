@@ -106,6 +106,7 @@ elements['usage-logs-last'] = makeEl('usage-logs-last');
 elements['usage-logs-export'] = makeEl('usage-logs-export');
 const document = {getElementById: id => elements[id] || null};
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+const utcDateString = (offset = 0) => (offset === 0 ? '2027-01-01' : (offset === -1 ? '2026-12-31' : `d${offset}`));
 """
 
 FUNCTIONS = (
@@ -119,6 +120,7 @@ FUNCTIONS = (
     "openUsageLogs",
     "closeUsageLogs",
     "applyUsageLogsFilters",
+    "applyUsageLogsDateShortcut",
     "setUsageLogsPage",
     "jumpUsageLogsPage",
     "loadUsageLogs",
@@ -727,6 +729,61 @@ resetUsageLogsFilters();
 await flush();
 assert.equal(usageLogsState.month, '');
 assert.equal(elements['usage-logs-month'].value, '', 'reset clears the month input');
+""")
+
+
+    def test_date_shortcut_buttons_apply_today_and_yesterday(self) -> None:
+        self.run_console(r"""
+globalThis.window = {
+  location: {hash: ''},
+  history: {replaceState: (state, title, url) => { window.location.hash = url; }},
+};
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.isShellVisible = id => id === 'usage-logs' && !elements['usage-logs'].classList.contains('hidden');
+apiPayloads.push({hours: 168, total: 0, hour: '2026-12-29T14', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'all', hour: '2026-12-29T14' });
+await flush();
+assert.equal(usageLogsState.hour, '2026-12-29T14');
+apiPayloads.push({hours: 168, total: 0, date: '2026-12-31', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsDateShortcut(-1);
+await flush();
+assert.equal(elements['usage-logs-date'].value, '2026-12-31', 'yesterday fills the date input');
+assert.equal(usageLogsState.date, '2026-12-31');
+assert.equal(usageLogsState.hour, '', 'date shortcut clears the hour scope');
+assert.equal(usageLogsState.dateTo, '');
+const q1 = apiCalls.at(-1)[1];
+assert.ok(q1.includes('date=2026-12-31') && !q1.includes('hour='), q1);
+assert.ok(!elements['usage-logs-scope'].innerHTML.includes('小时 '), 'hour chip removed');
+
+apiPayloads.push({hours: 168, total: 0, date: '2026-12-29', date_to: '2026-12-30', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+elements['usage-logs-date'].value = '2026-12-29';
+elements['usage-logs-date-to'].value = '2026-12-30';
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.dateTo, '2026-12-30');
+apiPayloads.push({hours: 168, total: 0, date: '2027-01-01', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsDateShortcut(0);
+await flush();
+assert.equal(elements['usage-logs-date'].value, '2027-01-01', 'today fills the date input');
+assert.equal(elements['usage-logs-date-to'].value, '', 'date shortcut clears the end date');
+assert.equal(usageLogsState.dateTo, '');
+assert.ok(apiCalls.at(-1)[1].includes('date=2027-01-01'), apiCalls.at(-1)[1]);
+
+apiPayloads.push({hours: 168, total: 0, month: '2026-12', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'all', month: '2026-12' });
+await flush();
+assert.equal(elements['usage-logs-month'].value, '2026-12');
+apiPayloads.push({hours: 168, total: 0, date: '2027-01-01', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsDateShortcut(0);
+await flush();
+assert.equal(usageLogsState.month, '', 'date shortcut clears the month scope');
+assert.equal(elements['usage-logs-month'].value, '', 'date shortcut clears the month input');
+assert.equal(usageLogsState.date, '2027-01-01');
+
+apiPayloads.push({hours: 168, total: 0, date: '2027-01-01', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsDateShortcut('bogus');
+await flush();
+assert.equal(usageLogsState.date, '2027-01-01', 'invalid offset falls back to today');
 """)
 
     def test_min_ms_filter_query_hash_and_export(self) -> None:

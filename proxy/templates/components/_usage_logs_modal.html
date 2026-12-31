@@ -27,6 +27,10 @@
       <label for="usage-logs-month">月份（UTC）
         <input type="month" id="usage-logs-month" onchange="applyUsageLogsFilters()">
       </label>
+      <div class="usage-logs-date-shortcuts" role="group" aria-label="快捷日期（UTC）">
+        <button type="button" class="btn btn-soft btn-sm" onclick="applyUsageLogsDateShortcut(0)">今天</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="applyUsageLogsDateShortcut(-1)">昨天</button>
+      </div>
       <label for="usage-logs-service" id="usage-logs-service-field">服务
         <select id="usage-logs-service" onchange="applyUsageLogsFilters()">
           <option value="all">全部服务</option>

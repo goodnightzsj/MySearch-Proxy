@@ -6875,6 +6875,16 @@ function focusOverlaySearch() {
   return true;
 }
 
+function applyUsageLogsDateShortcut(offsetDays) {
+  const value = utcDateString(Number.isFinite(Number(offsetDays)) ? Number(offsetDays) : 0);
+  const dateInput = document.getElementById('usage-logs-date');
+  if (dateInput) dateInput.value = value;
+  const dateToInput = document.getElementById('usage-logs-date-to');
+  if (dateToInput) dateToInput.value = '';
+  usageLogsState.hour = '';
+  applyUsageLogsFilters();
+}
+
 function applyUsageLogsFilters() {
   const read = (id, fallback) => document.getElementById(id)?.value ?? fallback;
   const hours = Number(read('usage-logs-hours', '168'));
