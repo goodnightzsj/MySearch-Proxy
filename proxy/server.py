@@ -2959,6 +2959,23 @@ def _system_backups(db_path):
     }
 
 
+BUILD_REVISION_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "BUILD_REVISION"
+)
+
+
+def _build_revision():
+    """构建版本：优先镜像内 BUILD_REVISION 文件（随镜像更新），其次 MYSEARCH_REVISION 环境变量；去空白并截断 64 字符。"""
+    try:
+        with open(BUILD_REVISION_PATH, encoding="utf-8") as handle:
+            value = handle.read().strip()
+    except OSError:
+        value = ""
+    if not value:
+        value = (os.environ.get("MYSEARCH_REVISION") or "").strip()
+    return value[:64]
+
+
 def build_system_payload():
     """系统与数据概况：DB 文件大小与各表行数、最近备份（latest + 最近 5 个 items + total_bytes）、运行时信息（含构建 revision）；不含路径、凭证与请求内容。"""
     db_path = db.get_db_path()
@@ -2971,7 +2988,7 @@ def build_system_payload():
             "platform": platform.system(),
             "started_at": datetime.fromtimestamp(APP_STARTED_AT, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "uptime_seconds": max(0, int(time.time() - APP_STARTED_AT)),
-            "revision": (os.environ.get("MYSEARCH_REVISION") or "").strip()[:64],
+            "revision": _build_revision(),
         },
     }
 

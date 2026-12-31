@@ -20,9 +20,10 @@ USER app
 
 RUN --network=none python -c "import mysearch.server"
 
-# 构建版本：CI 以 build-arg GIT_REVISION=<sha> 注入，供控制台「系统与数据」显示运行版本。
+# 构建版本：CI 以 build-arg GIT_REVISION=<sha> 写入镜像内 BUILD_REVISION 文件，供控制台「系统与数据」显示运行版本；
+# 用文件而非 ENV，重建容器沿用旧 env（watchtower / 换容器快照）时不会显示过期版本。
 ARG GIT_REVISION=unknown
-ENV MYSEARCH_REVISION=$GIT_REVISION
+RUN printf '%s' "$GIT_REVISION" > /app/BUILD_REVISION
 
 EXPOSE 8000
 

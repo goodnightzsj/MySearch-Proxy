@@ -286,20 +286,35 @@ class SystemEndpointTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError, msg=repr(keep)):
                 server.db.prune_db_backups(keep)
 
-    async def test_runtime_revision_from_env(self) -> None:
-        with patch.dict(os.environ, {"MYSEARCH_REVISION": "  d7bc00f1d5b77fe06c648059032ef06cd9b19bfd  "}):
+    async def test_runtime_revision_prefers_build_file_over_env(self) -> None:
+        build_file = Path(self.directory.name) / "BUILD_REVISION"
+        build_file.write_text("35ca409b3da71bc415f5d1df50e734ca16870f3e\n", encoding="utf-8")
+        with patch.object(server, "BUILD_REVISION_PATH", str(build_file)), patch.dict(
+            os.environ, {"MYSEARCH_REVISION": "07dd282stale-env"}
+        ):
             payload = server.build_system_payload()
-        self.assertEqual(payload["runtime"]["revision"], "d7bc00f1d5b77fe06c648059032ef06cd9b19bfd")
-        with patch.dict(os.environ, {"MYSEARCH_REVISION": "x" * 100}):
+        self.assertEqual(
+            payload["runtime"]["revision"],
+            "35ca409b3da71bc415f5d1df50e734ca16870f3e",
+            "baked BUILD_REVISION wins over a stale container env",
+        )
+        build_file.write_text("   \n", encoding="utf-8")
+        with patch.object(server, "BUILD_REVISION_PATH", str(build_file)), patch.dict(
+            os.environ, {"MYSEARCH_REVISION": "  envsha1234  "}
+        ):
+            payload = server.build_system_payload()
+        self.assertEqual(payload["runtime"]["revision"], "envsha1234", "blank file falls back to env")
+        with patch.object(server, "BUILD_REVISION_PATH", str(build_file)), patch.dict(
+            os.environ, {"MYSEARCH_REVISION": "x" * 100}
+        ):
             payload = server.build_system_payload()
         self.assertEqual(len(payload["runtime"]["revision"]), 64, "revision is capped at 64 chars")
-        with patch.dict(os.environ, {"MYSEARCH_REVISION": ""}):
-            payload = server.build_system_payload()
-        self.assertEqual(payload["runtime"]["revision"], "")
-        with patch.dict(os.environ, {}, clear=False):
+        with patch.object(
+            server, "BUILD_REVISION_PATH", str(Path(self.directory.name) / "missing")
+        ), patch.dict(os.environ, {}, clear=False):
             os.environ.pop("MYSEARCH_REVISION", None)
             payload = server.build_system_payload()
-        self.assertEqual(payload["runtime"]["revision"], "")
+        self.assertEqual(payload["runtime"]["revision"], "", "missing file and env yields empty string")
 
 
 if __name__ == "__main__":

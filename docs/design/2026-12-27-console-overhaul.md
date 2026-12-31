@@ -3677,3 +3677,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_proxy_module_boundaries.py` 新增 `test_app_routes_have_no_duplicate_method_path_pairs`
   （遍历 `app.routes` 断言无重复 (method, path)，且 `/api/search` 仅注册一次）；无 JS / CSS / 模板改动，
   资源版本保持 `console-redesign-187`。
+
+## 243. 第二百二十四轮（2027-01-01）：修正运行版本来源（镜像内 BUILD_REVISION 文件优先于旧容器 env）
+
+- 缺陷（r222 上线后实测）：换容器脚本从旧容器快照 env 再 `--env-file` 传入，旧容器的 `MYSEARCH_REVISION`
+  （上一版 sha）覆盖了新镜像的 `ENV`，部署 `35ca409` 后控制台仍显示「版本 07dd282」；watchtower 重建容器同样会沿用
+  旧 env，env 方案在重建路径上不可靠。
+- 修正：三个 Dockerfile 不再写 `ENV MYSEARCH_REVISION`，改为 `ARG GIT_REVISION` + `RUN printf '%s' "$GIT_REVISION" > /app/BUILD_REVISION`
+  （文件随镜像层更新）；`server._build_revision()` 优先读 `BUILD_REVISION`（路径常量 `BUILD_REVISION_PATH`，
+  即 `server.py` 上级目录），文件缺失或为空白时回退 `MYSEARCH_REVISION` 环境变量，去空白并截断 64 字符。
+- 部署脚本：从旧容器快照 env 时过滤掉 `MYSEARCH_REVISION` 行（不再把旧版本号带进新容器）。
+- 测试：`tests/test_system_endpoint.py` 的 `test_runtime_revision_from_env` 替换为
+  `test_runtime_revision_prefers_build_file_over_env`（文件优先于过期 env、空白文件回退 env、64 字符截断、文件与 env
+  都缺失为空串）；`tests/test_console_system_info.py` 不变；无 JS / CSS / 模板改动，资源版本保持 `console-redesign-187`。
