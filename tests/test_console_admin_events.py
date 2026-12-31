@@ -48,8 +48,11 @@ const escapeHtml = value => String(value ?? '')
   .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 const formatTime = value => `time:${value}`;
 const fmtNum = value => Number(value).toLocaleString('en-US');
+const ADMIN_EVENTS_PAGE_SIZES = [50, 100, 200];
 let adminEventsGeneration = 0;
 let adminEventFilter = 'all';
+let adminEventsLimit = 50;
+let adminEventsTotal = 0;
 let lastAdminEvents = [];
 let targetEventsGeneration = 0;
 let drawer = null;
@@ -68,7 +71,7 @@ const api = async (method, path) => {
 };
 """
 
-FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "parseAuditTarget", "openAuditEventTarget", "renderAdminEventRow", "filterAdminEvents", "csvSafeCell", "exportAdminEventsCsv", "renderAdminEvents", "loadAdminEvents", "openAdminEvents", "loadTargetAdminEvents")
+FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "parseAuditTarget", "openAuditEventTarget", "renderAdminEventRow", "filterAdminEvents", "csvSafeCell", "exportAdminEventsCsv", "renderAdminEvents", "loadAdminEvents", "setAdminEventsLimit", "openAdminEvents", "loadTargetAdminEvents")
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -231,7 +234,7 @@ assert.equal(adminEventFilter, 'all');
 assert.ok(drawer.actionsHtml.includes('onclick="loadAdminEvents()"'), drawer.actionsHtml);
 assert.ok(drawer.actionsHtml.includes('onclick="exportAdminEventsCsv()"'), drawer.actionsHtml);
 await loadAdminEvents();
-assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50']);
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=0']);
 const html = node('admin-events-list').innerHTML;
 assert.ok(html.includes('修改 Key 邮箱'), html);
 assert.ok(html.includes('firecrawl#9'), html);
@@ -261,6 +264,70 @@ await loadTargetAdminEvents('key', 'firecrawl', 9);
 assert.match(node('key-recent-events').innerHTML, /读取最近操作失败/);
 """)
 
+
+    def test_load_more_appends_pages_and_tracks_total(self) -> None:
+        self.run_console(r"""
+apiHandler = async () => ({total: 5, events: [
+  {id: 5, created_at: '2027-01-01T05:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'e5'},
+  {id: 4, created_at: '2027-01-01T04:00:00Z', action: 'key.email', target: 'firecrawl#8', detail: 'e4'},
+]});
+await loadAdminEvents();
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=0']);
+assert.equal(node('admin-events-count').textContent, '显示 2 / 共 5 条（已载入 2）');
+assert.ok(node('admin-events-list').innerHTML.includes('loadAdminEvents({append: true})'));
+assert.ok(node('admin-events-list').innerHTML.includes('加载更多（已载入 2 / 共 5）'));
+apiHandler = async () => ({total: 5, events: [
+  {id: 3, created_at: '2027-01-01T03:00:00Z', action: 'token.rename', target: 'tavily#1', detail: 'e3'},
+  {id: 2, created_at: '2027-01-01T02:00:00Z', action: 'token.rename', target: 'tavily#2', detail: 'e2'},
+]});
+await loadAdminEvents({append: true});
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=2']);
+assert.equal(lastAdminEvents.length, 4);
+assert.equal(node('admin-events-count').textContent, '显示 4 / 共 5 条（已载入 4）');
+assert.ok(node('admin-events-list').innerHTML.includes('tavily#1'));
+assert.ok(node('admin-events-list').innerHTML.includes('firecrawl#9'));
+apiHandler = async () => ({total: 5, events: [
+  {id: 1, created_at: '2027-01-01T01:00:00Z', action: 'system.backup', target: 'proxy-before.db', detail: 'e1'},
+]});
+await loadAdminEvents({append: true});
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=4']);
+assert.equal(lastAdminEvents.length, 5);
+assert.equal(node('admin-events-count').textContent, '显示 5 / 共 5 条');
+assert.ok(!node('admin-events-list').innerHTML.includes('加载更多'));
+// 筛选 / 搜索重渲染保留服务端 total
+setAdminEventFilter('token');
+assert.equal(node('admin-events-count').textContent, '显示 2 / 共 5 条');
+setAdminEventFilter('all');
+""")
+
+    def test_set_limit_reloads_first_page_and_falls_back(self) -> None:
+        self.run_console(r"""
+apiHandler = async () => ({total: 1, events: [
+  {id: 1, created_at: '2027-01-01T00:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'a'},
+]});
+await setAdminEventsLimit('100');
+assert.equal(adminEventsLimit, 100);
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=100&offset=0']);
+await setAdminEventsLimit('999');
+assert.equal(adminEventsLimit, 50);
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=0']);
+await setAdminEventsLimit('abc');
+assert.equal(adminEventsLimit, 50);
+""")
+
+    def test_append_failure_keeps_loaded_rows_and_warns(self) -> None:
+        self.run_console(r"""
+apiHandler = async () => ({total: 5, events: [
+  {id: 5, created_at: '2027-01-01T05:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'e5'},
+]});
+await loadAdminEvents();
+apiHandler = async () => { throw new Error('boom'); };
+await loadAdminEvents({append: true});
+assert.equal(lastAdminEvents.length, 1);
+assert.ok(node('admin-events-list').innerHTML.includes('firecrawl#9'));
+assert.deepEqual(toasts.at(-1), {message: '加载更多操作记录失败，请重试', type: 'error'});
+""")
+
     def test_markup_entries_present(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn("id: 'action-admin-events'", source)
@@ -273,6 +340,8 @@ assert.match(node('key-recent-events').innerHTML, /读取最近操作失败/);
         self.assertIn("loadTargetAdminEvents('token', service, token.id)", source)
         self.assertIn("loadTargetAdminEvents('key', service, key.id)", source)
         self.assertIn(".admin-events-list", css)
+        self.assertIn(".admin-events-more", css)
+        self.assertIn('id="admin-events-limit"', source)
         self.assertIn(".admin-event-target-link", css)
         self.assertIn(".admin-event-row", css)
 

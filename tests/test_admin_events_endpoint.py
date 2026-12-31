@@ -138,6 +138,37 @@ class AdminEventsEndpointTests(unittest.IsolatedAsyncioTestCase):
         high = await self.client.get("/api/admin/events?limit=999", headers=HEADERS)
         self.assertEqual(high.json()["limit"], 200)
 
+    async def test_offset_pagination_and_total(self) -> None:
+        for index in range(5):
+            server.db.record_admin_event("test.event", f"t{index}", f"d{index}")
+        first = (await self.client.get("/api/admin/events?limit=2", headers=HEADERS)).json()
+        self.assertEqual([event["detail"] for event in first["events"]], ["d4", "d3"])
+        self.assertEqual(first["offset"], 0)
+        self.assertEqual(first["total"], 5)
+        second = (await self.client.get("/api/admin/events?limit=2&offset=2", headers=HEADERS)).json()
+        self.assertEqual([event["detail"] for event in second["events"]], ["d2", "d1"])
+        self.assertEqual(second["offset"], 2)
+        self.assertEqual(second["total"], 5)
+        last = (await self.client.get("/api/admin/events?limit=2&offset=4", headers=HEADERS)).json()
+        self.assertEqual([event["detail"] for event in last["events"]], ["d0"])
+        beyond = (await self.client.get("/api/admin/events?limit=2&offset=10", headers=HEADERS)).json()
+        self.assertEqual(beyond["events"], [])
+        self.assertEqual(beyond["total"], 5)
+        negative = await self.client.get("/api/admin/events?offset=-3", headers=HEADERS)
+        self.assertEqual(negative.status_code, 200)
+        self.assertEqual(negative.json()["offset"], 0)
+        bad = await self.client.get("/api/admin/events?offset=abc", headers=HEADERS)
+        self.assertEqual(bad.status_code, 400)
+
+    async def test_offset_with_target_counts_only_matching_events(self) -> None:
+        for index in range(4):
+            server.db.record_admin_event("key.email", "firecrawl#9", f"match{index}")
+        server.db.record_admin_event("key.email", "firecrawl#10", "other")
+        page = (await self.client.get("/api/admin/events?limit=2&offset=1&target=firecrawl%239", headers=HEADERS)).json()
+        self.assertEqual(page["total"], 4)
+        self.assertEqual([event["detail"] for event in page["events"]], ["match2", "match1"])
+        self.assertTrue(all(event["target"] == "firecrawl#9" for event in page["events"]))
+
 
 if __name__ == "__main__":
     unittest.main()

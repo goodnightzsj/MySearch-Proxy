@@ -784,28 +784,42 @@ def record_admin_event(action, target="", detail=""):
         pass  # connection reused via thread-local
 
 
-def get_admin_events(limit=50, target=None):
+def get_admin_events(limit=50, target=None, offset=0):
     try:
         limit = int(limit)
     except (TypeError, ValueError):
         limit = 50
     limit = max(1, min(limit, 200))
+    try:
+        offset = int(offset)
+    except (TypeError, ValueError):
+        offset = 0
+    offset = max(0, offset)
     conn = get_conn()
     try:
         if target:
             rows = conn.execute(
                 "SELECT id, created_at, action, target, detail FROM admin_events "
-                "WHERE target = ? ORDER BY id DESC LIMIT ?",
-                (str(target), limit),
+                "WHERE target = ? ORDER BY id DESC LIMIT ? OFFSET ?",
+                (str(target), limit, offset),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT id, created_at, action, target, detail FROM admin_events ORDER BY id DESC LIMIT ?",
-                (limit,),
+                "SELECT id, created_at, action, target, detail FROM admin_events ORDER BY id DESC LIMIT ? OFFSET ?",
+                (limit, offset),
             ).fetchall()
         return [dict(row) for row in rows]
     finally:
         pass  # connection reused via thread-local
+
+
+def count_admin_events(target=None):
+    conn = get_conn()
+    if target:
+        row = conn.execute("SELECT COUNT(*) FROM admin_events WHERE target = ?", (str(target),)).fetchone()
+    else:
+        row = conn.execute("SELECT COUNT(*) FROM admin_events").fetchone()
+    return int(row[0] or 0)
 
 
 def delete_keys_bulk(ids, service):

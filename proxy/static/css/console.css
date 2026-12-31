@@ -4876,6 +4876,11 @@ body.theme-dark .detail-drawer {
   flex-direction: column;
   gap: 6px;
 }
+.admin-events-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
 .admin-event-row {
   display: grid;
   grid-template-columns: auto auto minmax(0, 0.8fr) minmax(0, 1.4fr);

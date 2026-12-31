@@ -3492,3 +3492,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   （宽屏仍单行，768 折行），`ui_sweep` 复跑 150/150。
 - 测试：新增 `tests/test_console_token_export.py`（4 项：CSV 表头 / 行 / 脱敏 / 公式转义、下载文件名 / BOM / toast、
   空筛选警告、标记存在）；资源版本 `console-redesign-176`。
+
+## 229. 第二百一十二轮（2027-01-01）：操作记录分页与加载更多
+
+- 后端：`get_admin_events(limit=50, target=None, offset=0)` 支持 `OFFSET`（负数 / 非法回退 0），新增
+  `count_admin_events(target=None)`；`GET /api/admin/events` 新增 `offset` 查询参数（非法整数 400、负数夹取 0），
+  响应扩展为 `{"events", "limit", "offset", "total"}`（`total` 为满足 `target` 过滤的记录总数）。
+- 前端：操作记录抽屉新增「每页条数」下拉（`ADMIN_EVENTS_PAGE_SIZES=[50,100,200]`、`setAdminEventsLimit`），
+  `loadAdminEvents({append: true})` 以 `offset=已载入条数` 追加下一页（追加失败 toast 且保留已载入行），
+  `renderAdminEvents(events, total)` 记录服务端 `total`（筛选 / 搜索重渲染不丢总数），计数行显示
+  「显示 N / 共 M 条（已载入 K）」，列表底部 `.admin-events-more`「加载更多（已载入 K / 共 M）」按钮（载入完隐藏）。
+- 测试：`tests/test_admin_events_endpoint.py` +2（offset 分页 / total / 非法与负数、target 下 total 只计匹配）；
+  `tests/test_console_admin_events.py` +3（加载更多追加与总数、每页条数切换与回退、追加失败保留列表）；
+  资源版本 `console-redesign-177`。

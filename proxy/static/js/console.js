@@ -2441,45 +2441,74 @@ function exportAdminEventsCsv() {
   showToast(`已导出 ${filtered.length} 条操作记录`, 'success');
 }
 
-function renderAdminEvents(events) {
+function renderAdminEvents(events, total = null) {
   const container = document.getElementById('admin-events-list');
   if (!container) return;
   const countEl = document.getElementById('admin-events-count');
   lastAdminEvents = Array.isArray(events) ? events : [];
+  const requestedTotal = Number(total);
+  const totalCount = Number.isFinite(requestedTotal) && requestedTotal >= lastAdminEvents.length
+    ? requestedTotal
+    : Math.max(adminEventsTotal, lastAdminEvents.length);
+  adminEventsTotal = totalCount;
   const filtered = filterAdminEvents(lastAdminEvents);
+  const loaded = lastAdminEvents.length;
   if (countEl) {
-    countEl.textContent = lastAdminEvents.length
-      ? `显示 ${fmtNum(filtered.length)} / 共 ${fmtNum(lastAdminEvents.length)} 条`
+    countEl.textContent = loaded
+      ? `显示 ${fmtNum(filtered.length)} / 共 ${fmtNum(totalCount)} 条${totalCount > loaded ? `（已载入 ${fmtNum(loaded)}）` : ''}`
       : '';
   }
+  const moreHtml = totalCount > loaded
+    ? `<div class="admin-events-more"><button class="btn btn-soft btn-sm" type="button" onclick="loadAdminEvents({append: true})">加载更多（已载入 ${fmtNum(loaded)} / 共 ${fmtNum(totalCount)}）</button></div>`
+    : '';
   if (!lastAdminEvents.length) {
     container.innerHTML = '<p class="hint">还没有管理操作记录。创建 Token、编辑 Key、保存设置或备份后会记录在这里。</p>';
     return;
   }
   if (!filtered.length) {
-    container.innerHTML = '<p class="hint">没有符合当前筛选条件的操作记录。</p>';
+    container.innerHTML = `<p class="hint">没有符合当前筛选条件的操作记录。</p>${moreHtml}`;
     return;
   }
-  container.innerHTML = `<div class="admin-events-list">${filtered.map(renderAdminEventRow).join('')}</div>`;
+  container.innerHTML = `<div class="admin-events-list">${filtered.map(renderAdminEventRow).join('')}</div>${moreHtml}`;
 }
 
-async function loadAdminEvents() {
+async function loadAdminEvents(options = {}) {
   const container = document.getElementById('admin-events-list');
   if (!container) return;
+  const append = options?.append === true;
+  const offset = append ? lastAdminEvents.length : 0;
   const generation = ++adminEventsGeneration;
-  container.innerHTML = '<p class="hint">正在读取操作记录…</p>';
+  if (!append) container.innerHTML = '<p class="hint">正在读取操作记录…</p>';
   try {
-    const payload = await api('GET', '/api/admin/events?limit=50');
+    const payload = await api('GET', `/api/admin/events?limit=${adminEventsLimit}&offset=${offset}`);
     if (generation !== adminEventsGeneration) return;
-    renderAdminEvents(payload?.events || []);
+    const events = Array.isArray(payload?.events) ? payload.events : [];
+    if (append) {
+      renderAdminEvents([...lastAdminEvents, ...events], events.length ? payload?.total : lastAdminEvents.length);
+    } else {
+      renderAdminEvents(events, payload?.total);
+    }
   } catch (error) {
     if (generation !== adminEventsGeneration || error.message === 'Unauthorized') return;
+    if (append) {
+      showToast('加载更多操作记录失败，请重试', 'error');
+      return;
+    }
     container.innerHTML = '<p class="hint danger">读取操作记录失败，请重试。</p>';
   }
 }
 
+function setAdminEventsLimit(value) {
+  const parsed = Number(value);
+  adminEventsLimit = ADMIN_EVENTS_PAGE_SIZES.includes(parsed) ? parsed : 50;
+  loadAdminEvents();
+}
+
+const ADMIN_EVENTS_PAGE_SIZES = [50, 100, 200];
 let adminEventsGeneration = 0;
 let adminEventFilter = 'all';
+let adminEventsLimit = 50;
+let adminEventsTotal = 0;
 let lastAdminEvents = [];
 let targetEventsGeneration = 0;
 
@@ -2507,14 +2536,18 @@ async function loadTargetAdminEvents(kind, service, id) {
 
 function openAdminEvents() {
   adminEventFilter = 'all';
+  adminEventsLimit = 50;
   openDetailDrawer({
     kicker: 'Admin Events',
     title: '操作记录',
-    subtitle: '最近 50 条管理操作（Token / Key / 设置 / 备份），只记录动作与目标，不含密钥或 Token 明文。',
+    subtitle: '管理操作记录（Token / Key / 设置 / 备份，最多保留最近 1000 条），只记录动作与目标，不含密钥或 Token 明文。',
     kind: 'admin-events',
     bodyHtml: `<div class="drawer-grid drawer-form-grid">
       <label for="admin-event-filter">类别<select id="admin-event-filter" onchange="setAdminEventFilter(this.value)">
         <option value="all">全部类别</option><option value="key">Key</option><option value="token">Token</option><option value="settings">设置</option><option value="system">系统</option>
+      </select></label>
+      <label for="admin-events-limit">每页条数<select id="admin-events-limit" onchange="setAdminEventsLimit(this.value)">
+        <option value="50">50 条</option><option value="100">100 条</option><option value="200">200 条</option>
       </select></label>
       <label class="drawer-field-wide" for="admin-events-search">搜索<input id="admin-events-search" type="search" placeholder="动作 / 目标 / 摘要" autocomplete="off" spellcheck="false" oninput="renderAdminEvents(lastAdminEvents)"></label>
     </div><div id="admin-events-count" class="table-note"></div><div id="admin-events-list" aria-live="polite"><p class="hint">正在读取操作记录…</p></div>`,

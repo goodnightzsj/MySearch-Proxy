@@ -3050,8 +3050,19 @@ async def list_admin_events(request: Request, _=Depends(verify_admin)):
     except ValueError:
         raise HTTPException(status_code=400, detail="limit must be an integer")
     limit = max(1, min(limit, 200))
+    raw_offset = request.query_params.get("offset", "0")
+    try:
+        offset = int(raw_offset)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="offset must be an integer")
+    offset = max(0, offset)
     target = (request.query_params.get("target") or "").strip() or None
-    return {"events": db.get_admin_events(limit=limit, target=target), "limit": limit}
+    return {
+        "events": db.get_admin_events(limit=limit, target=target, offset=offset),
+        "limit": limit,
+        "offset": offset,
+        "total": db.count_admin_events(target=target),
+    }
 
 
 @app.post("/api/system/backup")
