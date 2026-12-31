@@ -2377,7 +2377,9 @@ button.hero-focus-stamp:disabled {
   grid-area: detail;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  /* 允许在窄工作台（如 721–900px，移动端断点之上）折行，避免把构成行撑出卡片。 */
+  white-space: normal;
+  line-height: 1.4;
 }
 
 .usage-mix-go {

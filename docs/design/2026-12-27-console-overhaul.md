@@ -3477,3 +3477,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `page.expect_download()` 读取下载文件校验文件名 / BOM / 表头 / 行数；QA 脚本内嵌 JS 正则 / 字符串中的
   `\r\n` 需写成 `String.fromCharCode(13, 10)` 或在文件中保留双反斜杠，避免 Python 提前转义成真实换行。
 - 真相：`docs/design/2026-12-27-console-overhaul.md` §209–§227；`.codex-tasks/20261227-design-overhaul/{PROGRESS.md,RESULTS.md,SUBTASKS.csv,raw/deploy-*.md}`。
+
+## 228. 第二百一十一轮（2027-01-01）：Token 当前筛选导出 CSV
+
+- 新增 `buildTokensCsv(service, tokens)`（表头 12 列：id / service / name / token_masked / today_success / today_failed /
+  today_success_rate / month_success / month_failed / month_success_rate / hour_count / created_at；token 用 `maskToken`
+  脱敏、缺 token 留空、复用 `csvSafeCell` 公式防注入）与 `exportFilteredTokens(service)`（按 `getFilteredTokens` 当前
+  搜索 / 排序导出，UTF-8 BOM、文件名 `mysearch-tokens-<service>-<UTC 日期>.csv`、空筛选警告「当前筛选没有可导出的 Token」、
+  成功 toast「已导出 N 个 Token」）。
+- 模板：Provider 工作台 Token 池与 `/mysearch` 通用 Token 表格说明行改为 `.detail-caption.key-caption-row` + 右侧
+  「导出 CSV」按钮（复用 `.key-caption-actions` 样式）。
+- 顺带修复 `ui_sweep` 暴露的既有布局缺陷：721–900px（移动端断点之上、rail 仍占位）时 `.usage-mix-detail` 的
+  `white-space: nowrap` 把构成行撑出卡片（768 宽 overview 溢出 ~15px）——基础规则改 `white-space: normal; line-height: 1.4`
+  （宽屏仍单行，768 折行），`ui_sweep` 复跑 150/150。
+- 测试：新增 `tests/test_console_token_export.py`（4 项：CSV 表头 / 行 / 脱敏 / 公式转义、下载文件名 / BOM / toast、
+  空筛选警告、标记存在）；资源版本 `console-redesign-176`。

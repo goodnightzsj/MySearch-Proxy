@@ -1439,6 +1439,51 @@ function exportFilteredKeys(service) {
   showToast(`已导出 ${filtered.length} 个 Key`, 'success');
 }
 
+function buildTokensCsv(service, tokens) {
+  const header = [
+    'id', 'service', 'name', 'token_masked', 'today_success', 'today_failed', 'today_success_rate',
+    'month_success', 'month_failed', 'month_success_rate', 'hour_count', 'created_at',
+  ];
+  const rows = (tokens || []).map((token) => {
+    const stats = token.stats || {};
+    return [
+      token.id,
+      token.service || service,
+      token.name || '',
+      token.token ? maskToken(token.token) : '',
+      stats.today_success || 0,
+      stats.today_failed || 0,
+      formatSuccessRate(stats.today_success, stats.today_failed),
+      stats.month_success || 0,
+      stats.month_failed || 0,
+      formatSuccessRate(stats.month_success, stats.month_failed),
+      stats.hour_count || 0,
+      token.created_at || '',
+    ].map(csvSafeCell).join(',');
+  });
+  return [header.join(','), ...rows].join('\r\n') + '\r\n';
+}
+
+function exportFilteredTokens(service) {
+  const tokens = getServicePayload(service).tokens || [];
+  const filtered = getFilteredTokens(service, tokens);
+  if (!filtered.length) {
+    showToast('当前筛选没有可导出的 Token', 'warn');
+    return;
+  }
+  const csv = `﻿${buildTokensCsv(service, filtered)}`;
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `mysearch-tokens-${service}-${utcDateString(0)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast(`已导出 ${filtered.length} 个 Token`, 'success');
+}
+
 function syncKeyFilterSelectButton(service, filtered, selected) {
   const button = document.getElementById(`key-select-filtered-${service}`);
   if (!button) return;
@@ -3970,7 +4015,12 @@ function renderMySearchQuickstart(mysearch, social) {
               <button class="btn btn-primary" type="button" onclick="createToken('mysearch', this)">创建通用 Token</button>
             </div>
             <div class="detail-glance" id="token-glance-mysearch"></div>
-            <div class="detail-caption">表格只保留摘要。点击任一行，可在右侧查看掩码、调用统计和维护动作；完整值仅通过复制获取。</div>
+            <div class="detail-caption key-caption-row">
+              <span>表格只保留摘要。点击任一行，可在右侧查看掩码、调用统计和维护动作；完整值仅通过复制获取。</span>
+              <div class="key-caption-actions">
+                <button class="btn btn-soft btn-sm" type="button" onclick="exportFilteredTokens('mysearch')">导出 CSV</button>
+              </div>
+            </div>
             ${renderTableLegend('token')}
             <div class="table-tools">
               <div class="table-tools-row">
@@ -4772,7 +4822,12 @@ function renderServiceShells() {
                       <button type="button" class="mini-switch-btn" data-service="${service}" data-token-sort="name" aria-pressed="false" onclick="setTokenSort('${service}', 'name')">名称</button>
                     </div>
                   </div>
-                  <div class="detail-caption">表格只保留摘要。点击任一行，在右侧抽屉查看完整 token、配额策略和使用统计。</div>
+                  <div class="detail-caption key-caption-row">
+                    <span>表格只保留摘要。点击任一行，在右侧抽屉查看完整 token、配额策略和使用统计。</span>
+                    <div class="key-caption-actions">
+                      <button class="btn btn-soft btn-sm" type="button" onclick="exportFilteredTokens('${service}')">导出 CSV</button>
+                    </div>
+                  </div>
                   ${renderTableLegend('token')}
 	                <div class="table-wrap">
 	                  <table>
