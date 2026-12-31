@@ -3308,3 +3308,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_console_token_summary.py` 增加 Token 抽屉导航顺序 / 边界测试；`tests/test_console_operations.py`
   增加 Key 抽屉导航测试；两处 harness 补 `getFilteredTokens` / `getFilteredKeys` 与导航函数提取；资源版本
   `console-redesign-166`。
+
+## 214. 第二百零二轮（2027-01-01）：池概览卡可点击下钻
+
+- `renderGlanceCard(label, value, hint, action)` 支持可选动作：渲染 `is-clickable` + `role="button"` + `tabindex="0"` +
+  `onclick` / Enter/Space 键盘触发 + `title`。
+- Token 池「今日调用」卡点击调用 `openUsageLogs({ service, date: utcDateString(0) })` 打开该服务今日调用日志；
+  Key 池「可调度 Key」/「同步异常」卡点击调用新增 `jumpToKeyTable(service, 'active' | 'error')`：设置对应筛选并
+  将 Key 搜索框滚动到视口中间（尊重 `prefers-reduced-motion`）；CSS 增加 `.glance-card.is-clickable` 悬浮 /
+  聚焦样式。
+- 测试：`tests/test_console_pool_glance.py` 补可点击标记与动作字符串断言、新增 `jumpToKeyTable` 筛选与滚动测试
+  （共 3 项）；资源版本 `console-redesign-167`。

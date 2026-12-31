@@ -4163,6 +4163,13 @@ body.theme-dark .mini-switch-btn:focus-visible {
   background: var(--surface);
 }
 
+.glance-card.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.glance-card.is-clickable:hover { border-color: var(--accent); transform: translateY(-1px); }
+.glance-card.is-clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .glance-card .label,
 .settings-summary-card .label,
 .drawer-metric .label {

@@ -7009,14 +7009,25 @@ function renderTokenQuota(token) {
   return '<div class="table-note"><b style="color: var(--ok)">无限制</b><br><span class="muted">已关闭小时 / 日 / 月限流</span></div>';
 }
 
-function renderGlanceCard(label, value, hint = '') {
+function renderGlanceCard(label, value, hint = '', action = null) {
+  const attrs = action
+    ? ` role="button" tabindex="0" onclick="${action.onclick}" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); ${action.onclick}; }" title="${escapeHtml(action.title || '')}"`
+    : '';
   return `
-    <div class="glance-card">
+    <div class="glance-card${action ? ' is-clickable' : ''}"${attrs}>
       <div class="label">${escapeHtml(label)}</div>
       <div class="value">${escapeHtml(value)}</div>
       <div class="hint">${escapeHtml(hint)}</div>
     </div>
   `;
+}
+
+function jumpToKeyTable(service, filter) {
+  setKeyFilter(service, filter);
+  const target = document.getElementById(`key-search-${service}`) || document.getElementById(`keys-body-${service}`);
+  if (!target || typeof target.scrollIntoView !== 'function') return;
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
 }
 
 function renderTableLegend(kind = 'token') {
@@ -7069,7 +7080,7 @@ function renderPoolGlance(service, payload = {}) {
     const tokenRate = formatSuccessRate(tokenStats.todaySuccess, tokenStats.todayFailed);
     tokenRoot.innerHTML = [
       renderGlanceCard('Token 总数', fmtNum(tokens.length), `${getServiceDisplayLabel(service)} 当前可发放的访问凭证`),
-      renderGlanceCard('今日调用', fmtNum(tokenStats.today), `${tokenRate ? `成功率 ${tokenRate} · ` : ''}小时 ${fmtNum(tokenStats.hour)} · 本月 ${fmtNum(tokenStats.month)}`),
+      renderGlanceCard('今日调用', fmtNum(tokenStats.today), `${tokenRate ? `成功率 ${tokenRate} · ` : ''}小时 ${fmtNum(tokenStats.hour)} · 本月 ${fmtNum(tokenStats.month)}`, { onclick: `openUsageLogs({ service: '${service}', date: utcDateString(0) })`, title: '查看今日调用日志' }),
       renderGlanceCard('默认策略', '无限制', '当前保持开放限流策略'),
     ].join('');
   }
@@ -7088,9 +7099,9 @@ function renderPoolGlance(service, payload = {}) {
     }, { success: 0, failed: 0 });
     const keyRate = formatSuccessRate(keyTotals.success, keyTotals.failed);
     keyRoot.innerHTML = [
-      renderGlanceCard('可调度 Key', fmtNum(activeKeys), `隔离 ${fmtNum(limitedKeys)} · 总数 ${fmtNum(keys.length)}${keyRate ? ` · 累计成功率 ${keyRate}` : ''}`),
+      renderGlanceCard('可调度 Key', fmtNum(activeKeys), `隔离 ${fmtNum(limitedKeys)} · 总数 ${fmtNum(keys.length)}${keyRate ? ` · 累计成功率 ${keyRate}` : ''}`, { onclick: `jumpToKeyTable('${service}', 'active')`, title: '筛选可调度 Key' }),
       renderGlanceCard('已同步', fmtNum(syncedKeys), '已有官方或账户级额度信息'),
-      renderGlanceCard('同步异常', fmtNum(erroredKeys), erroredKeys ? '建议点击行检查失败原因' : '当前没有同步异常'),
+      renderGlanceCard('同步异常', fmtNum(erroredKeys), erroredKeys ? '建议点击行检查失败原因' : '当前没有同步异常', { onclick: `jumpToKeyTable('${service}', 'error')`, title: '筛选同步异常 Key' }),
     ].join('');
   }
 }
