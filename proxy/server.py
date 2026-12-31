@@ -2963,7 +2963,7 @@ def _system_backups(db_path):
 
 
 def build_system_payload():
-    """系统与数据概况：DB 文件大小与各表行数、最近备份（latest + 最近 5 个 items + total_bytes）、运行时信息；不含路径、凭证与请求内容。"""
+    """系统与数据概况：DB 文件大小与各表行数、最近备份（latest + 最近 5 个 items + total_bytes）、运行时信息（含构建 revision）；不含路径、凭证与请求内容。"""
     db_path = db.get_db_path()
     size_bytes = os.path.getsize(db_path) if os.path.isfile(db_path) else 0
     return {
@@ -2974,6 +2974,7 @@ def build_system_payload():
             "platform": platform.system(),
             "started_at": datetime.fromtimestamp(APP_STARTED_AT, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "uptime_seconds": max(0, int(time.time() - APP_STARTED_AT)),
+            "revision": (os.environ.get("MYSEARCH_REVISION") or "").strip()[:64],
         },
     }
 

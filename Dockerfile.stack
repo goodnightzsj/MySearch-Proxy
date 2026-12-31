@@ -28,6 +28,10 @@ USER app
 
 RUN --network=none python -c "import os, sys; os.environ['ADMIN_PASSWORD'] = 'container-import-smoke-only'; sys.path.insert(0, '/app/proxy'); import proxy.server; import mysearch.server"
 
+# 构建版本：CI 以 build-arg GIT_REVISION=<sha> 注入，供控制台「系统与数据」显示运行版本。
+ARG GIT_REVISION=unknown
+ENV MYSEARCH_REVISION=$GIT_REVISION
+
 EXPOSE 9874 8000
 
 CMD ["/app/docker/combined-entrypoint.sh"]

@@ -8677,6 +8677,8 @@ function renderSystemInfo(payload) {
   const counts = dbInfo.counts || {};
   const backups = payload?.backups || {};
   const runtime = payload?.runtime || {};
+  const revision = String(runtime.revision || '').trim().slice(0, 7);
+  const runtimeHint = `Python ${runtime.python || '?'} · ${runtime.platform || '?'} · 启动于 ${formatTime(runtime.started_at)}${revision ? ` · 版本 ${revision}` : ''}`;
   const latest = backups.latest;
   const backupValue = backups.available === false
     ? '目录不可用'
@@ -8702,7 +8704,7 @@ function renderSystemInfo(payload) {
     summaryCard(
       '运行时长',
       formatUptime(runtime.uptime_seconds),
-      `Python ${runtime.python || '?'} · ${runtime.platform || '?'} · 启动于 ${formatTime(runtime.started_at)}`,
+      runtimeHint,
     ),
   ].join('');
   const backupList = document.getElementById('settings-backup-list');

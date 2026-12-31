@@ -3655,3 +3655,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   目录不存在不创建、非法 keep 400、`prune_db_backups` 校验）；`tests/test_console_system_info.py` 新增 prune 流程
   （取消不发请求 / 成功 / 无可清理 / 失败计数 / 错误与 401 / 合计提示）；`tests/test_console_admin_events.py` 补 prune 标签断言；
   资源版本 `console-redesign-186`。
+
+## 241. 第二百二十二轮（2027-01-01）：运行版本可见（构建 revision 注入 + 系统信息显示）
+
+- 背景：控制台「系统与数据」此前只有 Python / 平台 / 启动时间，看不到当前运行的是哪个构建；核对线上版本只能 SSH 读 OCI label。
+- 构建：`Dockerfile.stack` / `proxy/Dockerfile` / `mysearch/Dockerfile` 末尾新增 `ARG GIT_REVISION=unknown` +
+  `ENV MYSEARCH_REVISION=$GIT_REVISION`；`.github/workflows/docker-publish.yml` 的 Build and push 步骤新增
+  `build-args: GIT_REVISION=${{ github.sha }}`（放在 labels 之后，不改变既有缓存层）。
+- 后端：`build_system_payload()` 的 `runtime` 增加 `revision`（`MYSEARCH_REVISION` 去空白、截断 64 字符，未注入为空串）。
+- 控制台：`renderSystemInfo` 的「运行时长」卡提示在末尾追加 ` · 版本 <前 7 位>`（`revision` 为空时不显示，`summaryCard` 统一转义）。
+- 测试：`tests/test_system_endpoint.py` 新增 `test_runtime_revision_from_env`（去空白、64 字符截断、空串、未设置）；
+  `tests/test_console_system_info.py` 首渲染带 revision 断言 `· 版本 d7bc00f`，无 revision 时断言不出现「版本」；
+  资源版本 `console-redesign-187`。

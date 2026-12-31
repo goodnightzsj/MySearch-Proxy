@@ -108,7 +108,7 @@ renderSystemInfo({
   backups: {available: true, count: 2, total_bytes: 2098176, latest: {name: 'proxy-before-bbb.db', size_bytes: 2097152, created_at: '2026-12-28T12:00:00Z'},
     items: [{name: 'proxy-before-bbb.db', size_bytes: 2097152, created_at: '2026-12-28T12:00:00Z'},
             {name: 'proxy-before-aaa.db', size_bytes: 1024, created_at: '2026-12-27T12:00:00Z'}]},
-  runtime: {python: '3.11.9', platform: 'Linux', started_at: '2026-12-28T10:00:00Z', uptime_seconds: 7500},
+  runtime: {python: '3.11.9', platform: 'Linux', started_at: '2026-12-28T10:00:00Z', uptime_seconds: 7500, revision: 'd7bc00f1234567890'},
 });
 let html = elements['settings-system-grid'].innerHTML;
 assert.ok(html.includes('数据库大小') && html.includes('4.0 MB'));
@@ -118,7 +118,7 @@ assert.ok(html.includes('tool_requests 10 · attempts 20'));
 assert.ok(html.includes('最近备份') && html.includes('T(2026-12-28T12:00:00Z)'));
 assert.ok(html.includes('proxy-before-bbb.db · 2.0 MB · 共 2 个 · 合计 2.0 MB'));
 assert.ok(html.includes('运行时长') && html.includes('2 小时 5 分'));
-assert.ok(html.includes('Python 3.11.9 · Linux · 启动于 T(2026-12-28T10:00:00Z)'));
+assert.ok(html.includes('Python 3.11.9 · Linux · 启动于 T(2026-12-28T10:00:00Z) · 版本 d7bc00f'));
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
 const list = elements['settings-backup-list'].innerHTML;
 assert.ok(list.includes('最近备份文件（最多 5 个）'));
@@ -138,6 +138,7 @@ assert.equal(elements['settings-backup-list'].innerHTML, '', 'empty items clears
 html = elements['settings-system-grid'].innerHTML;
 assert.ok(html.includes('暂无备份') && html.includes('暂无 .db 备份'));
 assert.ok(html.includes('Python 3.12.0 · Linux'));
+assert.ok(!html.includes('版本'), 'no revision hint when the build did not inject one');
 
 renderSystemInfo(null);
 assert.ok(!elements['settings-system-grid'].innerHTML.includes('undefined'));

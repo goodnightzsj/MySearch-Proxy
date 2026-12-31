@@ -20,6 +20,10 @@ USER app
 
 RUN --network=none python -c "import mysearch.server"
 
+# 构建版本：CI 以 build-arg GIT_REVISION=<sha> 注入，供控制台「系统与数据」显示运行版本。
+ARG GIT_REVISION=unknown
+ENV MYSEARCH_REVISION=$GIT_REVISION
+
 EXPOSE 8000
 
 ENTRYPOINT ["/app/mysearch/docker-entrypoint.sh"]

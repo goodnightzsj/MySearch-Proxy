@@ -286,6 +286,21 @@ class SystemEndpointTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError, msg=repr(keep)):
                 server.db.prune_db_backups(keep)
 
+    async def test_runtime_revision_from_env(self) -> None:
+        with patch.dict(os.environ, {"MYSEARCH_REVISION": "  d7bc00f1d5b77fe06c648059032ef06cd9b19bfd  "}):
+            payload = server.build_system_payload()
+        self.assertEqual(payload["runtime"]["revision"], "d7bc00f1d5b77fe06c648059032ef06cd9b19bfd")
+        with patch.dict(os.environ, {"MYSEARCH_REVISION": "x" * 100}):
+            payload = server.build_system_payload()
+        self.assertEqual(len(payload["runtime"]["revision"]), 64, "revision is capped at 64 chars")
+        with patch.dict(os.environ, {"MYSEARCH_REVISION": ""}):
+            payload = server.build_system_payload()
+        self.assertEqual(payload["runtime"]["revision"], "")
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("MYSEARCH_REVISION", None)
+            payload = server.build_system_payload()
+        self.assertEqual(payload["runtime"]["revision"], "")
+
 
 if __name__ == "__main__":
     unittest.main()
