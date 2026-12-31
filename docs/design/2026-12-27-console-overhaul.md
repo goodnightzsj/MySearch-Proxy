@@ -3421,3 +3421,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `loadAdminEvents()` 完成后再调用 `renderAdminEvents()`，否则会被空响应覆盖；新增 `@media (max-width: 720px)`
   规则必须放进既有首个 720px 块（测试按首个块取移动端规则）。
 - 真相：`docs/design/2026-12-27-console-overhaul.md` §209–§222；`.codex-tasks/20261227-design-overhaul/{PROGRESS.md,RESULTS.md,SUBTASKS.csv,raw/deploy-*.md}`。
+
+## 223. 第二百零八轮（2027-01-01）：Key 抽屉单 Key 额度同步
+
+- 前端新增 `syncKeyUsage(service, id, button)`：复用现有 `POST /api/usage/sync`（`{service, force: true, key_id}`），
+  `pendingMutations` 防重复、`runWithBusyButton` 状态、结果 toast（成功 / 跳过 / 错误数；`supported === false` 显示
+  detail）、`refreshAfterMutation` 后重开 Key 详情；`SERVICE_META[service].syncSupported === false` 时直接提示
+  `quotaSource` 不请求。Key 详情维护动作组新增「同步此 Key 额度」按钮（不支持同步的服务不渲染）。
+- 测试：`tests/test_console_resource_edit.py` 增加单 Key 同步请求体 / 成功 / 不支持 / 错误 / 禁用服务 / pending 去重
+  测试（共 6 项）；资源版本 `console-redesign-173`。

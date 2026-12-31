@@ -38,6 +38,11 @@ const refreshAfterMutation = async (message, options) => {
 const runWithBusyButton = async (button, labels, task) => task();
 const openTokenDetail = (service, id) => calls.tokens.push([service, id]);
 const openKeyDetail = (service, id) => calls.keys.push([service, id]);
+const SERVICE_META = {
+  tavily: {label: 'Tavily', syncSupported: true},
+  firecrawl: {label: 'Firecrawl', syncSupported: true},
+  exa: {label: 'Exa', syncSupported: false, quotaSource: 'Exa 未接入额度同步'},
+};
 """
 
 
@@ -104,6 +109,44 @@ const button = {disabled: false, isConnected: true, closest: () => ({})};
   assert.match(calls.toasts.at(-1).message, /boom/);
   assert.equal(calls.refresh.length, 0);
   assert.equal(pendingMutations.size, 0);
+})();
+""")
+
+    def test_sync_key_usage_calls_endpoint_with_key_id_and_reports_result(self) -> None:
+        self.run_console(("syncKeyUsage",), r"""
+const button = {disabled: false, isConnected: true, closest: selector => selector === '.detail-drawer' ? {} : null};
+apiHandler = async () => ({result: {synced: 1, skipped: 0, errors: 0}});
+(async () => {
+  await syncKeyUsage('firecrawl', 9, button);
+  assert.deepEqual(calls.api, [{method: 'POST', path: '/api/usage/sync', body: {service: 'firecrawl', force: true, key_id: 9}}]);
+  assert.equal(calls.toasts.at(-1).type, 'success');
+  assert.match(calls.toasts.at(-1).message, /Key #9 额度同步完成（成功 1 · 跳过 0 · 错误 0）/);
+  assert.deepEqual(calls.keys, [['firecrawl', 9]]);
+  assert.equal(pendingMutations.size, 0);
+  apiHandler = async () => ({result: {supported: false, detail: '当前走上游 Gateway'}});
+  await syncKeyUsage('firecrawl', 9, button);
+  assert.equal(calls.toasts.at(-1).type, 'warn');
+  assert.equal(calls.toasts.at(-1).message, '当前走上游 Gateway');
+  apiHandler = async () => { throw new Error('boom'); };
+  await syncKeyUsage('firecrawl', 9, button);
+  assert.equal(calls.toasts.at(-1).type, 'error');
+  assert.match(calls.toasts.at(-1).message, /boom/);
+  assert.equal(pendingMutations.size, 0);
+})();
+""")
+
+    def test_sync_key_usage_skips_unsupported_service_and_pending_duplicate(self) -> None:
+        self.run_console(("syncKeyUsage",), r"""
+const button = {disabled: false, isConnected: true, closest: () => ({})};
+(async () => {
+  await syncKeyUsage('exa', 5, button);
+  assert.equal(calls.api.length, 0);
+  assert.equal(calls.toasts.at(-1).type, 'warn');
+  assert.equal(calls.toasts.at(-1).message, 'Exa 未接入额度同步');
+  pendingMutations.add('key-sync:9');
+  await syncKeyUsage('firecrawl', 9, button);
+  assert.equal(calls.api.length, 0, 'pending key sync blocks duplicate');
+  pendingMutations.delete('key-sync:9');
 })();
 """)
 

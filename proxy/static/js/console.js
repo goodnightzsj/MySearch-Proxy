@@ -7869,6 +7869,7 @@ function openKeyDetail(service, keyId) {
     actionsHtml: [
       renderDrawerActionGroup('维护动作', `
         ${renderDrawerNeighborNav('key', service, neighbors, 'openKeyDetail')}
+        ${SERVICE_META[service]?.syncSupported !== false ? `<button class="btn btn-soft" type="button" onclick="syncKeyUsage('${service}', ${key.id}, this)">同步此 Key 额度</button>` : ''}
         <button class="btn btn-soft" type="button" onclick="toggleKey('${service}', ${key.id}, ${availability.schedulable ? 0 : 1}, this)">${escapeHtml(availability.actionLabel)} Key</button>
         ${availability.restricted && availability.schedulable ? `<button class="btn btn-soft" type="button" onclick="toggleKey('${service}', ${key.id}, 1, this)">恢复端点</button>` : ''}
         <button class="btn btn-soft" type="button" onclick="copyCurrentViewLink()">复制链接</button>
@@ -8383,6 +8384,38 @@ async function updateKeyEmail(service, id, button) {
     if (refreshed && button?.isConnected && button.closest('.detail-drawer')) openKeyDetail(service, id);
   } catch (error) {
     showToast(`更新 Key 邮箱失败：${error.message}`, 'error');
+  } finally {
+    pendingMutations.delete(pendingKey);
+  }
+}
+
+async function syncKeyUsage(service, id, button) {
+  if (SERVICE_META[service]?.syncSupported === false) {
+    showToast(SERVICE_META[service].quotaSource, 'warn');
+    return;
+  }
+  const pendingKey = `key-sync:${id}`;
+  if (pendingMutations.has(pendingKey) || button?.disabled) return;
+  pendingMutations.add(pendingKey);
+  try {
+    const payload = await runWithBusyButton(button, {
+      busyLabel: '同步中...',
+      successLabel: '已同步',
+      errorLabel: '同步失败',
+    }, () => api('POST', '/api/usage/sync', { service, force: true, key_id: id }));
+    const summary = payload?.result || {};
+    if (summary.supported === false) {
+      showToast(summary.detail || '当前 Key 不支持额度同步', 'warn');
+    } else {
+      const synced = Number(summary.synced || 0);
+      const skipped = Number(summary.skipped || 0);
+      const errors = Number(summary.errors || 0);
+      showToast(`Key #${id} 额度同步完成（成功 ${synced} · 跳过 ${skipped} · 错误 ${errors}）`, errors ? 'warn' : 'success');
+    }
+    const refreshed = await refreshAfterMutation('Key 额度同步已完成', { force: true, scope: getRefreshScopeForService(service) });
+    if (refreshed && button?.isConnected && button.closest('.detail-drawer')) openKeyDetail(service, id);
+  } catch (error) {
+    showToast(`同步 Key 额度失败：${error.message}`, 'error');
   } finally {
     pendingMutations.delete(pendingKey);
   }
