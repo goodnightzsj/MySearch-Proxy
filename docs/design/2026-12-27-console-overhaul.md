@@ -3198,3 +3198,10 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   Provider / 时间 / 结果 / 关键字筛选；调用日志弹层已由 `refresh()` 在每次刷新后重载，不重复触发。
 - 测试：`test_console_auto_refresh` 新增诊断抽屉自动重载 / 非诊断抽屉不刷新 / 关闭抽屉不刷新断言（7 项）；
   资源版本 `console-redesign-157`。
+
+## 203. 第一百九十三轮（2026-12-31）：日志 Key 过滤 chip 与详情显示邮箱
+
+- 新增 `usageLogsKeyLabel(keyId)`：按当前服务范围从 `latestServices` / `latestSocial` 的 keys 中查找
+  `email`（无邮箱回退 `key_masked` / `#id`）；`renderUsageLogsScope` 的 Key chip 与日志详情行 API Key、
+  复制摘要 `key=` 字段改用该标签，未加载到 Key 时保持 `#id`。
+- 测试：`test_console_usage_logs` 新增邮箱标签用例并补 `latestSocial` stub（25 项）；资源版本 `console-redesign-158`。

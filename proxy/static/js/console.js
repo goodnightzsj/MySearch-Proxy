@@ -6083,6 +6083,25 @@ function usageLogsTokenLabel(tokenId) {
   return `#${tokenId}`;
 }
 
+function usageLogsKeyLabel(keyId) {
+  if (keyId === null || keyId === undefined) return '';
+  const service = usageLogsState.service;
+  const sources = [];
+  if (service && service !== 'all' && service !== 'social' && service !== 'mysearch') {
+    sources.push(latestServices?.[service]);
+  }
+  if (service === 'social') sources.push(latestSocial);
+  if (service === 'all') {
+    Object.keys(SERVICE_META || {}).forEach((name) => sources.push(latestServices?.[name]));
+    sources.push(latestSocial);
+  }
+  for (const payload of sources) {
+    const key = (payload?.keys || []).find((item) => Number(item.id) === Number(keyId));
+    if (key) return String(key.email || key.key_masked || `#${key.id}`);
+  }
+  return `#${keyId}`;
+}
+
 function renderUsageLogsScope() {
   const container = document.getElementById('usage-logs-scope');
   if (!container) return;
@@ -6091,7 +6110,7 @@ function renderUsageLogsScope() {
     chips.push(`<span class="usage-logs-scope-chip"><span class="mono">Token ${escapeHtml(usageLogsTokenLabel(usageLogsState.tokenId))}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除 Token 过滤" onclick="clearUsageLogsScope('token')">×</button></span>`);
   }
   if (usageLogsState.keyId !== null && usageLogsState.keyId !== undefined) {
-    chips.push(`<span class="usage-logs-scope-chip"><span class="mono">Key #${escapeHtml(usageLogsState.keyId)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除 Key 过滤" onclick="clearUsageLogsScope('key')">×</button></span>`);
+    chips.push(`<span class="usage-logs-scope-chip"><span class="mono">Key ${escapeHtml(usageLogsKeyLabel(usageLogsState.keyId))}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除 Key 过滤" onclick="clearUsageLogsScope('key')">×</button></span>`);
   }
   if (usageLogsState.endpoint) {
     chips.push(`<span class="usage-logs-scope-chip"><span class="mono">端点 ${escapeHtml(usageLogsState.endpoint)}</span><button type="button" class="usage-logs-scope-remove" aria-label="移除端点过滤" onclick="clearUsageLogsScope('endpoint')">×</button></span>`);
@@ -6531,8 +6550,9 @@ function renderUsageLogs(payload) {
     const reasonDetail = row.failure_reason ? escapeHtml(row.failure_reason) : '—';
     const keyIdValue = row.key_id === null || row.key_id === undefined ? null : Number(row.key_id);
     const hasKey = keyIdValue !== null && Number.isInteger(keyIdValue) && keyIdValue > 0;
+    const keyLabel = hasKey ? usageLogsKeyLabel(keyIdValue) : '';
     const keyDetail = hasKey
-      ? `<button type="button" class="usage-logs-cell-link" title="按此 API Key 筛选" onclick="drillUsageLogsScope('key', ${keyIdValue})">#${keyIdValue}</button>`
+      ? `<button type="button" class="usage-logs-cell-link" title="按此 API Key 筛选" onclick="drillUsageLogsScope('key', ${keyIdValue})">${escapeHtml(keyLabel)}</button>`
       : '—';
     const summaryParts = [
       `#${row.id}`,
@@ -6545,7 +6565,7 @@ function renderUsageLogs(payload) {
     if (row.upstream_status !== null && row.upstream_status !== undefined) summaryParts.push(`HTTP ${row.upstream_status}`);
     if (row.failure_reason) summaryParts.push(String(row.failure_reason));
     if (hasToken) summaryParts.push(`token=${row.token_name ? `${row.token_name}#${tokenIdValue}` : `#${tokenIdValue}`}`);
-    if (hasKey) summaryParts.push(`key=#${keyIdValue}`);
+    if (hasKey) summaryParts.push(`key=${keyLabel}`);
     const summaryText = summaryParts.join(' · ');
     const detailRow = `<tr class="usage-logs-detail-row" id="usage-log-detail-${rowId}" hidden>
       <td colspan="7">

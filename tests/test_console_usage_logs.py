@@ -34,6 +34,7 @@ let usageLogsPages = 1;
 let usageLogsGeneration = 0;
 let latestServices = {};
 let latestMySearch = {};
+let latestSocial = {};
 const SERVICE_META = {tavily: {}, firecrawl: {}, exa: {}};
 const fmtNum = value => Number(value ?? 0).toLocaleString('en-US');
 const escapeHtml = value => String(value ?? '')
@@ -110,6 +111,7 @@ FUNCTIONS = (
     "usageLogsDefaultService",
     "usageLogsServiceLabel",
     "usageLogsTokenLabel",
+    "usageLogsKeyLabel",
     "renderUsageLogsScope",
     "clearUsageLogsScope",
     "usageLogsQueryString",
@@ -313,6 +315,26 @@ drillUsageLogsScope('key', 0);
 drillUsageLogsScope('key', 'abc');
 assert.equal(usageLogsState.keyId, 11, 'invalid key ids are ignored');
 """, functions=FUNCTIONS + ("drillUsageLogsScope",))
+
+    def test_key_scope_and_detail_use_email_label_when_loaded(self) -> None:
+        self.run_console(r"""
+latestServices = {firecrawl: {keys: [{id: 214, email: 'ops@example.com', key_masked: 'fc-****'}]}};
+apiPayloads.push({hours: 168, total: 1, key_id: 214, page: 1, page_size: 50, pages: 1, service: 'firecrawl', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'firecrawl', keyId: 214 });
+await flush();
+const scope = elements['usage-logs-scope'].innerHTML;
+assert.ok(scope.includes('Key ops@example.com'), scope);
+assert.ok(!scope.includes('Key #214'), scope);
+
+elements['usage-logs-body'].innerHTML = '';
+apiPayloads.push({hours: 168, total: 1, page: 1, page_size: 50, pages: 1, service: 'firecrawl', result: 'all', q: '', sort: 'newest', rows: [
+  {id: 5, service: 'firecrawl', endpoint: '/firecrawl/v2/search', success: true, latency_ms: 120, created_at: '2026-12-28T01:00:00Z', failure_reason: '', upstream_status: 200, token_id: null, token_name: '', key_id: 214},
+]});
+await loadUsageLogs();
+const html = elements['usage-logs-body'].innerHTML;
+assert.ok(html.includes('drillUsageLogsScope(\'key\', 214)') && html.includes('>ops@example.com</button>'), html);
+assert.ok(html.includes('key=ops@example.com'), html);
+""")
 
     def test_jump_usage_logs_page_first_and_last(self) -> None:
         self.run_console(r"""
