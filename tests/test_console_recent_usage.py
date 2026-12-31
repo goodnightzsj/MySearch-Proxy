@@ -43,7 +43,7 @@ class ConsoleRecentUsageTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_renders_rows_with_status_latency_reason_and_token(self) -> None:
-        self.run_console(("formatUsageWindow", "renderRecentUsage"), r"""
+        self.run_console(("formatUsageWindow", "renderRecentUsage", "formatSuccessRate"), r"""
 renderRecentUsage('tavily', {hours: 168, rows: [
   {id: 2, service: 'tavily', endpoint: '/api/search', success: false, latency_ms: 880,
    created_at: '2026-12-22T00:22:14Z', failure_reason: 'upstream_error', upstream_status: 502,
@@ -125,7 +125,7 @@ assert.equal((escaped.match(/title="在调用日志中按此 Token 筛选"/g) ||
 """)
 
     def test_summary_strip_and_endpoint_chips(self) -> None:
-        self.run_console(("formatUsageWindow", "renderRecentUsage"), r"""
+        self.run_console(("formatUsageWindow", "renderRecentUsage", "formatSuccessRate"), r"""
 renderRecentUsage('tavily', {hours: 168,
   summary: {total: 263, success: 250, failed: 13, p50_ms: 420, p95_ms: 1850},
   top_endpoints: [{endpoint: '/api/search', count: 250}, {endpoint: '<b>x</b>', count: 3}],
@@ -136,6 +136,7 @@ const html = containers['recent-usage-tavily'].innerHTML;
 assert.ok(html.includes('近 7 天共 <b>263</b> 次'));
 assert.ok(html.includes('成功 <b>250</b>'));
 assert.ok(html.includes('失败 <b>13</b>'));
+assert.ok(html.includes('成功率 <b>95%</b>'));
 assert.ok(html.includes('p50 <b>420</b> ms'));
 assert.ok(html.includes('p95 <b>1,850</b> ms'));
 assert.ok(html.includes('class="recent-usage-summary"'));
@@ -165,7 +166,7 @@ assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-su
 """)
 
     def test_slow_rows_marked_above_p95(self) -> None:
-        self.run_console(("formatUsageWindow", "renderRecentUsage"), r"""
+        self.run_console(("formatUsageWindow", "renderRecentUsage", "formatSuccessRate"), r"""
 renderRecentUsage('tavily', {hours: 168,
   summary: {total: 10, success: 9, failed: 1, p50_ms: 200, p95_ms: 900},
   rows: [
@@ -191,7 +192,7 @@ assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-sl
 """)
 
     def test_empty_and_missing_states(self) -> None:
-        self.run_console(("formatUsageWindow", "renderRecentUsage"), r"""
+        self.run_console(("formatUsageWindow", "renderRecentUsage", "formatSuccessRate"), r"""
 renderRecentUsage('tavily', {hours: 24, rows: []});
 assert.ok(containers['recent-usage-tavily'].innerHTML.includes('近 1 天内没有本地 usage_logs 记录'));
 assert.ok(!containers['recent-usage-tavily'].innerHTML.includes('recent-usage-table'));

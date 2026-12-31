@@ -167,7 +167,7 @@ latestOverview = {
         self.run_console(
             SIGNAL_FUNCTIONS + (
                 "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "renderUsageBreakdown", "renderUsageMixCard", "refreshUsageMix", "formatTrendDate", "niceTrendMax",
-                "renderUsageFailures", "renderRecentUsage", "formatUsageWindow", "getWorkspaceSparkline", "renderOverviewSparkline",
+                "renderUsageFailures", "renderRecentUsage", "formatUsageWindow", "formatSuccessRate", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""
 const services = healthyServices();
@@ -275,7 +275,7 @@ latestOverview = {
         self.run_console(
             SIGNAL_FUNCTIONS + (
                 "renderSystemOverview", "renderTrendRangeButtons", "renderUsageTrend", "renderUsageHeatmap", "renderUsageBreakdown", "renderUsageMixCard", "refreshUsageMix", "formatTrendDate", "niceTrendMax", "formatUsageWindow",
-                "renderUsageFailures", "renderRecentUsage", "getWorkspaceSparkline", "renderOverviewSparkline",
+                "renderUsageFailures", "renderRecentUsage", "formatSuccessRate", "getWorkspaceSparkline", "renderOverviewSparkline",
             ),
             r"""
 renderSystemOverview(healthyServices(), healthySocial(), {token_count: 1, overview: {}});

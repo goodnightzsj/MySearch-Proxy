@@ -3056,6 +3056,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：新增 `tests/test_console_rate_sort.py`（ratio 边界、Token / Key 排序顺序与并列规则、工具栏标记与 title 断言）；
   资源版本 `console-redesign-144`。
 
+## 186. 生产 QA v98（2026-12-31 晚）
+
+- `raw/prod_qa_r115.py`（321 状态）在 r179 `570174e`（`console-redesign-144`）执行：在 v97 基础上新增 Provider 今日成功率卡片
+  （Firecrawl / Tavily）、诊断物理尝试按 Provider 分布（全部范围标签与 onclick）、Key 深链 `#/firecrawl/keys/<id>` 与
+  `/mysearch` Token 深链 `#/tokens/<id>`（打开 / 关闭 / 复制链接按钮）；首轮因 r175 打开 Key 详情会切换工作台，后续日志
+  深链关闭后回到 `#/firecrawl` 而非脚本旧假设 `#/overview`（8 条同类），在日志深链循环前重置到 `#/overview` 后复跑
+  321 状态 0 问题 0 pageerror。
+
 ## 187. 第一百八十轮（2026-12-31）：诊断复制摘要包含 Provider 分布
 
 - `diagnosticsSummaryText` 在物理尝试汇总行后追加 `物理尝试按 Provider：<label> <count>（失败 N）…`（仅当为全部 Provider 范围
@@ -3063,3 +3071,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   顺序沿用后端按次数倒序）。
 - 测试：`test_console_diagnostics` 的 `test_copy_diagnostics_summary_formats_counts_and_reasons` 增加 providers 断言与
   无 providers 时省略断言；资源版本 `console-redesign-145`。
+
+## 188. 第一百八十一轮（2026-12-31）：最近调用汇总条补充成功率
+
+- `renderRecentUsage`（总览 / Provider / Social / `/mysearch` 最近调用卡）：窗口汇总在「成功」「失败」后追加
+  `成功率 X%`（`formatSuccessRate(summary.success, summary.failed)`，无样本省略）。
+- `renderTokenRecentCalls`（Token / Key 抽屉「最近调用」）：在成功 / 失败后追加 `成功率 X%`（`formatSuccessRate(payload.success_count,
+  payload.failed_count)`，无样本省略）。
+- 测试：`test_console_recent_usage` 断言 `成功率 <b>95%</b>` 并把 `formatSuccessRate` 加入提取函数；
+  `test_console_token_recent` 断言 `成功率 <b>83%</b>` 并加入 `formatSuccessRate`；资源版本 `console-redesign-146`。

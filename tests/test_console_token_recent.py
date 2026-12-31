@@ -40,7 +40,7 @@ let tokenRecentGeneration = 0;
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 """
 
-FUNCTIONS = ("renderTokenRecentCalls", "loadTokenRecentCalls")
+FUNCTIONS = ("renderTokenRecentCalls", "loadTokenRecentCalls", "formatSuccessRate")
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -70,6 +70,7 @@ assert.ok(html.includes('token-recent-list'));
 assert.equal((html.match(/class="token-recent-summary"/g) || []).length, 1, 'summary line renders above the recent list');
 assert.ok(html.includes('近 7 天共 <b>12</b> 次'), 'summary carries 7-day total');
 assert.ok(html.includes('成功 <b>10</b>') && html.includes('失败 <b>2</b>'), 'summary carries success/failed counts');
+assert.ok(html.includes('成功率 <b>83%</b>'), 'summary carries success rate');
 assert.ok(html.includes('p50 <b>120</b> ms') && html.includes('p95 <b>880</b> ms'), 'summary carries percentiles');
 assert.ok(html.indexOf('token-recent-summary') < html.indexOf('token-recent-list'), 'summary appears before the row list');
 assert.equal((html.match(/class="token-recent-row"/g) || []).length, 3);

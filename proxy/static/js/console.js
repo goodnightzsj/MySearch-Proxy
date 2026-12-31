@@ -5981,6 +5981,8 @@ function renderRecentUsage(service, recent) {
     summaryParts.push(`<span>近 ${windowLabel}共 <b>${fmtNum(summary.total || 0)}</b> 次</span>`);
     summaryParts.push(`<span>成功 <b>${fmtNum(summary.success || 0)}</b></span>`);
     summaryParts.push(`<span>失败 <b>${fmtNum(summary.failed || 0)}</b></span>`);
+    const summaryRate = formatSuccessRate(summary.success, summary.failed);
+    if (summaryRate) summaryParts.push(`<span>成功率 <b>${summaryRate}</b></span>`);
     if (typeof summary.p50_ms === 'number' && Number.isFinite(summary.p50_ms)) {
       summaryParts.push(`<span>p50 <b>${fmtNum(summary.p50_ms)}</b> ms</span>`);
     }
@@ -7324,6 +7326,8 @@ function renderTokenRecentCalls(payload, tokenId, service = 'all', scope = 'toke
   if (typeof payload?.success_count === 'number' && Number.isFinite(payload.success_count)
     && typeof payload?.failed_count === 'number' && Number.isFinite(payload.failed_count)) {
     summaryParts.push(`成功 <b>${fmtNum(payload.success_count)}</b>`, `失败 <b>${fmtNum(payload.failed_count)}</b>`);
+    const rate = formatSuccessRate(payload.success_count, payload.failed_count);
+    if (rate) summaryParts.push(`成功率 <b>${rate}</b>`);
   }
   if (typeof payload?.p50_ms === 'number' && Number.isFinite(payload.p50_ms)) summaryParts.push(`p50 <b>${fmtNum(payload.p50_ms)}</b> ms`);
   if (typeof payload?.p95_ms === 'number' && Number.isFinite(payload.p95_ms)) summaryParts.push(`p95 <b>${fmtNum(payload.p95_ms)}</b> ms`);
