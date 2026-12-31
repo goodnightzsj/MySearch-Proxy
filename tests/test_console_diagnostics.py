@@ -569,8 +569,8 @@ const rich = {
 };
 assert.equal(diagnosticsSummaryText(rich), [
   '请求诊断 · tavily · 近 168 小时（UTC 自 2026-11-10 00:00:00）',
-  '逻辑请求：共 12 · 成功 9 · 失败 2 · 降级 1 · p50 400 ms · p95 2,400 ms',
-  '物理尝试：共 15 · 成功 12 · 失败 3 · p50 120 ms · p95 900 ms',
+  '逻辑请求：共 12 · 成功 9 · 失败 2 · 成功率 82% · 降级 1 · p50 400 ms · p95 2,400 ms',
+  '物理尝试：共 15 · 成功 12 · 失败 3 · 成功率 80% · p50 120 ms · p95 900 ms',
   '逻辑请求失败原因：timeout×2、rate_limited×1',
   '物理尝试失败原因：upstream_5xx×2、rate_limited×1',
 ].join('\n'));
@@ -581,9 +581,14 @@ const withProviders = {...rich, service: 'mysearch', physical_attempts: {...rich
   tavily: {count: 2, success_count: 1, failure_count: 1, degraded_count: 0, outcomes: {}},
   xai: {count: 1, success_count: 0, failure_count: 0, degraded_count: 1, outcomes: {}},
 }}};
-assert.equal(diagnosticsSummaryText(withProviders).split('\n')[3], '物理尝试按 Provider：tavily 2（失败 1）、social 1');
+assert.equal(diagnosticsSummaryText(withProviders).split('\n')[3], '物理尝试按 Provider：tavily 2（成功率 50% · 失败 1）、social 1');
 assert.ok(!diagnosticsSummaryText({...withProviders, service: 'tavily'}).includes('物理尝试按 Provider'), 'scoped provider omits breakdown line');
 assert.ok(!diagnosticsSummaryText(rich).includes('物理尝试按 Provider'), 'no provider line without breakdown');
+const withHealthyProvider = {...withProviders, physical_attempts: {...withProviders.physical_attempts, providers: {
+  firecrawl: {count: 3, success_count: 3, failure_count: 0, degraded_count: 0, outcomes: {}},
+  xai: {count: 1, success_count: 0, failure_count: 0, degraded_count: 1, outcomes: {}},
+}}};
+assert.equal(diagnosticsSummaryText(withHealthyProvider).split('\n')[3], '物理尝试按 Provider：firecrawl 3（成功率 100%）、social 1', 'healthy provider keeps rate, no failure suffix, zero-sample provider omits rate');
 
 const button = {};
 lastDiagnosticsPayload = rich;

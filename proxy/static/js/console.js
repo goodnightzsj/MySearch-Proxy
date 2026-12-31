@@ -1975,6 +1975,8 @@ function diagnosticsSummaryText(payload = {}) {
       `成功 ${fmtNum(summary.success_count || 0)}`,
       `失败 ${fmtNum(summary.failure_count || 0)}`,
     ];
+    const rate = formatSuccessRate(summary.success_count, summary.failure_count);
+    if (rate) pieces.push(`成功率 ${rate}`);
     if (Number(summary.degraded_count || 0) > 0) pieces.push(`降级 ${fmtNum(summary.degraded_count)}`);
     pieces.push(`p50 ${diagnosticDuration(summary.p50_ms)}`, `p95 ${diagnosticDuration(summary.p95_ms)}`);
     return pieces.join(' · ');
@@ -1993,8 +1995,12 @@ function diagnosticsSummaryText(payload = {}) {
   const allProviders = !payload.service || payload.service === 'mysearch';
   const providerParts = allProviders ? Object.entries(payload.physical_attempts?.providers || {}).map(([provider, data]) => {
     const normalized = provider === 'xai' ? 'social' : provider;
-    const failure = Number(data.failure_count || 0) > 0 ? `（失败 ${fmtNum(data.failure_count)}）` : '';
-    return `${getServiceDisplayLabel(normalized)} ${fmtNum(data.count)}${failure}`;
+    const details = [];
+    const rate = formatSuccessRate(data.success_count, data.failure_count);
+    if (rate) details.push(`成功率 ${rate}`);
+    if (Number(data.failure_count || 0) > 0) details.push(`失败 ${fmtNum(data.failure_count)}`);
+    const suffix = details.length ? `（${details.join(' · ')}）` : '';
+    return `${getServiceDisplayLabel(normalized)} ${fmtNum(data.count)}${suffix}`;
   }) : [];
   if (providerParts.length) lines.push(`物理尝试按 Provider：${providerParts.join('、')}`);
   const logicalReasons = reasonsText(payload.logical_requests?.failure_reasons);

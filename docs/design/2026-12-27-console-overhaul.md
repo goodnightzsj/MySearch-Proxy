@@ -3112,3 +3112,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `<名称或掩码> · MySearch`，运行 `openTokenDetail('mysearch', id)`），此前该页只能通过表格打开 Token 详情。
 - 测试：`test_console_command_palette` 更新 `/mysearch` 分支断言（保留工作台切换排除，断言 `token-mysearch-3`
   存在且运行后调用 `openTokenDetail('mysearch', 3)`）；资源版本 `console-redesign-150`。
+
+## 193. 第一百八十六轮（2026-12-31）：诊断复制摘要补充成功率
+
+- `diagnosticsSummaryText` 的逻辑请求 / 物理尝试汇总行在成功 / 失败后追加 `成功率 X%`（`formatSuccessRate(success_count,
+  failure_count)`，无样本省略）；「物理尝试按 Provider」每项改为 `Provider N（成功率 X% · 失败 M）`（无失败时省略失败数，
+  无样本时省略成功率）。
+- 测试：`test_console_diagnostics` 更新 3 处精确断言并新增健康 Provider 保留成功率 / 无失败后缀 / 零样本省略成功率断言；
+  资源版本 `console-redesign-151`。
