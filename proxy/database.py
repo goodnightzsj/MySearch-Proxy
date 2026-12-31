@@ -188,6 +188,14 @@ def init_db():
             value TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS admin_events (
+            id INTEGER PRIMARY KEY,
+            created_at TEXT NOT NULL,
+            action TEXT NOT NULL,
+            target TEXT NOT NULL DEFAULT '',
+            detail TEXT NOT NULL DEFAULT ''
+        );
+
         CREATE TABLE IF NOT EXISTS tool_requests (
             id INTEGER PRIMARY KEY,
             token_id INTEGER NOT NULL,
@@ -747,6 +755,40 @@ def toggle_keys_bulk(ids, active, service):
             )
         conn.commit()
         return cursor.rowcount
+    finally:
+        pass  # connection reused via thread-local
+
+
+def record_admin_event(action, target="", detail=""):
+    conn = get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO admin_events (created_at, action, target, detail) VALUES (?, ?, ?, ?)",
+            (
+                datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                str(action or "")[:80],
+                str(target or "")[:200],
+                str(detail or "")[:500],
+            ),
+        )
+        conn.commit()
+    finally:
+        pass  # connection reused via thread-local
+
+
+def get_admin_events(limit=50):
+    try:
+        limit = int(limit)
+    except (TypeError, ValueError):
+        limit = 50
+    limit = max(1, min(limit, 200))
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT id, created_at, action, target, detail FROM admin_events ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
     finally:
         pass  # connection reused via thread-local
 

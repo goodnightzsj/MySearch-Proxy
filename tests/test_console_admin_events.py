@@ -1,0 +1,128 @@
+"""操作记录抽屉前端行为测试。"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CONSOLE = REPO_ROOT / "proxy/static/js/console.js"
+SETTINGS_TEMPLATE = REPO_ROOT / "proxy/templates/components/_settings_modal.html"
+CSS = REPO_ROOT / "proxy/static/css/console.css"
+
+HARNESS = r"""
+const assert = require('node:assert/strict');
+const nodes = new Map();
+function node(id) {
+  if (!nodes.has(id)) nodes.set(id, {id, innerHTML: ''});
+  return nodes.get(id);
+}
+const document = { getElementById: id => node(id) };
+const escapeHtml = value => String(value ?? '')
+  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+const formatTime = value => `time:${value}`;
+let adminEventsGeneration = 0;
+let drawer = null;
+const openDetailDrawer = value => { drawer = value; };
+const calls = [];
+let apiHandler = async () => ({events: []});
+const api = async (method, path) => {
+  calls.push([method, path]);
+  return apiHandler(method, path);
+};
+"""
+
+FUNCTIONS = ("adminEventLabel", "adminEventTone", "renderAdminEvents", "loadAdminEvents", "openAdminEvents")
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
+class ConsoleAdminEventsTests(unittest.TestCase):
+    def run_console(self, scenario: str) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        functions = []
+        labels = re.search(r"const ADMIN_EVENT_LABELS = \{.*?\n\};", source, re.DOTALL)
+        self.assertIsNotNone(labels, "ADMIN_EVENT_LABELS")
+        functions.append(labels.group(0))
+        for name in FUNCTIONS:
+            match = re.search(rf"^(?:async )?function {re.escape(name)}\(", source, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            start = match.start()
+            end = start + re.search(r"^}$", source[start:], re.MULTILINE).end()
+            functions.append(source[start:end])
+        script = HARNESS + "\n".join(functions) + "\n(async () => {\n" + scenario + "\n})().catch(error => { console.error(error); process.exitCode = 1; });"
+        result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_labels_and_tones_cover_known_and_unknown_actions(self) -> None:
+        self.run_console(r"""
+assert.equal(adminEventLabel('token.rename'), '修改 Token 名称');
+assert.equal(adminEventLabel('custom.action'), 'custom.action');
+assert.equal(adminEventLabel(''), '未知操作');
+assert.equal(adminEventTone('key.delete'), 'danger');
+assert.equal(adminEventTone('system.password'), 'danger');
+assert.equal(adminEventTone('key.disable'), 'warn');
+assert.equal(adminEventTone('key.enable'), 'ok');
+assert.equal(adminEventTone('system.backup'), 'ok');
+assert.equal(adminEventTone('key.email'), 'neutral');
+""")
+
+    def test_render_admin_events_escapes_values_and_handles_empty(self) -> None:
+        self.run_console(r"""
+renderAdminEvents([]);
+assert.match(node('admin-events-list').innerHTML, /还没有管理操作记录/);
+renderAdminEvents([
+  {id: 2, created_at: '2027-01-01T00:00:00Z', action: 'key.bulk.delete', target: 'firecrawl', detail: 'count=3'},
+  {id: 1, created_at: '2026-12-31T23:00:00Z', action: 'token.rename', target: '<script>x</script>', detail: 'name <b>"A"</b>'},
+]);
+const html = node('admin-events-list').innerHTML;
+assert.ok(html.includes('批量删除 Key'), html);
+assert.ok(html.includes('修改 Token 名称'), html);
+assert.ok(html.includes('firecrawl'), html);
+assert.ok(html.includes('count=3'), html);
+assert.ok(html.includes('time:2027-01-01T00:00:00Z'), html);
+assert.ok(html.includes('&lt;script&gt;x&lt;/script&gt;'), html);
+assert.ok(html.includes('name &lt;b&gt;&quot;A&quot;&lt;/b&gt;'), html);
+assert.ok(!html.includes('<script>'), html);
+assert.ok(!html.includes('<b>'), html);
+""")
+
+    def test_open_admin_events_renders_drawer_and_loads_events(self) -> None:
+        self.run_console(r"""
+apiHandler = async () => ({events: [{id: 1, created_at: '2027-01-01T00:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'ops@example.com'}]});
+openAdminEvents();
+assert.equal(drawer.kind, 'admin-events');
+assert.equal(drawer.title, '操作记录');
+assert.ok(drawer.bodyHtml.includes('id="admin-events-list"'), drawer.bodyHtml);
+assert.ok(drawer.actionsHtml.includes('onclick="loadAdminEvents()"'), drawer.actionsHtml);
+await loadAdminEvents();
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50']);
+const html = node('admin-events-list').innerHTML;
+assert.ok(html.includes('修改 Key 邮箱'), html);
+assert.ok(html.includes('firecrawl#9'), html);
+assert.ok(html.includes('ops@example.com'), html);
+apiHandler = async () => { throw new Error('boom'); };
+await loadAdminEvents();
+assert.match(node('admin-events-list').innerHTML, /读取操作记录失败/);
+apiHandler = async () => { throw new Error('Unauthorized'); };
+await loadAdminEvents();
+assert.match(node('admin-events-list').innerHTML, /正在读取操作记录/, 'unauthorized leaves loading hint for logout redirect');
+""")
+
+    def test_markup_entries_present(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        self.assertIn("id: 'action-admin-events'", source)
+        self.assertIn("openAdminEvents()", source)
+        template = SETTINGS_TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn('onclick="openAdminEvents()"', template)
+        css = CSS.read_text(encoding="utf-8")
+        self.assertIn(".admin-events-list", css)
+        self.assertIn(".admin-event-row", css)
+
+
+if __name__ == "__main__":
+    unittest.main()

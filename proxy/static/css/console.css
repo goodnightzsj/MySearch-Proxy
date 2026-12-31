@@ -4868,6 +4868,26 @@ body.theme-dark .detail-drawer {
   margin-bottom: 10px;
 }
 
+.admin-events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.admin-event-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 0.8fr) minmax(0, 1.4fr);
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12px;
+}
+.admin-event-time { color: var(--muted); white-space: nowrap; }
+.admin-event-target,
+.admin-event-detail { overflow-wrap: anywhere; }
+.admin-event-detail { color: var(--text-soft); }
+
 .drawer-nav-position {
   align-self: center;
   font-size: 12px;
@@ -5493,6 +5513,9 @@ body.theme-dark .shortcut-help {
     overflow-x: auto;
     padding-right: 0;
   }
+
+  .admin-event-row { grid-template-columns: 1fr; }
+  .admin-event-time { white-space: normal; }
 }
 
 @media (max-width: 720px) {

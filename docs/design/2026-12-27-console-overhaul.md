@@ -3319,3 +3319,26 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   聚焦样式。
 - 测试：`tests/test_console_pool_glance.py` 补可点击标记与动作字符串断言、新增 `jumpToKeyTable` 筛选与滚动测试
   （共 3 项）；资源版本 `console-redesign-167`。
+
+## 215. QA v102（2027-01-01）：生产 321 状态复扫 r197–r202
+
+- `raw/prod_qa_r119.py`（v102，基于 v101 增加 r197–r202 只读断言）：资产版本 `console-redesign-167`，
+  新增 Key 每页条数默认 / 50 条切换、行选择框与批量操作条（选择不打开抽屉、清除隐藏）、按筛选全选 / 取消、
+  Key 概览卡点击筛选、Key 抽屉邮箱输入与上下导航、Token 抽屉名称输入与上下导航、Token 今日调用卡打开今日日志；
+  生产 321 状态 0 问题 0 pageerror。
+
+## 216. 第二百零三轮（2027-01-01）：管理操作记录（审计抽屉）
+
+- DB 新增 `admin_events` 表（`created_at / action / target / detail`）与 `record_admin_event` /
+  `get_admin_events(limit)`；`init_db` 建表，按 id 倒序返回，limit 夹取 1–200。
+- 服务端新增 `record_admin_event`（写库失败仅记 warning，不阻断管理动作）并在管理端点埋点：Token 创建 / 改名 /
+  删除 / MySearch 引导签发，Key 添加 / 导入 / 邮箱 / 启停 / 批量 / 删除，Tavily / Social 设置保存（只记字段名），
+  Social Key 恢复，额度同步，系统备份与管理密码修改；不记录密钥、Token 明文或设置值。
+- 新增 `GET /api/admin/events?limit=50`（管理员鉴权，非法 limit 返回 400）；前端新增操作记录抽屉
+  `openAdminEvents()` / `loadAdminEvents()` / `renderAdminEvents()` / `adminEventLabel` / `adminEventTone`
+  （动作中文标签、危险 / 成功 / 中性标签色、转义、空状态、错误提示、刷新按钮），命令面板新增「打开操作记录」，
+  设置弹窗「系统与数据」增加「操作记录」按钮；新增 `.admin-events-list` / `.admin-event-row` 样式。
+- 测试：新增 `tests/test_admin_events_endpoint.py`（5 项：鉴权、Token 生命周期顺序、Key 动作且不含明文 Key、
+  设置只记字段名不含密钥值、limit 校验与夹取）；新增 `tests/test_console_admin_events.py`（4 项：标签 / 色调、
+  渲染转义与空状态、抽屉打开 / 加载 / 错误、标记与样式）；`test_console_command_palette.py` 补操作记录命令；
+  资源版本 `console-redesign-168`。

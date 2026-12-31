@@ -418,6 +418,8 @@ ADMIN_SESSION_MAX_AGE=2592000
 - `GET /api/settings`
 - `GET /api/system`
   - 系统与数据概况（管理员鉴权）：`db`（`size_bytes` 与 `counts`: usage_logs / tool_requests / request_attempts / tokens / api_keys）、`backups`（`available`、`count`、`latest: {name, size_bytes, created_at}` 与 `items`：最近 5 个 `{name, size_bytes, created_at}`，取数据目录 `backups/` 下按 mtime 最新的 `.db`）、`runtime`（`python`、`platform`、`started_at`、`uptime_seconds`）；不返回文件路径、凭证与请求内容。
+- `GET /api/admin/events?limit=50`
+  - 最近管理操作记录（管理员鉴权）：`limit` 1–200（默认 50，非法整数返回 400，越界夹取）；返回 `{"events": [{id, created_at, action, target, detail}], "limit"}`，按 id 倒序。记录 Token 创建 / 改名 / 删除、Key 添加 / 导入 / 邮箱 / 启停 / 批量操作 / 删除、设置保存、Social Key 恢复、额度同步、备份与密码修改；只存动作、目标 ID 与摘要（设置仅记字段名），不含密钥或 Token 明文。控制台可通过命令面板「打开操作记录」或设置弹窗「系统与数据」→「操作记录」打开抽屉查看。
 - `POST /api/system/backup`
   - 立即在线备份（管理员鉴权，SQLite backup API）：写入数据目录 `backups/proxy-manual-<UTC YYYYmmdd-HHMMSS>.db`（同秒重名追加 `-2`、`-3`…），校验 `PRAGMA integrity_check` 失败则删除并返回 500；成功返回 `{"ok": true, "backup": {name, size_bytes, created_at}}`，不返回路径。
 - `PUT /api/settings/social`

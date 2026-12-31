@@ -503,6 +503,14 @@ function getCommandPaletteItems() {
     run: () => openRequestDiagnostics(),
   });
   items.push({
+    id: 'action-admin-events',
+    group: '动作',
+    label: '打开操作记录',
+    hint: '最近管理操作（Token / Key / 设置）',
+    keywords: 'audit events history 操作记录 审计 历史 记录',
+    run: () => openAdminEvents(),
+  });
+  items.push({
     id: 'action-usage-logs',
     group: '动作',
     label: '打开调用日志',
@@ -2202,6 +2210,90 @@ async function openRequestDiagnostics(options = {}) {
     actionsHtml: `<button id="diagnostics-copy-link" class="btn btn-soft" type="button" onclick="copyDiagnosticsLink()">复制链接</button><button id="diagnostics-copy-summary" class="btn btn-soft" type="button" onclick="copyDiagnosticsSummary(this)">复制摘要</button><button id="diagnostics-all-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsUsageLogs()">调用日志</button><button id="diagnostics-failed-logs" class="btn btn-soft" type="button" onclick="openDiagnosticsFailedLogs()">失败日志</button><button id="diagnostics-refresh" class="btn btn-soft" type="button" onclick="loadRequestDiagnostics(diagnosticsService)">刷新诊断</button>`,
   });
   await loadRequestDiagnostics(service);
+}
+
+const ADMIN_EVENT_LABELS = {
+  'key.add': '添加 Key',
+  'key.import': '批量导入 Key',
+  'key.delete': '删除 Key',
+  'key.enable': '启用 Key',
+  'key.disable': '禁用 Key',
+  'key.email': '修改 Key 邮箱',
+  'key.bulk.enable': '批量启用 Key',
+  'key.bulk.disable': '批量禁用 Key',
+  'key.bulk.delete': '批量删除 Key',
+  'token.create': '创建 Token',
+  'token.rename': '修改 Token 名称',
+  'token.delete': '删除 Token',
+  'token.bootstrap': '签发 MySearch Token',
+  'settings.tavily': '保存 Tavily 设置',
+  'settings.social': '保存 Social 设置',
+  'social.key.resume': '恢复 Social Key',
+  'system.backup': '创建备份',
+  'system.password': '修改管理密码',
+  'usage.sync': '同步额度',
+};
+
+function adminEventLabel(action) {
+  return ADMIN_EVENT_LABELS[action] || action || '未知操作';
+}
+
+function adminEventTone(action) {
+  const value = String(action || '');
+  if (value.includes('delete') || value.includes('password')) return 'danger';
+  if (value.includes('disable')) return 'warn';
+  if (value.includes('enable') || value.includes('create') || value.includes('backup') || value.includes('bootstrap')) return 'ok';
+  return 'neutral';
+}
+
+function renderAdminEvents(events) {
+  const container = document.getElementById('admin-events-list');
+  if (!container) return;
+  if (!Array.isArray(events) || !events.length) {
+    container.innerHTML = '<p class="hint">还没有管理操作记录。创建 Token、编辑 Key、保存设置或备份后会记录在这里。</p>';
+    return;
+  }
+  container.innerHTML = `<div class="admin-events-list">${events.map((event) => {
+    const action = String(event.action || '');
+    const tone = adminEventTone(action);
+    const tagClass = tone === 'danger' ? 'tag-off' : (tone === 'ok' ? 'tag-ok' : 'tag-neutral');
+    return `<div class="admin-event-row">
+      <time class="mono admin-event-time" datetime="${escapeHtml(event.created_at || '')}">${escapeHtml(formatTime(event.created_at))}</time>
+      <span class="tag ${tagClass}" title="${escapeHtml(action)}">${escapeHtml(adminEventLabel(action))}</span>
+      <span class="mono admin-event-target">${escapeHtml(event.target || '—')}</span>
+      <span class="admin-event-detail">${escapeHtml(event.detail || '—')}</span>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+async function loadAdminEvents() {
+  const container = document.getElementById('admin-events-list');
+  if (!container) return;
+  const generation = ++adminEventsGeneration;
+  container.innerHTML = '<p class="hint">正在读取操作记录…</p>';
+  try {
+    const payload = await api('GET', '/api/admin/events?limit=50');
+    if (generation !== adminEventsGeneration) return;
+    renderAdminEvents(payload?.events || []);
+  } catch (error) {
+    if (generation !== adminEventsGeneration || error.message === 'Unauthorized') return;
+    container.innerHTML = '<p class="hint danger">读取操作记录失败，请重试。</p>';
+  }
+}
+
+let adminEventsGeneration = 0;
+
+function openAdminEvents() {
+  openDetailDrawer({
+    kicker: 'Admin Events',
+    title: '操作记录',
+    subtitle: '最近 50 条管理操作（Token / Key / 设置 / 备份），只记录动作与目标，不含密钥或 Token 明文。',
+    kind: 'admin-events',
+    bodyHtml: '<div id="admin-events-list" aria-live="polite"><p class="hint">正在读取操作记录…</p></div>',
+    actionsHtml: '<button class="btn btn-soft" type="button" onclick="loadAdminEvents()">刷新</button>',
+  });
+  loadAdminEvents();
+  return true;
 }
 
 function socialAdminVersionLabel(version) {

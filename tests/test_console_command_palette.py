@@ -76,6 +76,7 @@ const setQuickstartTab = tab => { calls.push(['setQuickstartTab', tab]); };
 const openTokenDetail = (service, id) => { calls.push(['openTokenDetail', service, id]); };
 const openKeyDetail = (service, id) => { calls.push(['openKeyDetail', service, id]); };
 const openRequestDiagnostics = () => { calls.push(['openRequestDiagnostics']); };
+const openAdminEvents = () => { calls.push(['openAdminEvents']); };
 const openUsageLogs = options => { calls.push(['openUsageLogs', options]); };
 const openSettingsModal = tab => { calls.push(['openSettingsModal', tab]); };
 const openShortcutHelp = () => { calls.push(['openShortcutHelp']); };
@@ -150,7 +151,7 @@ const ids = items.map(item => item.id);
 for (const expected of [
   'workspace-overview', 'workspace-tavily', 'workspace-exa', 'workspace-firecrawl', 'workspace-social',
   'tab-tavily-overview', 'tab-tavily-tokens', 'tab-tavily-keys',
-  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-scroll-top', 'action-diagnostics', 'action-usage-logs', 'action-usage-logs-failed', 'action-usage-logs-failed-first', 'action-usage-logs-month-failed', 'action-settings', 'action-copy-link', 'action-mysearch',
+  'action-refresh', 'action-auto-refresh', 'action-trend-mode', 'action-mix-mode', 'action-theme', 'action-scroll-top', 'action-diagnostics', 'action-admin-events', 'action-usage-logs', 'action-usage-logs-failed', 'action-usage-logs-failed-first', 'action-usage-logs-month-failed', 'action-settings', 'action-copy-link', 'action-mysearch',
   'action-settings-tavily', 'action-settings-social', 'action-shortcuts',
   'token-tavily-1', 'token-tavily-2', 'token-mysearch-3',
   'key-tavily-11', 'key-tavily-12',
@@ -169,6 +170,9 @@ assert.ok(byId['key-tavily-11'].label.includes('ops@example.com') && byId['key-t
 assert.ok(byId['key-tavily-12'].label.includes('tvly-****wxyz'), 'email-less key falls back to masked key');
 assert.ok(byId['action-theme'].hint.includes('浅色模式'));
 
+calls.length = 0;
+byId['action-admin-events'].run();
+assert.deepEqual(calls, [['openAdminEvents']]);
 calls.length = 0;
 byId['workspace-firecrawl'].run();
 assert.deepEqual(calls, [['setActiveService', 'firecrawl']]);

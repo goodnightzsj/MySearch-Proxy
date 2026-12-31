@@ -1,0 +1,120 @@
+"""管理操作记录端点：GET /api/admin/events 与各管理动作的记录。"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROXY_ROOT = ROOT / "proxy"
+if str(PROXY_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROXY_ROOT))
+
+
+spec = importlib.util.spec_from_file_location("admin_events_test_server", PROXY_ROOT / "server.py")
+server = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(server)
+
+HEADERS = {"X-Admin-Password": "admin-test"}
+
+
+class AdminEventsEndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.directory.name) / "proxy.db"
+        self.env = patch.dict(os.environ, {"MYSEARCH_PROXY_DB_PATH": str(self.db_path)})
+        self.env.start()
+        server.db.close_conn()
+        server.db.init_db()
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app), base_url="http://test")
+        self.password = patch.object(server, "get_admin_password", return_value="admin-test")
+        self.password.start()
+
+    async def asyncTearDown(self):
+        self.password.stop()
+        await self.client.aclose()
+        server.db.close_conn()
+        self.env.stop()
+        self.directory.cleanup()
+
+    async def test_requires_admin(self) -> None:
+        response = await self.client.get("/api/admin/events")
+        self.assertEqual(response.status_code, 401)
+
+    async def test_token_lifecycle_is_recorded_newest_first(self) -> None:
+        created = await self.client.post("/api/tokens", json={"service": "tavily", "name": "Team A"}, headers=HEADERS)
+        token_id = created.json()["token"]["id"]
+        await self.client.patch(f"/api/tokens/{token_id}", json={"name": "Team B"}, headers=HEADERS)
+        await self.client.delete(f"/api/tokens/{token_id}", headers=HEADERS)
+        response = await self.client.get("/api/admin/events", headers=HEADERS)
+        self.assertEqual(response.status_code, 200)
+        events = response.json()["events"]
+        self.assertEqual([event["action"] for event in events[:3]], ["token.delete", "token.rename", "token.create"])
+        self.assertEqual(events[1]["target"], f"tavily#{token_id}")
+        self.assertEqual(events[1]["detail"], "Team B")
+        self.assertEqual(events[2]["detail"], "Team A")
+        self.assertRegex(events[0]["created_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+    async def test_key_actions_are_recorded_without_raw_key(self) -> None:
+        raw_key = "fc-audit-secret-key-1234567890"
+        added = await self.client.post("/api/keys", json={"service": "firecrawl", "key": raw_key}, headers=HEADERS)
+        key_id = added.json()["id"]
+        await self.client.patch(
+            f"/api/keys/{key_id}", json={"email": "ops@example.com"}, headers=HEADERS
+        )
+        await self.client.put(f"/api/keys/{key_id}/toggle", json={"active": 0}, headers=HEADERS)
+        await self.client.post(
+            "/api/keys/bulk",
+            json={"service": "firecrawl", "action": "enable", "ids": [key_id]},
+            headers=HEADERS,
+        )
+        response = await self.client.get("/api/admin/events", headers=HEADERS)
+        events = response.json()["events"]
+        self.assertEqual(
+            [event["action"] for event in events[:4]],
+            ["key.bulk.enable", "key.disable", "key.email", "key.add"],
+        )
+        self.assertEqual(events[2]["detail"], "ops@example.com")
+        self.assertEqual(events[0]["target"], "firecrawl")
+        self.assertEqual(events[0]["detail"], "count=1")
+        self.assertNotIn(raw_key, response.text, "raw API key must never be stored in audit events")
+
+    async def test_settings_event_records_field_names_not_secret_values(self) -> None:
+        secret_value = "tvly-super-secret-value-123"
+        response = await self.client.put(
+            "/api/settings/tavily",
+            json={"mode": "auto", "upstream_api_key": secret_value},
+            headers=HEADERS,
+        )
+        self.assertEqual(response.status_code, 200)
+        events = (await self.client.get("/api/admin/events", headers=HEADERS)).json()["events"]
+        self.assertEqual(events[0]["action"], "settings.tavily")
+        self.assertIn("mode", events[0]["detail"])
+        self.assertIn("upstream_api_key", events[0]["detail"])
+        self.assertNotIn(secret_value, events[0]["detail"])
+
+    async def test_limit_validation_and_clamp(self) -> None:
+        for index in range(3):
+            server.db.record_admin_event("test.event", f"t{index}", f"d{index}")
+        bad = await self.client.get("/api/admin/events?limit=abc", headers=HEADERS)
+        self.assertEqual(bad.status_code, 400)
+        one = await self.client.get("/api/admin/events?limit=1", headers=HEADERS)
+        self.assertEqual(one.status_code, 200)
+        self.assertEqual(one.json()["limit"], 1)
+        self.assertEqual(len(one.json()["events"]), 1)
+        low = await self.client.get("/api/admin/events?limit=0", headers=HEADERS)
+        self.assertEqual(low.json()["limit"], 1)
+        high = await self.client.get("/api/admin/events?limit=999", headers=HEADERS)
+        self.assertEqual(high.json()["limit"], 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

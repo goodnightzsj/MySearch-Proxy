@@ -763,6 +763,13 @@ def reset_stats_cache():
     stats_payload_cache.clear()
 
 
+def record_admin_event(action, target="", detail=""):
+    try:
+        db.record_admin_event(action, target, detail)
+    except Exception as exc:  # 审计记录失败不应阻断管理操作
+        logger.warning("record_admin_event failed: action=%s error=%s", action, exc)
+
+
 # ═══ Auth helpers ═══
 
 def verify_admin(request: Request):
@@ -3034,6 +3041,18 @@ async def system_info(_=Depends(verify_admin)):
     return await asyncio.to_thread(build_system_payload)
 
 
+@app.get("/api/admin/events")
+async def list_admin_events(request: Request, _=Depends(verify_admin)):
+    """最近管理操作记录（管理员鉴权）；只含动作、目标与摘要，不含密钥 / Token 明文。"""
+    raw_limit = request.query_params.get("limit", "50")
+    try:
+        limit = int(raw_limit)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="limit must be an integer")
+    limit = max(1, min(limit, 200))
+    return {"events": db.get_admin_events(limit=limit), "limit": limit}
+
+
 @app.post("/api/system/backup")
 async def system_backup(_=Depends(verify_admin)):
     """立即创建一份 SQLite 在线备份到 backups/proxy-manual-*.db；返回备份条目（不含路径）。"""
@@ -3041,6 +3060,7 @@ async def system_backup(_=Depends(verify_admin)):
         entry = await asyncio.to_thread(db.create_db_backup)
     except (OSError, sqlite3.Error) as exc:
         raise HTTPException(status_code=500, detail="创建备份失败") from exc
+    record_admin_event("system.backup", entry.get("name", ""), f"size={entry.get('size_bytes', 0)}")
     return {"ok": True, "backup": entry}
 
 
@@ -3187,6 +3207,7 @@ async def update_tavily_settings(request: Request, _=Depends(verify_admin)):
             db.set_setting("tavily_upstream_admin_cookie", value)
 
     reset_stats_cache()
+    record_admin_event("settings.tavily", "tavily", "fields=" + ",".join(sorted(str(key) for key in body.keys())))
     return {
         "ok": True,
         **(await build_settings_payload()),
@@ -3304,6 +3325,7 @@ async def update_social_settings(request: Request, _=Depends(verify_admin)):
     )
     reset_social_gateway_cache(clear_key_schedule=clear_social_key_schedule)
     reset_stats_cache()
+    record_admin_event("settings.social", "social", "fields=" + ",".join(sorted(str(key) for key in body.keys())))
     return {
         "ok": True,
         **(await build_settings_payload()),
@@ -3317,6 +3339,7 @@ async def resume_social_upstream_key(key_id: str, _=Depends(verify_admin)):
     if resumed is None:
         raise HTTPException(status_code=404, detail="Social upstream key not found")
     reset_stats_cache()
+    record_admin_event("social.key.resume", "social", f"key_id={key_id}")
     return {
         "ok": True,
         "resumed": resumed,
@@ -3343,6 +3366,7 @@ async def sync_usage(request: Request, _=Depends(verify_admin)):
     key_id = body.get("key_id")
     result = await sync_usage_cache(force=force, key_id=key_id, service=service)
     reset_stats_cache()
+    record_admin_event("usage.sync", service, f"force={int(bool(force))} key_id={key_id or ''}")
     keys = [dict(key) for key in db.get_all_keys(service)]
     return {
         "ok": True,
@@ -3392,6 +3416,11 @@ async def add_keys(request: Request, _=Depends(verify_key_upload)):
             pool.invalidate(service)
             pool.reload(service)
         reset_stats_cache()
+        record_admin_event(
+            "key.import",
+            service,
+            f"inserted={result['inserted']} reactivated={result['reactivated']} duplicates={result['duplicates']} disabled={result['disabled']} invalid={result['invalid']}",
+        )
         return {"ok": True, "service": service, **result}
     if "key" in body:
         try:
@@ -3407,6 +3436,7 @@ async def add_keys(request: Request, _=Depends(verify_key_upload)):
             pool.invalidate(service)
             pool.reload(service)
         reset_stats_cache()
+        record_admin_event("key.add", f"{service}#{result['id']}", f"status={result['status']}")
         return {
             "ok": True,
             "service": service,
@@ -3455,6 +3485,7 @@ async def bulk_keys(request: Request, _=Depends(verify_admin)):
     finally:
         pool.reload(service)
     reset_stats_cache()
+    record_admin_event(f"key.bulk.{action}", service, f"count={changed}")
     return {
         "ok": True,
         "service": service,
@@ -3473,6 +3504,7 @@ async def remove_key(key_id: int, _=Depends(verify_admin)):
     db.delete_key(key_id)
     pool.reload(key_row["service"])
     reset_stats_cache()
+    record_admin_event("key.delete", f"{key_row['service']}#{key_id}")
     return {"ok": True}
 
 
@@ -3499,6 +3531,7 @@ async def toggle_key(key_id: int, request: Request, _=Depends(verify_admin)):
     db.toggle_key(key_id, active)
     pool.reload(key_row["service"])
     reset_stats_cache()
+    record_admin_event("key.enable" if active else "key.disable", f"{key_row['service']}#{key_id}")
     return {"ok": True}
 
 
@@ -3520,6 +3553,7 @@ async def update_key_metadata(key_id: int, request: Request, _=Depends(verify_ad
         raise HTTPException(status_code=404, detail="Key not found")
     updated = db.update_key_email(key_id, email)
     reset_stats_cache()
+    record_admin_event("key.email", f"{key_row['service']}#{key_id}", email)
     return {"key": mask_key_rows([dict(updated)])[0]}
 
 
@@ -3549,6 +3583,8 @@ async def bootstrap_mysearch_token(request: Request, _=Depends(verify_mysearch_b
     except Exception:
         body = {}
     token, created = issue_mysearch_bootstrap_token(body.get("name", ""))
+    if created:
+        record_admin_event("token.bootstrap", f"{token['service']}#{token['id']}", token.get("name") or "")
     return {
         "ok": True,
         "created": created,
@@ -3569,6 +3605,7 @@ async def create_token(request: Request, _=Depends(verify_admin)):
     service = get_token_service(body.get("service"), default="tavily")
     token = db.create_token(body.get("name", ""), service=service)
     reset_stats_cache()
+    record_admin_event("token.create", f"{service}#{token['id']}", token["name"] or "")
     return {"token": dict(token)}
 
 
@@ -3590,6 +3627,7 @@ async def update_token_metadata(token_id: int, request: Request, _=Depends(verif
         raise HTTPException(status_code=404, detail="Token not found")
     updated = db.update_token_name(token_id, name)
     reset_stats_cache()
+    record_admin_event("token.rename", f"{token_row['service']}#{token_id}", name)
     return {"token": dict(updated)}
 
 
@@ -3600,6 +3638,7 @@ async def remove_token(token_id: int, _=Depends(verify_admin)):
         raise HTTPException(status_code=404, detail="Token not found")
     db.delete_token(token_id)
     reset_stats_cache()
+    record_admin_event("token.delete", f"{token_row['service']}#{token_id}")
     return {"ok": True}
 
 
@@ -3615,6 +3654,7 @@ async def change_password(request: Request, _=Depends(verify_admin)):
     if not new_pwd or len(new_pwd) < 4:
         raise HTTPException(status_code=400, detail="Password too short (min 4)")
     db.set_setting("admin_password", new_pwd)
+    record_admin_event("system.password", "", "updated")
     response = JSONResponse({"ok": True})
     apply_admin_session_cookie(response, request, new_pwd)
     return response
