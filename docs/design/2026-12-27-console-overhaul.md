@@ -3225,3 +3225,24 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - `renderOverview`：Exa 的「Key 池状态」「Token 池状态」卡改为 `stat-box-action`（`setWorkspaceTab('exa', 'keys' / 'tokens')`）；
   Tavily upstream 的「本地回退 Key」卡改为跳转 `tavily` keys；默认分支「Key 池状态」卡改为跳转当前服务 keys。
 - 测试：`test_console_provider_overview` 更新动作卡计数并新增跳转断言（1 项）；资源版本 `console-redesign-161`。
+
+## 207. QA v101（2026-12-31）：生产 321 状态
+
+- `raw/prod_qa_r118.py` 在 r196 `2e95039`（`console-redesign-161`）执行：321 状态 0 问题 0 pageerror。
+  在 v100 基础上新增：调用日志「刷新」按钮（`usage-logs-refresh-missing`）、Key 邮箱搜索
+  （`logs-key-email-search`）、调用构成第 4 维度「按 Key」（`usage-breakdown-key-mode`）、总览快速跳转条
+  （`overview-quick-nav`）、Key 过滤 chip 支持邮箱显示（首轮旧断言 `Key #id` 4 条，改为接受 `Key #id` 或邮箱后复跑 0 问题）。
+
+## 208. 窗口总结（2026-12-31 晚，r190–r196）
+
+- 窗口 21:13–23:45（Asia/Shanghai），7 轮功能（r190–r196）全部 commit + push + CI 成功 + 部署 122：
+  r190 `4f1537f` 调用构成按 Key 维度（DB `get_key_breakdown` + `/api/overview` / `/api/usage/mix` `breakdown_keys`
+  + 前端第 4 维度 + 命令面板循环）；r191 `12d99c8` 日志弹层底栏刷新按钮；r192 `7b153eb` 自动刷新重载打开的
+  请求诊断抽屉；r193 `20bb870` 日志 Key 过滤 chip / 详情 / 复制摘要显示 Key 邮箱；r194 `de312dd` 日志 q 支持
+  Key 邮箱；r195 `d6c256b` 总览快速跳转条；r196 `2e95039` 工作台 Key / Token 池状态卡跳转对应分区。
+- QA：v101（r196，asset 161）321 状态 0 问题 0 pageerror。
+- 生产终态：revision `2e95039`（`console-redesign-161`，restarts=0，`/health` 200 / MCP 406 / DB integrity ok）；
+  备份 `backups/proxy-before-2e95039-20261231-231747.db`；rollback 已删除；stop 停滞 r191 ~11m、r193 ~10m43s，未 kill。
+- 测试：控制台测试 182 项；DB breakdown 25 项；overview/mix endpoint 5 项；logs/export 41 项；本地全量 unittest 1706 项
+  （2 项 `test_mcp_maintenance_limits` 为本地 venv `mcp 1.26.0` 既有 env 错误，CI 用 `mcp[cli]==1.30.0` 通过）；
+  每轮 CI Verify + 三镜像成功。
