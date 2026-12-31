@@ -3007,3 +3007,20 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   在「本月代理调用」后新增「今日成功率」卡片（值 `todayRate || '暂无'`，提示 `成功 X / 失败 Y`），与 Exa 既有卡片对齐。
 - 测试：`test_console_provider_overview` 断言 Firecrawl 50% / Tavily upstream 100% / 空样本「暂无」、下钻目标与
   `stat-box-action` 计数（3）；资源版本 `console-redesign-140`。
+
+## 182. 第一百七十五轮（2026-12-31）：Token / Key 详情抽屉深链
+
+- 工作台 hash 支持资源段：`#/<service>/tokens/<id>` 与 `#/<service>/keys/<id>`（仅 tokens / keys 分区且 id 为正整数）；
+  `parseWorkspaceHash` 在命中时附加 `detail: {kind, id}`，`buildWorkspaceHash(service, tab, detail)` 生成资源 hash；
+  `syncWorkspaceHash` 在当前 hash 为同工作台同分区资源深链时保留资源段，避免切页签时丢失。
+- `openDetailDrawer` 接收 `kind` 与 `resourceId` 并写入 `dataset`；`closeDetailDrawer(options)` 关闭 token / key 抽屉时
+  调用 `clearResourceHash()` 将资源 hash 替换回分区 hash（`preserveHash` 用于浏览器导航场景）；`clearResourceHash`
+  在普通分区 hash 下不动作。
+- `openTokenDetail` / `openKeyDetail`：打开前 `ensureResourceWorkspace(service, tab)`（控制台工作台内切换工作台 / 分区，
+  非控制台或 mysearch 不切换），打开后 `syncResourceHash(service, kind, id)`（当前为资源深链时 replace，否则 push）；
+  找不到资源时提示并清除资源 hash。
+- `applyHash`：从资源深链回退到普通分区 hash 时关闭 token / key 抽屉（`preserveHash`）；进入资源深链时调用
+  `openWorkspaceDetail(kind, service, id)`；`applyInitialLogsHash` 在登录 / 刷新后支持打开工作台资源深链。
+- 测试：`test_console_hash_routing` 新增 `parseWorkspaceHash` / `buildWorkspaceHash` 资源断言、
+  `test_workspace_detail_hash_opens_and_closes_drawer`、`test_resource_hash_sync_and_clear`；token / key 既有测试 harness
+  补充 `ensureResourceWorkspace` / `syncResourceHash` / `clearResourceHash` 桩；资源版本 `console-redesign-141`。

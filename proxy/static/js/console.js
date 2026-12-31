@@ -869,15 +869,22 @@ function parseWorkspaceHash(hash) {
   if (!WORKSPACE_META[service]) return null;
   const allowed = getWorkspaceTabNames(service);
   const tab = allowed.includes(parts[1]) ? parts[1] : 'overview';
-  return { service, tab };
+  const result = { service, tab };
+  if ((tab === 'tokens' || tab === 'keys') && /^[1-9]\d*$/.test(parts[2] || '')) {
+    result.detail = { kind: tab === 'tokens' ? 'token' : 'key', id: Number(parts[2]) };
+  }
+  return result;
 }
 
-function buildWorkspaceHash(service, tab) {
+function buildWorkspaceHash(service, tab, detail = null) {
   if (!WORKSPACE_META[service]) return '';
   if (service === 'overview') return '#/overview';
   const allowed = getWorkspaceTabNames(service);
   const safeTab = allowed.includes(tab) ? tab : 'overview';
-  return safeTab === 'overview' ? `#/${service}` : `#/${service}/${safeTab}`;
+  const base = safeTab === 'overview' ? `#/${service}` : `#/${service}/${safeTab}`;
+  const id = detail ? Number(detail.id) : NaN;
+  if ((safeTab === 'tokens' || safeTab === 'keys') && Number.isInteger(id) && id > 0) return `${base}/${id}`;
+  return base;
 }
 
 function getActiveWorkspaceTab(service) {
@@ -888,7 +895,10 @@ function getActiveWorkspaceTab(service) {
 
 function syncWorkspaceHash(service = activeService, options = {}) {
   if (PAGE_KIND !== 'console') return;
-  const nextHash = buildWorkspaceHash(service, getActiveWorkspaceTab(service));
+  const tab = getActiveWorkspaceTab(service);
+  const current = typeof window !== 'undefined' && window.location ? parseWorkspaceHash(window.location.hash) : null;
+  const detail = current?.detail && current.service === service && current.tab === tab ? current.detail : null;
+  const nextHash = buildWorkspaceHash(service, tab, detail);
   if (!nextHash || window.location.hash === nextHash) return;
   if (options.push && typeof window.history?.pushState === 'function') {
     window.history.pushState(null, '', nextHash);
@@ -1105,8 +1115,21 @@ function applyHash(hash) {
   }
   if (isShellVisible('usage-logs')) closeUsageLogs();
   const detailShell = document.getElementById('detail-drawer');
-  if (isShellVisible('detail-drawer') && detailShell?.dataset?.kind === 'diagnostics') closeDetailDrawer();
-  return applyWorkspaceHash(hash);
+  const workspaceParsed = PAGE_KIND === 'console' ? parseWorkspaceHash(hash) : null;
+  if (isShellVisible('detail-drawer')) {
+    const kind = detailShell?.dataset?.kind;
+    if (kind === 'diagnostics') closeDetailDrawer({ preserveHash: true });
+    else if (kind === 'token' || kind === 'key') {
+      const sameResource = workspaceParsed?.detail && workspaceParsed.detail.kind === kind
+        && Number(workspaceParsed.detail.id) === Number(detailShell?.dataset?.resourceId);
+      if (!sameResource) closeDetailDrawer({ preserveHash: true });
+    }
+  }
+  const applied = applyWorkspaceHash(hash);
+  if (workspaceParsed?.detail) {
+    openWorkspaceDetail(workspaceParsed.detail.kind, workspaceParsed.service, workspaceParsed.detail.id);
+  }
+  return applied;
 }
 
 function applyInitialLogsHash() {
@@ -1117,9 +1140,18 @@ function applyInitialLogsHash() {
     return true;
   }
   const options = parseLogsHash(window.location.hash);
-  if (!options) return false;
-  openLogsFromHash(options);
-  return true;
+  if (options) {
+    openLogsFromHash(options);
+    return true;
+  }
+  if (PAGE_KIND === 'console') {
+    const parsed = parseWorkspaceHash(window.location.hash);
+    if (parsed?.detail) {
+      openWorkspaceDetail(parsed.detail.kind, parsed.service, parsed.detail.id);
+      return true;
+    }
+  }
+  return false;
 }
 
 function applyWorkspaceHash(hash) {
@@ -1563,6 +1595,7 @@ function openDetailDrawer({
   bodyHtml = '',
   actionsHtml = '',
   kind = '',
+  resourceId = '',
 } = {}) {
   const shell = document.getElementById('detail-drawer');
   if (!shell) return;
@@ -1570,6 +1603,7 @@ function openDetailDrawer({
   rememberOverlayFocus('detail-drawer');
   shell.dataset.tone = tone;
   shell.dataset.kind = kind;
+  shell.dataset.resourceId = resourceId ? String(resourceId) : '';
   document.getElementById('detail-drawer-kicker').textContent = kicker;
   document.getElementById('detail-drawer-title').textContent = title;
   document.getElementById('detail-drawer-subtitle').textContent = subtitle;
@@ -1589,19 +1623,61 @@ function openDetailDrawer({
   }
 }
 
-function closeDetailDrawer() {
+function closeDetailDrawer(options = {}) {
   const shell = document.getElementById('detail-drawer');
   if (!shell) return;
   const wasDiagnostics = shell.dataset.kind === 'diagnostics';
+  const wasResource = shell.dataset.kind === 'token' || shell.dataset.kind === 'key';
   diagnosticsLoadGeneration += 1;
   shell.classList.add('hidden');
   shell.dataset.kind = '';
+  shell.dataset.resourceId = '';
   document.getElementById('detail-drawer-summary').innerHTML = '';
   document.getElementById('detail-drawer-body').innerHTML = '';
   document.getElementById('detail-drawer-actions').innerHTML = '';
   syncOverlayState();
   restoreOverlayFocus('detail-drawer');
   if (wasDiagnostics) clearDiagnosticsHash();
+  else if (wasResource && !options.preserveHash) clearResourceHash();
+}
+
+function ensureResourceWorkspace(service, tab) {
+  if (PAGE_KIND !== 'console' || !WORKSPACE_META[service] || service === 'overview') return;
+  if (activeService !== service) setActiveService(service);
+  if (getActiveWorkspaceTab(service) !== tab) setWorkspaceTab(service, tab);
+}
+
+function syncResourceHash(service, kind, id) {
+  if (PAGE_KIND !== 'console' || !WORKSPACE_META[service] || service === 'overview') return;
+  if (typeof window === 'undefined' || typeof window.history?.pushState !== 'function') return;
+  const tab = kind === 'token' ? 'tokens' : 'keys';
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  const nextHash = buildWorkspaceHash(service, tab, { id: numericId });
+  if (!nextHash || window.location?.hash === nextHash) return;
+  const parsed = parseWorkspaceHash(window.location?.hash);
+  if (parsed?.detail) {
+    window.history.replaceState(null, '', nextHash);
+  } else {
+    window.history.pushState(null, '', nextHash);
+  }
+}
+
+function clearResourceHash() {
+  if (PAGE_KIND !== 'console' || typeof window === 'undefined' || !window.location) return;
+  const parsed = parseWorkspaceHash(window.location.hash);
+  if (!parsed?.detail) return;
+  const nextHash = buildWorkspaceHash(parsed.service, parsed.tab);
+  if (!nextHash) return;
+  if (typeof window.history?.replaceState === 'function' && window.location.hash !== nextHash) {
+    window.history.replaceState(null, '', nextHash);
+  }
+}
+
+function openWorkspaceDetail(kind, service, id) {
+  if (kind === 'token') return openTokenDetail(service, id);
+  if (kind === 'key') return openKeyDetail(service, id);
+  return false;
 }
 
 function summaryCard(label, value, hint = '', options = {}) {
@@ -7085,13 +7161,17 @@ function openTokenDetail(service, tokenId) {
   const token = (payload?.tokens || []).find((item) => Number(item.id) === Number(tokenId));
   if (!token) {
     showToast('没有找到这个 token 的最新数据。', 'warn');
-    return;
+    clearResourceHash();
+    return false;
   }
   const stats = token.stats || {};
   const todayRate = formatSuccessRate(stats.today_success, stats.today_failed);
   const monthRate = formatSuccessRate(stats.month_success, stats.month_failed);
   const label = getServiceDisplayLabel(service);
+  ensureResourceWorkspace(service, 'tokens');
   openDetailDrawer({
+    kind: 'token',
+    resourceId: token.id,
     kicker: `${label} Token`,
     title: token.name || `${label} Token #${token.id}`,
     subtitle: `ID ${fmtNum(token.id)} · 给客户端分发的统一访问凭证`,
@@ -7130,7 +7210,9 @@ function openTokenDetail(service, tokenId) {
       `, 'danger'),
     ].join(''),
   });
+  syncResourceHash(service, 'token', token.id);
   loadTokenRecentCalls(token.id, service);
+  return true;
 }
 
 let tokenRecentGeneration = 0;
@@ -7206,13 +7288,17 @@ function openKeyDetail(service, keyId) {
   const key = (payload?.keys || []).find((item) => Number(item.id) === Number(keyId));
   if (!key) {
     showToast('没有找到这个 Key 的最新数据。', 'warn');
-    return;
+    clearResourceHash();
+    return false;
   }
   const availability = getKeyAvailability(key);
   const disabledDetail = formatDisabledDetail(key);
   const keyRate = formatSuccessRate(key.total_used, key.total_failed);
   const label = getServiceDisplayLabel(service);
+  ensureResourceWorkspace(service, 'keys');
   openDetailDrawer({
+    kind: 'key',
+    resourceId: key.id,
     kicker: `${label} Key`,
     title: `${label} Key #${key.id}`,
     subtitle: `${key.key_masked || maskToken(key.key)} · ${availability.label}`,
@@ -7251,7 +7337,9 @@ function openKeyDetail(service, keyId) {
       `, 'danger'),
     ].join(''),
   });
+  syncResourceHash(service, 'key', key.id);
   loadTokenRecentCalls(key.id, service, 'key');
+  return true;
 }
 
 function renderProviderWorkspace(service, servicePayload) {

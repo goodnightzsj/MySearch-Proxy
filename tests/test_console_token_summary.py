@@ -13,6 +13,9 @@ CONSOLE = REPO_ROOT / "proxy/static/js/console.js"
 HARNESS = r"""
 const assert = require('node:assert/strict');
 const fmtNum = value => Number(value).toLocaleString('en-US');
+const ensureResourceWorkspace = () => {};
+const syncResourceHash = () => {};
+const clearResourceHash = () => {};
 """
 
 

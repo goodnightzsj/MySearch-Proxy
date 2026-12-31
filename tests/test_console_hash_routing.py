@@ -92,6 +92,7 @@ const document = {
   querySelectorAll() { return []; },
 };
 const calls = [];
+const openWorkspaceDetail = (...args) => calls.push(['openWorkspaceDetail', ...args]);
 let latestServices = {};
 let latestSocial = {};
 let latestMySearch = {};
@@ -167,6 +168,14 @@ assert.equal(buildWorkspaceHash('overview', 'tokens'), '#/overview');
 assert.equal(buildWorkspaceHash('social', 'integration'), '#/social/integration');
 assert.equal(buildWorkspaceHash('social', 'tokens'), '#/social');
 assert.equal(buildWorkspaceHash('nope', 'overview'), '');
+assert.deepEqual(parseWorkspaceHash('#/tavily/tokens/3'), {service: 'tavily', tab: 'tokens', detail: {kind: 'token', id: 3}});
+assert.deepEqual(parseWorkspaceHash('#/firecrawl/keys/11'), {service: 'firecrawl', tab: 'keys', detail: {kind: 'key', id: 11}});
+assert.deepEqual(parseWorkspaceHash('#/tavily/tokens/0'), {service: 'tavily', tab: 'tokens'}, 'zero id ignored');
+assert.deepEqual(parseWorkspaceHash('#/tavily/overview/3'), {service: 'tavily', tab: 'overview'}, 'detail only on tokens/keys tabs');
+assert.equal(buildWorkspaceHash('tavily', 'tokens', {id: 3}), '#/tavily/tokens/3');
+assert.equal(buildWorkspaceHash('firecrawl', 'keys', {id: 11}), '#/firecrawl/keys/11');
+assert.equal(buildWorkspaceHash('tavily', 'tokens', {id: 0}), '#/tavily/tokens');
+assert.equal(buildWorkspaceHash('social', 'integration', {id: 3}), '#/social/integration');
 assert.deepEqual(getWorkspaceTabNames('tavily'), ['overview', 'tokens', 'keys']);
 assert.deepEqual(getWorkspaceTabNames('social'), ['overview', 'integration']);
 assert.deepEqual(getWorkspaceTabNames('overview'), ['overview']);
@@ -175,6 +184,52 @@ delete WORKSPACE_META.exa;  // 生产默认 EXA_ENABLED=false 时的状态
 assert.equal(parseWorkspaceHash('#/exa'), null, 'disabled service is not a valid deep link');
 assert.equal(buildWorkspaceHash('exa', 'overview'), '');
 """)
+
+    def test_workspace_detail_hash_opens_and_closes_drawer(self) -> None:
+        self.run_console(r"""
+let drawerOpen = true;
+globalThis.isShellVisible = id => id === 'detail-drawer' && drawerOpen;
+detailShell = {dataset: {kind: 'token', resourceId: '3'}};
+window.location.hash = '#/tavily/tokens';
+const closed = [];
+globalThis.closeDetailDrawer = options => { closed.push(options); drawerOpen = false; };
+calls.length = 0;
+applyHash('#/tavily/tokens');
+assert.deepEqual(closed, [{preserveHash: true}], 'back to plain tab closes resource drawer');
+assert.deepEqual(calls, [], 'no detail opened for plain tab');
+drawerOpen = false;
+calls.length = 0;
+applyHash('#/tavily/tokens/3');
+assert.deepEqual(calls, [['openWorkspaceDetail', 'token', 'tavily', 3]]);
+calls.length = 0;
+window.location.hash = '#/tavily/tokens/3';
+applyInitialLogsHash();
+assert.deepEqual(calls, [['openWorkspaceDetail', 'token', 'tavily', 3]]);
+""")
+
+    def test_resource_hash_sync_and_clear(self) -> None:
+        self.run_console(r"""
+window.location.hash = '#/tavily/tokens';
+historyCalls.length = 0;
+syncResourceHash('tavily', 'token', 3);
+assert.deepEqual(historyCalls, [['push', '#/tavily/tokens/3']]);
+assert.equal(window.location.hash, '#/tavily/tokens/3');
+syncResourceHash('tavily', 'token', 3);
+assert.equal(historyCalls.length, 1, 'same resource hash is a no-op');
+syncResourceHash('tavily', 'token', 4);
+assert.deepEqual(historyCalls.at(-1), ['replace', '#/tavily/tokens/4'], 'switching resource replaces detail entry');
+historyCalls.length = 0;
+clearResourceHash();
+assert.deepEqual(historyCalls, [['replace', '#/tavily/tokens']]);
+assert.equal(window.location.hash, '#/tavily/tokens');
+clearResourceHash();
+assert.equal(historyCalls.length, 1, 'plain tab hash is untouched');
+syncResourceHash('mysearch', 'token', 3);
+assert.equal(historyCalls.length, 1, 'non-workspace service ignored');
+ensureResourceWorkspace('firecrawl', 'keys');
+assert.equal(activeService, 'firecrawl');
+assert.equal(getActiveWorkspaceTab('firecrawl'), 'keys');
+""", functions=(*FUNCTIONS, "syncResourceHash", "clearResourceHash", "ensureResourceWorkspace"))
 
     def test_parse_quickstart_hash(self) -> None:
         self.run_console(r"""
