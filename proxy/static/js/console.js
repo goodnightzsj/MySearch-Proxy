@@ -2355,13 +2355,10 @@ function renderAdminEventRow(event) {
   </div>`;
 }
 
-function renderAdminEvents(events) {
-  const container = document.getElementById('admin-events-list');
-  if (!container) return;
-  const countEl = document.getElementById('admin-events-count');
-  lastAdminEvents = Array.isArray(events) ? events : [];
+function filterAdminEvents(events) {
+  const list = Array.isArray(events) ? events : [];
   const query = String(document.getElementById('admin-events-search')?.value || '').trim().toLowerCase();
-  const filtered = lastAdminEvents.filter((event) => {
+  return list.filter((event) => {
     if (adminEventFilter !== 'all' && adminEventCategory(event.action) !== adminEventFilter) return false;
     if (!query) return true;
     const haystack = [event.action, adminEventLabel(event.action), event.target, event.detail]
@@ -2369,6 +2366,42 @@ function renderAdminEvents(events) {
       .join(' ');
     return haystack.includes(query);
   });
+}
+
+function exportAdminEventsCsv() {
+  const filtered = filterAdminEvents(lastAdminEvents);
+  if (!filtered.length) {
+    showToast('当前筛选没有可导出的操作记录', 'warn');
+    return;
+  }
+  const header = ['id', 'created_at', 'action', 'label', 'target', 'detail'];
+  const rows = filtered.map((event) => [
+    event.id,
+    event.created_at || '',
+    event.action || '',
+    adminEventLabel(event.action),
+    event.target || '',
+    event.detail || '',
+  ].map(csvSafeCell).join(','));
+  const csv = `\ufeff${[header.join(','), ...rows].join('\r\n')}\r\n`;
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `mysearch-admin-events-${utcDateString(0)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast(`已导出 ${filtered.length} 条操作记录`, 'success');
+}
+
+function renderAdminEvents(events) {
+  const container = document.getElementById('admin-events-list');
+  if (!container) return;
+  const countEl = document.getElementById('admin-events-count');
+  lastAdminEvents = Array.isArray(events) ? events : [];
+  const filtered = filterAdminEvents(lastAdminEvents);
   if (countEl) {
     countEl.textContent = lastAdminEvents.length
       ? `显示 ${fmtNum(filtered.length)} / 共 ${fmtNum(lastAdminEvents.length)} 条`
@@ -2440,7 +2473,7 @@ function openAdminEvents() {
       </select></label>
       <label class="drawer-field-wide" for="admin-events-search">搜索<input id="admin-events-search" type="search" placeholder="动作 / 目标 / 摘要" autocomplete="off" spellcheck="false" oninput="renderAdminEvents(lastAdminEvents)"></label>
     </div><div id="admin-events-count" class="table-note"></div><div id="admin-events-list" aria-live="polite"><p class="hint">正在读取操作记录…</p></div>`,
-    actionsHtml: '<button class="btn btn-soft" type="button" onclick="loadAdminEvents()">刷新</button>',
+    actionsHtml: '<button class="btn btn-soft" type="button" onclick="exportAdminEventsCsv()">导出 CSV</button><button class="btn btn-soft" type="button" onclick="loadAdminEvents()">刷新</button>',
   });
   loadAdminEvents();
   return true;

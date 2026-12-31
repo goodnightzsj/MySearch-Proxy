@@ -3441,3 +3441,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - Key 表格说明行右侧按钮组 `.key-caption-actions` 新增「导出 CSV」按钮；新增样式。
 - 测试：新增 `tests/test_console_key_export.py`（5 项：单元格转义、CSV 表头 / 行 / 脱敏、下载文件名 / BOM / toast、
   空筛选警告、标记与样式）；资源版本 `console-redesign-174`。
+
+## 225. 第二百一十轮（2027-01-01）：操作记录导出 CSV
+
+- 抽出 `filterAdminEvents(events)` 供渲染与导出共用（类别 + 搜索过滤）；新增 `exportAdminEventsCsv()`：导出当前筛选后
+  的操作记录为带 BOM 的 `mysearch-admin-events-<UTC 日期>.csv`（列 `id, created_at, action, label, target, detail`，
+  复用 `csvSafeCell` 公式防注入与引号转义），空筛选提示「当前筛选没有可导出的操作记录」；操作记录抽屉动作栏新增
+  「导出 CSV」按钮。
+- 测试：`tests/test_console_admin_events.py` 增加按筛选导出 / 文件名 / BOM / 表头 / 公式转义 / 空筛选警告测试
+  （8 项）；资源版本 `console-redesign-175`。

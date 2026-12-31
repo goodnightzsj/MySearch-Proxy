@@ -21,7 +21,28 @@ function node(id) {
   if (!nodes.has(id)) nodes.set(id, {id, innerHTML: ''});
   return nodes.get(id);
 }
-const document = { getElementById: id => node(id) };
+const created = [];
+const revoked = [];
+let capturedBlob = null;
+globalThis.Blob = class TestBlob {
+  constructor(parts, options) { this.parts = parts; this.options = options; }
+};
+const URL = {
+  createObjectURL(blob) { capturedBlob = blob; return 'blob:test-url'; },
+  revokeObjectURL(url) { revoked.push(url); },
+};
+const document = {
+  getElementById: id => node(id),
+  createElement(tag) {
+    return {
+      tag, href: '', download: '', appended: false, removed: false, clicked: false,
+      click() { this.clicked = true; },
+      remove() { this.removed = true; },
+    };
+  },
+  body: { appendChild(element) { element.appended = true; created.push(element); } },
+};
+const utcDateString = () => '2027-01-01';
 const escapeHtml = value => String(value ?? '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
@@ -34,6 +55,8 @@ let targetEventsGeneration = 0;
 let drawer = null;
 const openDetailDrawer = value => { drawer = value; };
 const calls = [];
+const toasts = [];
+const showToast = (message, type) => toasts.push({message, type});
 const detailCalls = [];
 const openKeyDetail = (service, id) => detailCalls.push(['key', service, id]);
 const openTokenDetail = (service, id) => detailCalls.push(['token', service, id]);
@@ -45,7 +68,7 @@ const api = async (method, path) => {
 };
 """
 
-FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "parseAuditTarget", "openAuditEventTarget", "renderAdminEventRow", "renderAdminEvents", "loadAdminEvents", "openAdminEvents", "loadTargetAdminEvents")
+FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "parseAuditTarget", "openAuditEventTarget", "renderAdminEventRow", "filterAdminEvents", "csvSafeCell", "exportAdminEventsCsv", "renderAdminEvents", "loadAdminEvents", "openAdminEvents", "loadTargetAdminEvents")
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -157,6 +180,44 @@ assert.equal(adminEventFilter, 'all');
 assert.equal(node('admin-events-count').textContent, '显示 3 / 共 3 条');
 """)
 
+    def test_export_admin_events_csv_respects_filters_and_handles_empty(self) -> None:
+        self.run_console(r"""
+lastAdminEvents = [
+  {id: 2, created_at: '2027-01-01T00:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'ops@example.com'},
+  {id: 1, created_at: '2026-12-31T23:00:00Z', action: 'token.rename', target: 'tavily#1', detail: '=Team A'},
+];
+node('admin-events-search').value = '';
+renderAdminEvents(lastAdminEvents);
+setAdminEventFilter('key');
+exportAdminEventsCsv();
+assert.ok(capturedBlob, 'blob created');
+const text = capturedBlob.parts.join('');
+assert.ok(text.startsWith('﻿id,created_at,action,label,target,detail'), text.slice(0, 50));
+const lines = text.trimEnd().split('\r\n');
+assert.equal(lines.length, 2);
+assert.ok(lines[1].includes('key.email') && lines[1].includes('修改 Key 邮箱') && lines[1].includes('ops@example.com'), lines[1]);
+assert.ok(!text.includes('tavily#1'));
+assert.equal(created.length, 1);
+assert.equal(created[0].download, 'mysearch-admin-events-2027-01-01.csv');
+assert.ok(created[0].appended && created[0].clicked && created[0].removed);
+assert.deepEqual(revoked, ['blob:test-url']);
+assert.deepEqual(toasts.at(-1), {message: '已导出 1 条操作记录', type: 'success'});
+// formula injection protection on detail
+setAdminEventFilter('token');
+capturedBlob = null;
+created.length = 0;
+exportAdminEventsCsv();
+assert.ok(capturedBlob.parts.join('').includes("'=Team A"), capturedBlob.parts.join(''));
+// empty filter warns without download
+node('admin-events-search').value = 'no-such-event';
+capturedBlob = null;
+created.length = 0;
+exportAdminEventsCsv();
+assert.equal(created.length, 0);
+assert.equal(capturedBlob, null);
+assert.deepEqual(toasts.at(-1), {message: '当前筛选没有可导出的操作记录', type: 'warn'});
+""")
+
     def test_open_admin_events_renders_drawer_and_loads_events(self) -> None:
         self.run_console(r"""
 apiHandler = async () => ({events: [{id: 1, created_at: '2027-01-01T00:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'ops@example.com'}]});
@@ -168,6 +229,7 @@ assert.ok(drawer.bodyHtml.includes('id="admin-event-filter"'), drawer.bodyHtml);
 assert.ok(drawer.bodyHtml.includes('id="admin-events-search"'), drawer.bodyHtml);
 assert.equal(adminEventFilter, 'all');
 assert.ok(drawer.actionsHtml.includes('onclick="loadAdminEvents()"'), drawer.actionsHtml);
+assert.ok(drawer.actionsHtml.includes('onclick="exportAdminEventsCsv()"'), drawer.actionsHtml);
 await loadAdminEvents();
 assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50']);
 const html = node('admin-events-list').innerHTML;
