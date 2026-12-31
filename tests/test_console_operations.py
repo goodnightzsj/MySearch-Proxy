@@ -236,6 +236,7 @@ global.openDetailDrawer = value => { drawer = value; };
 global.loadTokenRecentCalls = () => {};
 openKeyDetail('firecrawl', 9);
 assert.ok(drawer.summaryHtml.includes('失败 5 · 成功率 92%'), drawer.summaryHtml);
+assert.ok(drawer.actionsHtml.includes('copyCurrentViewLink()'), drawer.actionsHtml);
 assert.ok(drawer.bodyHtml.includes('<span>成功率</span><strong>92%</strong>'), drawer.bodyHtml);
 """)
 

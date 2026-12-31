@@ -7202,6 +7202,7 @@ function openTokenDetail(service, tokenId) {
     actionsHtml: [
       renderDrawerActionGroup('维护动作', `
         <button class="btn btn-soft" type="button" onclick="copyTokenById('${service}', ${token.id}, this)">复制 Token</button>
+        <button class="btn btn-soft" type="button" onclick="copyCurrentViewLink()">复制链接</button>
         <button class="btn btn-soft" type="button" onclick="openUsageLogs({ service: '${service}', tokenId: ${token.id} })">查看调用日志</button>
         <button class="btn btn-soft" type="button" onclick="openUsageLogs({ service: '${service}', tokenId: ${token.id}, result: 'failed' })">查看失败日志</button>
       `),
@@ -7329,6 +7330,7 @@ function openKeyDetail(service, keyId) {
       renderDrawerActionGroup('维护动作', `
         <button class="btn btn-soft" type="button" onclick="toggleKey('${service}', ${key.id}, ${availability.schedulable ? 0 : 1}, this)">${escapeHtml(availability.actionLabel)} Key</button>
         ${availability.restricted && availability.schedulable ? `<button class="btn btn-soft" type="button" onclick="toggleKey('${service}', ${key.id}, 1, this)">恢复端点</button>` : ''}
+        <button class="btn btn-soft" type="button" onclick="copyCurrentViewLink()">复制链接</button>
         <button class="btn btn-soft" type="button" onclick="openUsageLogs({ service: '${service}', keyId: ${key.id} })">查看调用日志</button>
         <button class="btn btn-soft" type="button" onclick="openUsageLogs({ service: '${service}', keyId: ${key.id}, result: 'failed' })">查看失败日志</button>
       `),

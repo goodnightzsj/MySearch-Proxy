@@ -3024,3 +3024,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`test_console_hash_routing` 新增 `parseWorkspaceHash` / `buildWorkspaceHash` 资源断言、
   `test_workspace_detail_hash_opens_and_closes_drawer`、`test_resource_hash_sync_and_clear`；token / key 既有测试 harness
   补充 `ensureResourceWorkspace` / `syncResourceHash` / `clearResourceHash` 桩；资源版本 `console-redesign-141`。
+
+## 183. 第一百七十六轮（2026-12-31）：Token / Key 详情抽屉「复制链接」
+
+- `openTokenDetail` 与 `openKeyDetail` 维护动作组在「复制 Token」/ 状态按钮之后新增「复制链接」按钮
+  （`onclick="copyCurrentViewLink()"`）：复制当前详情深链（`#/<service>/tokens/<id>` 或 `#/<service>/keys/<id>`），
+  成功提示「已复制当前视图链接」。
+- 测试：`test_console_token_summary` 与 `test_console_operations` 断言抽屉动作区包含 `copyCurrentViewLink()`；
+  资源版本 `console-redesign-142`。
