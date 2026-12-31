@@ -3088,3 +3088,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   （只读 `web` 标签同样带 title）。
 - 测试：`test_console_diagnostics` 的 `test_physical_provider_breakdown_chips_filter_by_provider` 更新标签文案与 title 断言，
   FUNCTIONS 加入 `formatSuccessRate`；资源版本 `console-redesign-147`。
+
+## 190. 第一百八十三轮（2026-12-31）：调用构成行补充成功率
+
+- `renderUsageBreakdown`（总览按服务 / 端点 / Token）与 `renderMysearchBreakdown`（`/mysearch` 上游分布）的每行明细在
+  成功 / 失败与 p50 / p95 之后追加 `成功率 X%`（`formatSuccessRate(success, failed)`，无样本省略；追加在末尾保持既有
+  `成功 A · 失败 B` 前缀不变）。
+- 测试：`test_usage_breakdown` 更新 3 处行尾断言并新增 `成功率 97%` / `0%` / `100%` / `83%` 断言，FUNCTIONS 加入
+  `formatSuccessRate`；资源版本 `console-redesign-148`。

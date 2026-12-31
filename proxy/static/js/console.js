@@ -5629,6 +5629,7 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
     const detailParts = [`成功 ${fmtNum(item.success)}`, `失败 ${fmtNum(item.failed)}`];
     if (item.p50) detailParts.push(`p50 ${fmtNum(item.p50)} ms`);
     if (item.p95) detailParts.push(`p95 ${fmtNum(item.p95)} ms`);
+    detailParts.push(`成功率 ${formatSuccessRate(item.success, item.failed)}`);
     const detailHtml = detailParts.join(' · ');
     if (endpointMode || tokenMode) {
       const label = escapeHtml(item.key);
@@ -5838,6 +5839,7 @@ function renderMysearchBreakdown(payload) {
     const detailParts = [`成功 ${fmtNum(item.success)}`, `失败 ${fmtNum(item.failed)}`];
     if (item.p50) detailParts.push(`p50 ${fmtNum(item.p50)} ms`);
     if (item.p95) detailParts.push(`p95 ${fmtNum(item.p95)} ms`);
+    detailParts.push(`成功率 ${formatSuccessRate(item.success, item.failed)}`);
     const meta = USAGE_MIX_META[item.service] || { label: item.service };
     return `<div class="usage-mix-row">
         <span class="usage-mix-name"><i class="usage-mix-dot" data-service="${escapeHtml(item.service)}" aria-hidden="true"></i>${escapeHtml(meta.label)}</span>

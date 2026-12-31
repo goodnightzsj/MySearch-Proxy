@@ -294,7 +294,7 @@ const showToast = (message, type = 'info') => { toasts.push([message, type]); };
 FUNCTIONS = (
     "formatUsageWindow", "renderUsageBreakdown", "renderUsageMixCard", "refreshUsageMix",
     "renderMysearchMixCard", "refreshMysearchMix", "setUsageMixHours", "setUsageMixMode",
-    "renderMysearchBreakdown",
+    "renderMysearchBreakdown", "formatSuccessRate",
 )
 
 
@@ -337,7 +337,7 @@ assert.ok(html.includes('style="width: 76%"'));
 assert.ok(html.includes('style="width: 16%"'));
 assert.ok(html.includes('style="width: 8%"'));
 assert.ok(html.includes('<b>72</b> 次 · 76%'));
-assert.ok(html.includes('成功 70 · 失败 2'));
+assert.ok(html.includes('成功 70 · 失败 2 · 成功率 97%'));
 assert.ok(html.includes('class="usage-mix-row is-link" onclick="setActiveService(\'tavily\')"'));
 assert.ok(html.includes('title="打开 Tavily 工作台"'));
 assert.ok(html.includes('class="usage-mix-row is-link" onclick="setActiveService(\'exa\')"'));
@@ -401,9 +401,9 @@ renderUsageBreakdown({hours: 168, items: [
   {service: 'firecrawl', success: 1, failed: 0, total: 1, p95_ms: null},
 ]});
 const html = root.innerHTML;
-assert.ok(html.includes('成功 2 · 失败 0 · p50 1,174 ms · p95 2,400 ms'));
-assert.ok(html.includes('成功 0 · 失败 1</span>'), 'zero p50/p95 is omitted');
-assert.ok(html.includes('成功 1 · 失败 0</span>'), 'missing p50/p95 is omitted');
+assert.ok(html.includes('成功 2 · 失败 0 · p50 1,174 ms · p95 2,400 ms · 成功率 100%'));
+assert.ok(html.includes('成功 0 · 失败 1 · 成功率 0%</span>'), 'zero p50/p95 is omitted');
+assert.ok(html.includes('成功 1 · 失败 0 · 成功率 100%</span>'), 'missing p50/p95 is omitted');
 assert.ok(!html.includes('p50 0 ms') && !html.includes('p95 0 ms') && !html.includes('NaN') && !html.includes('undefined'));
 """)
 
@@ -441,7 +441,7 @@ assert.equal((html.match(/usage-mix-row is-link/g) || []).length, 2, 'only named
 assert.ok(html.includes('<div class="usage-mix-row">'), 'other row stays a plain div');
 assert.ok(!html.includes('endpoint: &quot;&quot;'), 'empty endpoint row is not clickable');
 assert.ok(html.includes('成功 4 · 失败 0 · p50 110 ms · p95 260 ms'));
-assert.ok(html.includes('成功 0 · 失败 1</span>'), 'null p50 omitted');
+assert.ok(html.includes('成功 0 · 失败 1 · 成功率 0%</span>'), 'null p50 omitted');
 assert.ok(html.includes('成功 1 · 失败 0 · p50 50 ms'));
 assert.ok(!html.includes("setActiveService("), 'endpoint rows are not workspace links');
 assert.ok(html.indexOf('title="其他"') > html.indexOf('title="search"'), 'other row sorts last');
@@ -482,7 +482,7 @@ assert.deepEqual(names, [
   ['未归属 Token', '未归属 Token'],
   ['其他', '其他'],
 ]);
-assert.ok(html.includes('成功 5 · 失败 1 · p50 120 ms'));
+assert.ok(html.includes('成功 5 · 失败 1 · p50 120 ms · 成功率 83%'));
 assert.ok(!html.includes("setActiveService("), 'token rows are not workspace links');
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
 """)
@@ -542,7 +542,7 @@ assert.ok(html.includes('有调用上游 <b>3</b>'));
 assert.ok(html.includes('成功率 <b>67%</b>'));
 const names = [...html.matchAll(/<span class="usage-mix-name"><i class="usage-mix-dot" data-service="(.*?)" aria-hidden="true"><\/i>(.*?)<\/span>/g)].map(m => [m[1], m[2]]);
 assert.deepEqual(names, [['tavily', 'Tavily'], ['firecrawl', 'Firecrawl'], ['mysearch', 'MySearch']]);
-assert.ok(html.includes('成功 1 · 失败 0 · p50 120 ms · p95 380 ms'));
+assert.ok(html.includes('成功 1 · 失败 0 · p50 120 ms · p95 380 ms · 成功率 100%'));
 assert.ok(!html.includes('p50 0 ms') && !html.includes('p95 0 ms'));
 assert.ok(!html.includes('setActiveService('), 'mysearch rows are not workspace links');
 assert.ok(!html.includes('NaN') && !html.includes('undefined'));
