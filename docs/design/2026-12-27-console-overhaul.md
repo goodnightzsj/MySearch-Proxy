@@ -3219,3 +3219,9 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 总览服务区顶部新增 `nav.overview-quick-nav`（工作台 / 用量趋势 / 活跃度 / 调用构成 / 最近调用 / MySearch 接入），
   按钮调用 `scrollToOverviewSection(id)` 平滑滚动到对应区块（`prefers-reduced-motion` 时自动跳转）。
 - 测试：`test_console_overview` 新增滚动行为与导航标记断言（12 项）；资源版本 `console-redesign-160`。
+
+## 206. 第一百九十六轮（2026-12-31）：工作台池状态卡可跳转对应分区
+
+- `renderOverview`：Exa 的「Key 池状态」「Token 池状态」卡改为 `stat-box-action`（`setWorkspaceTab('exa', 'keys' / 'tokens')`）；
+  Tavily upstream 的「本地回退 Key」卡改为跳转 `tavily` keys；默认分支「Key 池状态」卡改为跳转当前服务 keys。
+- 测试：`test_console_provider_overview` 更新动作卡计数并新增跳转断言（1 项）；资源版本 `console-redesign-161`。

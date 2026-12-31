@@ -6644,16 +6644,16 @@ function renderOverview(service, payload) {
         <div class="value">${fmtNum(overview.today_count || 0)}</div>
         <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
       </button>
-      <div class="stat-box">
+      <button type="button" class="stat-box stat-box-action" onclick="setWorkspaceTab('exa', 'keys')" title="打开 API Key 池">
         <div class="label">Key 池状态</div>
         <div class="value">${fmtNum(payload.keys_active || 0)} <span class="muted">/ ${fmtNum(payload.keys_total || 0)}</span></div>
         <div class="hint">活跃 / 总数</div>
-      </div>
-      <div class="stat-box">
+      </button>
+      <button type="button" class="stat-box stat-box-action" onclick="setWorkspaceTab('exa', 'tokens')" title="打开 Token 池">
         <div class="label">Token 池状态</div>
         <div class="value">${fmtNum((payload.tokens || []).length)}</div>
         <div class="hint">Exa 独立代理 Token 池</div>
-      </div>
+      </button>
       <div class="stat-box">
         <div class="label">实时额度</div>
         <div class="value">暂时无法查询</div>
@@ -6715,11 +6715,11 @@ function renderOverview(service, payload) {
         <div class="value">${todayRate || '暂无'}</div>
         <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
       </button>
-      <div class="stat-box">
+      <button type="button" class="stat-box stat-box-action" onclick="setWorkspaceTab('tavily', 'keys')" title="打开本地回退 Key 池">
         <div class="label">本地回退 Key</div>
         <div class="value">${fmtNum(payload.keys_active || 0)} <span class="muted">/ ${fmtNum(payload.keys_total || 0)}</span></div>
         <div class="hint">这些 Key 在 Tavily upstream 模式下不参与转发，只作为回退库存保留。</div>
-      </div>
+      </button>
       <div class="stat-box">
         <div class="label">工作模式</div>
         <div class="value">${escapeHtml(tavilyModeLabel(payload.routing?.effective_mode || 'upstream'))}</div>
@@ -6754,11 +6754,11 @@ function renderOverview(service, payload) {
       <div class="value">${fmtNum(totalUsed)}</div>
       <div class="hint">按已同步 Key 汇总</div>
     </div>
-    <div class="stat-box">
+    <button type="button" class="stat-box stat-box-action" onclick="setWorkspaceTab('${service}', 'keys')" title="打开 API Key 池">
       <div class="label">Key 池状态</div>
       <div class="value">${fmtNum(payload.keys_active || 0)} <span class="muted">/ ${fmtNum(payload.keys_total || 0)}</span></div>
       <div class="hint">活跃 / 总数</div>
-    </div>
+    </button>
     <button type="button" class="stat-box stat-box-action" onclick="openUsageLogs({ service: '${service}', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志">
       <div class="label">今日代理调用</div>
       <div class="value">${fmtNum(overview.today_count || 0)}</div>

@@ -58,7 +58,9 @@ assert.ok(exa.includes(`<button type="button" class="stat-box stat-box-primary s
 assert.ok(exa.includes(`onclick="openUsageLogs({ service: 'exa', month: utcMonthString() })"`), 'exa month card drills into month logs');
 assert.ok(exa.includes('成功 4 / 失败 1 · 成功率 80%'), 'exa month card hint includes month failures');
 assert.ok(exa.includes(`onclick="openUsageLogs({ service: 'exa', date: utcDateString(0), result: 'failed' })" title="查看今日（UTC）失败调用日志"`), 'exa success rate card drills into today failed logs when failures exist');
-assert.equal((exa.match(/stat-box-action/g) || []).length, 3, 'exa today, month and success rate are action cards');
+assert.ok(exa.includes(`onclick="setWorkspaceTab('exa', 'keys')" title="打开 API Key 池"`), 'exa key pool card opens keys tab');
+assert.ok(exa.includes(`onclick="setWorkspaceTab('exa', 'tokens')" title="打开 Token 池"`), 'exa token pool card opens tokens tab');
+assert.equal((exa.match(/stat-box-action/g) || []).length, 5, 'exa today, month, rate, key and token cards are action cards');
 
 renderOverview('exa', {
   overview: {today_count: 2, today_success: 2, today_failed: 0, month_count: 2, month_success: 2, month_failed: 0},
@@ -78,7 +80,8 @@ assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', month: utc
 assert.ok(fc.includes('成功 8 / 失败 1 · 成功率 89%'), 'firecrawl month card hint includes month failures');
 assert.ok(fc.includes('<div class="label">今日成功率</div>\n      <div class="value">50%</div>'), 'firecrawl today success rate card');
 assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', date: utcDateString(0), result: 'failed' })" title="查看今日（UTC）失败调用日志"`), 'firecrawl today rate drills into failed logs when failures exist');
-assert.equal((fc.match(/stat-box-action/g) || []).length, 3, 'today, month and success rate are action cards');
+assert.ok(fc.includes(`onclick="setWorkspaceTab('firecrawl', 'keys')" title="打开 API Key 池"`), 'firecrawl key pool card opens keys tab');
+assert.equal((fc.match(/stat-box-action/g) || []).length, 4, 'today, month, rate and key pool cards are action cards');
 
 renderOverview('tavily', {
   routing: {effective_mode: 'upstream'},
@@ -91,7 +94,8 @@ assert.ok(tv.includes(`onclick="openUsageLogs({ service: 'tavily', month: utcMon
 assert.ok(tv.includes('成功 10 / 失败 2 · 成功率 83%'), 'tavily upstream month card hint includes month failures');
 assert.ok(tv.includes('<div class="label">今日成功率</div>\n        <div class="value">100%</div>'), 'tavily upstream today success rate card');
 assert.ok(tv.includes(`onclick="openUsageLogs({ service: 'tavily', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'tavily upstream today rate falls back to today logs without failures');
-assert.equal((tv.match(/stat-box-action/g) || []).length, 3, 'tavily upstream today, month and success rate are action cards');
+assert.ok(tv.includes(`onclick="setWorkspaceTab('tavily', 'keys')" title="打开本地回退 Key 池"`), 'tavily upstream fallback key card opens keys tab');
+assert.equal((tv.match(/stat-box-action/g) || []).length, 4, 'tavily upstream today, month, rate and fallback key cards are action cards');
 assert.ok(!tv.includes('NaN') && !tv.includes('undefined'));
 
 renderOverview('firecrawl', {
