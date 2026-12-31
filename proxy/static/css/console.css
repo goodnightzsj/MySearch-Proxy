@@ -211,8 +211,6 @@ body.modal-open {
   fill: none;
 }
 
-.w-3 { width: 14px; }
-.h-3 { height: 14px; }
 .w-4 { width: 16px; }
 .h-4 { height: 16px; }
 .mr-1 { margin-right: 6px; }
@@ -789,16 +787,9 @@ textarea:focus {
   border-color: var(--border);
 }
 
-.btn-soft:hover,
-.btn-ghost:hover {
+.btn-soft:hover {
   border-color: var(--border-strong);
   background: var(--surface-muted);
-}
-
-.btn-ghost {
-  background: transparent;
-  color: var(--text-soft);
-  border-color: transparent;
 }
 
 .btn-danger {
@@ -1081,7 +1072,6 @@ button.hero-focus-stamp:disabled {
 .service-sync-meta,
 .credit-copy p,
 .service-toggle-title span,
-.service-toggle-foot,
 .subcard .desc,
 .stat-box .hint,
 .integration-note,
@@ -1719,8 +1709,7 @@ button.hero-focus-stamp:disabled {
 .settings-fields,
 .settings-panel-grid,
 .section-grid,
-.brief-list,
-.detail-panels {
+.brief-list {
   display: grid;
 }
 
@@ -3302,8 +3291,7 @@ button.token-recent-endpoint:focus-visible {
 }
 
 .service-brief-note,
-.detail-pill,
-.settings-meta-pill {
+.detail-pill {
   display: inline-flex;
   align-items: center;
   padding: 6px 10px;
@@ -3336,11 +3324,6 @@ button.token-recent-endpoint:focus-visible {
   line-height: 1.6;
   overflow-wrap: anywhere;
   word-break: break-word;
-}
-
-.detail-panels {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
 }
 
 .detail-card summary {
@@ -4292,10 +4275,6 @@ body.theme-dark .mini-switch-btn:focus-visible {
   background: var(--muted);
 }
 
-.social-section-grid {
-  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
-}
-
 .social-board {
   display: flex;
   flex-direction: column;
@@ -4581,7 +4560,6 @@ body.theme-dark .settings-dialog {
 .settings-key-schedule-copy .key-status-head { margin-top: 8px; }
 .settings-key-schedule-row > .btn { min-height: 44px; white-space: nowrap; }
 
-.settings-actions,
 .settings-footer-actions {
   display: flex;
   gap: 10px;
@@ -5507,8 +5485,7 @@ body.theme-dark .shortcut-help {
   }
 
   .settings-panel-grid,
-  .section-grid,
-  .social-section-grid {
+  .section-grid {
     grid-template-columns: 1fr;
   }
 
@@ -5532,8 +5509,7 @@ body.theme-dark .shortcut-help {
   .integration-summary,
   .detail-glance,
   .settings-summary-strip,
-  .detail-drawer-summary,
-  .detail-panels {
+  .detail-drawer-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -5774,8 +5750,7 @@ body.theme-dark .shortcut-help {
   .detail-drawer-summary,
   .social-board-grid,
   .social-board-summary,
-  .settings-fields,
-  .detail-panels {
+  .settings-fields {
     grid-template-columns: 1fr;
   }
 
@@ -5847,7 +5822,6 @@ body.theme-dark .shortcut-help {
 
   .code-toolbar,
   .form-row,
-  .settings-actions,
   .settings-footer,
   .detail-drawer-actions,
   .app-dialog-actions {

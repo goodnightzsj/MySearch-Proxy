@@ -233,10 +233,6 @@ def get_social_model_selection_state():
     return state
 
 
-
-
-
-
 async def probe_and_refresh_social_models(force_sync=False):
     if select_measured_models is None:
         return {"ok": False, "reason": "refresh module unavailable"}
@@ -367,9 +363,6 @@ async def _probe_and_refresh_social_models(force_sync):
         reset_stats_cache()
         logger.warning("social measured models: %s -> %s (fallback %s -> %s)", current, primary, fallback, backup)
     return {"ok": bool(probes), "changed": changed, **{key: value for key, value in state.items() if key not in {"history", "scope"}}}
-
-
-
 
 
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin")
@@ -616,10 +609,6 @@ background_sync_lock = None
 background_sync_lock_loop = None
 
 
-
-
-
-
 class DiagnosticMiddleware:
     def __init__(self, app):
         self.app = app
@@ -650,8 +639,6 @@ app.add_middleware(DiagnosticMiddleware)
 # 控制台首屏约 370KB 未压缩（console.js 245KB + console.css 89KB + HTML），gzip 后约 81KB；
 # 小于 1KB 的响应不压缩。proxy 无流式响应，不存在与 SSE 冲突的问题。
 app.add_middleware(GZipMiddleware, minimum_size=1024)
-
-
 
 
 def get_social_gateway_state_lock():
@@ -940,24 +927,6 @@ def get_token_row_or_401(token_value, service):
     return token_row
 
 
-def get_token_usage_scope(token_row, default_service):
-    token_service = default_service
-    if token_row is not None:
-        try:
-            token_service = token_row["service"] or default_service
-        except Exception:
-            token_service = default_service
-    return None if token_service == "mysearch" else default_service
-
-
-
-
-
-
-
-
-
-
 async def fetch_remote_usage_tavily(key_value):
     resp = await http_client.get(
         f"{TAVILY_API_BASE}/usage",
@@ -1004,8 +973,6 @@ async def fetch_remote_usage_firecrawl(key_value):
         }
     except Exception:
         raise HTTPException(status_code=502, detail="Firecrawl usage API returned non-JSON response")
-
-
 
 
 async def sync_usage_for_key_row(key_row):
@@ -1509,34 +1476,6 @@ async def build_stats_payload(auto_sync=False, sections=None):
     return payload
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def _load_social_upstream_key_schedule():
     global social_upstream_key_cursor, social_upstream_key_generation
     raw_value = db.get_setting("social_upstream_key_schedule", "{}") or "{}"
@@ -1951,8 +1890,6 @@ async def execute_social_search_attempt(query, body, state, model, max_results):
         status_code=response.status_code,
         latency_ms=latency_ms,
     )
-
-
 
 
 def _transport_failure_reason(exc: Exception) -> str:

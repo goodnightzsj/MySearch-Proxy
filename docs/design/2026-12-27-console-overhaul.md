@@ -3588,3 +3588,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   r215 起类别下拉走服务端请求，对注入合成事件的客户端过滤断言需直接改 `adminEventFilter` + `renderAdminEvents(lastAdminEvents)`；
   移动端弹层（固定高度 flex 列）在筛选区换行后会压缩 body，新增筛选项后必须验证 390 宽 body 高度与首行可点。
 - 真相：`docs/design/2026-12-27-console-overhaul.md` §228–§235；`.codex-tasks/20261227-design-overhaul/{PROGRESS.md,RESULTS.md,SUBTASKS.csv,raw/deploy-*.md}`。
+
+## 236. 第二百一十八轮（2027-01-01）：死代码清理（新窗口开始）
+
+- 删除 `console.js` 中无引用的 6 个函数：`showAlertDialog`、`scrollToCurrentPanel`、`openMySearchAccess`、
+  `isSocialUpstreamManaged`、`renderSocialUpstreamKeySchedule`、`flashButtonLabel`（全仓 grep 无 JS / 模板 / 测试引用）。
+- 删除 `console.css` 中无引用的类规则：`.btn-ghost`（含 `.btn-soft:hover` 合并选择器）、`.w-3` / `.h-3`、
+  `.service-toggle-foot`、`.detail-panels`（含基础与两处移动端列表）、`.settings-meta-pill`、`.social-section-grid`
+  （含移动端规则）、`.settings-actions`（含移动端规则）。
+- 删除 `proxy/server.py` 的 `get_token_usage_scope` 与 `proxy/database.py` 的 `import_keys_from_text`（无引用）；
+  顺带收敛 server.py / database.py 中多处 4 行以上连续空行（PEP8 两行）。共 -152 行。
+- 行为不变：控制台 225 项、全量 unittest 1771 项、ruff、node --check、ui_sweep 150/150 通过；资源版本 `console-redesign-183`。

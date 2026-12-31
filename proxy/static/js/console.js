@@ -1836,23 +1836,6 @@ function showConfirmDialog({
   });
 }
 
-function showAlertDialog({
-  title = '提示',
-  message = '请查看当前状态。',
-  confirmText = '知道了',
-  tone = 'info',
-  kicker = 'Notice',
-} = {}) {
-  return showConfirmDialog({
-    title,
-    message,
-    confirmText,
-    cancelText: '',
-    tone,
-    kicker,
-  });
-}
-
 function openDetailDrawer({
   kicker = 'Detail',
   title = '查看详情',
@@ -2729,18 +2712,6 @@ function toggleTheme() {
   applyTheme(getNextTheme());
 }
 
-function scrollToCurrentPanel() {
-  if (PAGE_KIND === 'mysearch') {
-    window.location.href = '/';
-    return;
-  }
-  const panel = document.querySelector(`.service-panel[data-service="${activeService}"]`);
-  if (panel) {
-    const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    panel.scrollIntoView({ behavior, block: 'start' });
-  }
-}
-
 function scrollToQuickstart() {
   if (PAGE_KIND !== 'mysearch') {
     window.location.href = '/mysearch';
@@ -2751,10 +2722,6 @@ function scrollToQuickstart() {
     const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     shell.scrollIntoView({ behavior, block: 'start' });
   }
-}
-
-function openMySearchAccess() {
-  scrollToQuickstart();
 }
 
 function clearStoredPasswords() {
@@ -3035,16 +3002,6 @@ function getSocialUpstreamState(social) {
     // 与 key 被隔离区分开，否则会误报成“推理待配置”。
     modelRecovery: visibility.model_recovery || social?.model_recovery || {},
   };
-}
-
-function isSocialUpstreamManaged(social) {
-  const state = getSocialUpstreamState(social || {});
-  return Boolean(
-    state.adminConnected
-    || state.canProxySearch
-    || social?.upstream_key_configured
-    || (String(social?.upstream_base_url || '').trim() && state.upstreamApiKeyCount > 0),
-  );
 }
 
 function getBlankServicePayload() {
@@ -4558,10 +4515,6 @@ function renderSocialKeySchedule(keys = [], mode = 'upstream', active = true) {
       </div>
     `;
   }).join('');
-}
-
-function renderSocialUpstreamKeySchedule(keys = []) {
-  renderSocialKeySchedule(keys, 'upstream', true);
 }
 
 function fillTavilySettingsForm(tavily) {
@@ -8881,10 +8834,6 @@ async function resumeSocialUpstreamKey(keyId, button) {
     if (generation === settingsLoadGeneration) fields.disabled = false;
   }
   await refreshAfterMutation('Social / X Key 已恢复', { force: true, scope: getRefreshScopeForService('social') });
-}
-
-function flashButtonLabel(button, label) {
-  flashButtonState(button, label);
 }
 
 function sleep(ms) {

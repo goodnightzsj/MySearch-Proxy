@@ -993,11 +993,6 @@ def ingest_keys_from_text(text, service="tavily", *, reactivate=False):
     return summary
 
 
-def import_keys_from_text(text, service="tavily"):
-    """从批量文本导入不同服务的 key。"""
-    return ingest_keys_from_text(text, service=service)["imported"]
-
-
 def update_key_remote_usage(
     key_id,
     *,
@@ -1843,7 +1838,6 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
             for row in rows
         ],
     }
-
 
 
 def get_usage_breakdown(hours=168, token_ids=None):
