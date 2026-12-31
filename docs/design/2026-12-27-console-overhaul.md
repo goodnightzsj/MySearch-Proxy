@@ -3135,3 +3135,9 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   （`diagnostics-summary-rate`）、调用构成三种维度每行成功率（`usage-breakdown-row-rate`）、
   `/mysearch` 构成每行成功率（`mysearch-breakdown-row-rate`）、Social 状态面板去重（`social-board-dedup`）、
   `/mysearch` 命令面板 Token 条目（`mysearch-palette-token`）。
+
+## 196. 第一百八十八轮（2026-12-31）：Key 池概览卡提示累计成功率
+
+- `renderPoolGlance` 汇总各 Key 的 `total_used` / `total_failed`，Key 池「可调度 Key」卡提示改为
+  `隔离 N · 总数 M · 累计成功率 X%`（无样本时省略成功率）。
+- 测试：`test_console_pool_glance` 的 Key 概览用例新增累计成功率与无样本省略断言；资源版本 `console-redesign-153`。

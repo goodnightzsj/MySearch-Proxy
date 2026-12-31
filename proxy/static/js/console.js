@@ -6925,8 +6925,14 @@ function renderPoolGlance(service, payload = {}) {
     const limitedKeys = keys.filter((key) => !getKeyAvailability(key).schedulable).length;
     const syncedKeys = keys.filter((key) => Boolean(key.usage_synced_at)).length;
     const erroredKeys = keys.filter((key) => Boolean(key.usage_sync_error)).length;
+    const keyTotals = keys.reduce((acc, key) => {
+      acc.success += Number(key.total_used || 0);
+      acc.failed += Number(key.total_failed || 0);
+      return acc;
+    }, { success: 0, failed: 0 });
+    const keyRate = formatSuccessRate(keyTotals.success, keyTotals.failed);
     keyRoot.innerHTML = [
-      renderGlanceCard('可调度 Key', fmtNum(activeKeys), `隔离 ${fmtNum(limitedKeys)} · 总数 ${fmtNum(keys.length)}`),
+      renderGlanceCard('可调度 Key', fmtNum(activeKeys), `隔离 ${fmtNum(limitedKeys)} · 总数 ${fmtNum(keys.length)}${keyRate ? ` · 累计成功率 ${keyRate}` : ''}`),
       renderGlanceCard('已同步', fmtNum(syncedKeys), '已有官方或账户级额度信息'),
       renderGlanceCard('同步异常', fmtNum(erroredKeys), erroredKeys ? '建议点击行检查失败原因' : '当前没有同步异常'),
     ].join('');

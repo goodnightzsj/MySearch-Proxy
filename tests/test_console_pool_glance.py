@@ -68,11 +68,18 @@ assert.ok(!empty.includes('成功率'), 'no today samples omits rate label');
     def test_key_glance_still_renders_availability(self) -> None:
         self.run_console(r"""
 renderPoolGlance('tavily', {tokens: [], keys: [
-  {state: 'active', usage_synced_at: '2026-12-31 00:00:00', usage_sync_error: ''},
-  {state: 'quarantined', usage_synced_at: '', usage_sync_error: 'boom'},
+  {state: 'active', total_used: 18, total_failed: 2, usage_synced_at: '2026-12-31 00:00:00', usage_sync_error: ''},
+  {state: 'quarantined', total_used: 0, total_failed: 0, usage_synced_at: '', usage_sync_error: 'boom'},
 ]});
 const html = nodes['key-glance-tavily'].innerHTML;
 assert.ok(html.includes('可调度 Key'));
+assert.ok(html.includes('隔离 1 · 总数 2 · 累计成功率 90%'));
 assert.ok(html.includes('同步异常'));
 assert.ok(!html.includes('undefined'));
+
+renderPoolGlance('tavily', {tokens: [], keys: [
+  {state: 'active', total_used: 0, total_failed: 0, usage_synced_at: '', usage_sync_error: ''},
+]});
+const empty = nodes['key-glance-tavily'].innerHTML;
+assert.ok(empty.includes('隔离 0 · 总数 1') && !empty.includes('累计成功率'), 'no key samples omits rate');
 """)
