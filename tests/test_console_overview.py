@@ -487,5 +487,29 @@ assert.equal(logsReloads, 0, 'failed refresh does not reload the logs overlay');
         )
 
 
+    def test_overview_quick_nav_scrolls_to_sections(self) -> None:
+        harness = HARNESS + r"""
+const target = { scrolled: null, scrollIntoView: options => { target.scrolled = options; } };
+const document = { getElementById: id => (id === 'trend-overview' ? target : null) };
+window.matchMedia = () => ({ matches: false });
+"""
+        self.run_console(("scrollToOverviewSection",), r"""
+scrollToOverviewSection('trend-overview');
+assert.deepEqual(target.scrolled, {behavior: 'smooth', block: 'start'});
+window.matchMedia = () => ({ matches: true });
+scrollToOverviewSection('trend-overview');
+assert.deepEqual(target.scrolled, {behavior: 'auto', block: 'start'});
+target.scrolled = null;
+scrollToOverviewSection('missing');
+assert.equal(target.scrolled, null);
+""", policy=False, harness=harness)
+
+    def test_overview_quick_nav_markup_present(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        self.assertIn('class="mini-switch overview-quick-nav" aria-label="总览快速跳转"', source)
+        for target in ("overview-grid", "trend-overview", "heatmap-overview", "breakdown-overview", "recent-usage-overview", "overview-access"):
+            self.assertIn(f"scrollToOverviewSection('{target}')", source)
+
+
 if __name__ == "__main__":
     unittest.main()

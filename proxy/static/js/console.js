@@ -4265,6 +4265,14 @@ function renderServiceShells() {
         </div>
       </div>
       <div class="service-body">
+        <nav class="mini-switch overview-quick-nav" aria-label="总览快速跳转">
+          <button type="button" class="mini-switch-btn" onclick="scrollToOverviewSection('overview-grid')">工作台</button>
+          <button type="button" class="mini-switch-btn" onclick="scrollToOverviewSection('trend-overview')">用量趋势</button>
+          <button type="button" class="mini-switch-btn" onclick="scrollToOverviewSection('heatmap-overview')">活跃度</button>
+          <button type="button" class="mini-switch-btn" onclick="scrollToOverviewSection('breakdown-overview')">调用构成</button>
+          <button type="button" class="mini-switch-btn" onclick="scrollToOverviewSection('recent-usage-overview')">最近调用</button>
+          <button type="button" class="mini-switch-btn" onclick="scrollToOverviewSection('overview-access')">MySearch 接入</button>
+        </nav>
         <div class="overview-alerts" id="overview-alerts"></div>
         <div class="overview-failures" id="overview-failures"></div>
         <div class="overview-grid" id="overview-grid"></div>
@@ -7624,6 +7632,13 @@ function syncBackToTop() {
   if (!button) return;
   const scrolled = (window.scrollY || window.pageYOffset || 0) > BACK_TO_TOP_THRESHOLD;
   button.classList.toggle('is-visible', scrolled);
+}
+
+function scrollToOverviewSection(id) {
+  const target = document.getElementById(id);
+  if (!target || typeof target.scrollIntoView !== 'function') return;
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
 }
 
 function scrollToTop() {

@@ -3213,3 +3213,9 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   「搜索端点、失败原因、Token 名称或 Key 邮箱」，placeholder 增加 Key 邮箱示例。
 - 测试：`test_usage_logs_page` 与 `test_usage_export` 新增 Key 邮箱大小写不敏感搜索断言（41 项）；
   资源版本 `console-redesign-159`。
+
+## 205. 第一百九十五轮（2026-12-31）：总览增加快速跳转条
+
+- 总览服务区顶部新增 `nav.overview-quick-nav`（工作台 / 用量趋势 / 活跃度 / 调用构成 / 最近调用 / MySearch 接入），
+  按钮调用 `scrollToOverviewSection(id)` 平滑滚动到对应区块（`prefers-reduced-motion` 时自动跳转）。
+- 测试：`test_console_overview` 新增滚动行为与导航标记断言（12 项）；资源版本 `console-redesign-160`。
