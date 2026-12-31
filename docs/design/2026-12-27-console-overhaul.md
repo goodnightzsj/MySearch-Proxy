@@ -3297,3 +3297,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   分支同步）；新增 `.key-caption-row` 布局样式。
 - 测试：`tests/test_console_key_bulk.py` 增加筛选全选 / 取消 / 空筛选 no-op / 按钮文案与禁用状态测试（共 6 项）；
   `test_console_operations.py` 公共函数补 `syncKeyFilterSelectButton`；资源版本 `console-redesign-165`。
+
+## 213. 第二百零一轮（2027-01-01）：Token / Key 详情抽屉上一个 / 下一个导航
+
+- 新增 `getTokenDetailNeighbors(service, tokenId)` / `getKeyDetailNeighbors(service, keyId)`（按当前筛选与排序
+  后的列表定位当前项与相邻项，不在当前筛选结果内时返回空导航）与 `renderDrawerNeighborNav(kind, service,
+  neighbors, openFn)`（渲染「← 上一个」「下一个 →」按钮与「第 N / M 个」位置文本，首尾边界按钮 disabled，
+  列表仅 1 项时不渲染）；`openTokenDetail` / `openKeyDetail` 的维护动作组顶部嵌入导航，点击复用同函数切换详情
+  并同步深链与最近调用。新增 `.drawer-nav-position` 样式。
+- 测试：`tests/test_console_token_summary.py` 增加 Token 抽屉导航顺序 / 边界测试；`tests/test_console_operations.py`
+  增加 Key 抽屉导航测试；两处 harness 补 `getFilteredTokens` / `getFilteredKeys` 与导航函数提取；资源版本
+  `console-redesign-166`。

@@ -4861,6 +4861,13 @@ body.theme-dark .detail-drawer {
   margin-bottom: 10px;
 }
 
+.drawer-nav-position {
+  align-self: center;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .drawer-section-body {
   display: flex;
   flex-direction: column;

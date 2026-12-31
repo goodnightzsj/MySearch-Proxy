@@ -16,6 +16,7 @@ const fmtNum = value => Number(value).toLocaleString('en-US');
 const ensureResourceWorkspace = () => {};
 const syncResourceHash = () => {};
 const clearResourceHash = () => {};
+const getFilteredTokens = (service, tokens) => tokens;
 """
 
 
@@ -67,7 +68,7 @@ assert.ok(partial.includes('本月 0</div>'), partial);
 """)
 
     def test_token_drawer_exposes_name_editor_with_escaped_value(self) -> None:
-        self.run_console(("formatSuccessRate", "openTokenDetail"), r"""
+        self.run_console(("formatSuccessRate", "getTokenDetailNeighbors", "renderDrawerNeighborNav", "openTokenDetail"), r"""
 const escapeHtml = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 let payload = {tokens: [{id: 3, name: 'Team <A> "ops"', token: 'tvly-abc', stats: {}}]};
 const getServicePayload = () => payload;
@@ -87,8 +88,37 @@ assert.ok(drawer.bodyHtml.includes('maxlength="120"'), drawer.bodyHtml);
 assert.ok(drawer.bodyHtml.includes(`onclick="renameToken('tavily', 3, this)"`), drawer.bodyHtml);
 """)
 
+    def test_token_drawer_navigation_buttons_follow_list_order(self) -> None:
+        self.run_console(("formatSuccessRate", "getTokenDetailNeighbors", "renderDrawerNeighborNav", "openTokenDetail"), r"""
+const escapeHtml = value => String(value ?? '');
+const tokens = [
+  {id: 11, name: 'A', token: 'tvly-a', stats: {}},
+  {id: 12, name: 'B', token: 'tvly-b', stats: {}},
+  {id: 13, name: 'C', token: 'tvly-c', stats: {}},
+];
+const getServicePayload = () => ({tokens});
+const getServiceDisplayLabel = () => 'Tavily';
+let drawer;
+const openDetailDrawer = value => { drawer = value; };
+const loadTokenRecentCalls = () => {};
+const maskToken = value => value;
+const renderTokenQuota = () => '';
+const drawerMetric = (label, value, hint = '') => `${label}:${value}:${hint}`;
+const drawerSection = (title, body) => `<section>${title}:${body}</section>`;
+const renderDrawerActionGroup = (title, body) => `<group>${title}:${body}</group>`;
+openTokenDetail('tavily', 12);
+assert.ok(drawer.actionsHtml.includes(`onclick="openTokenDetail('tavily', 11)"`), drawer.actionsHtml);
+assert.ok(drawer.actionsHtml.includes(`onclick="openTokenDetail('tavily', 13)"`), drawer.actionsHtml);
+assert.ok(drawer.actionsHtml.includes('第 2 / 3 个'), drawer.actionsHtml);
+openTokenDetail('tavily', 11);
+assert.ok(drawer.actionsHtml.includes('title="已经是第一个 Token"'), drawer.actionsHtml);
+assert.ok(!drawer.actionsHtml.includes(`onclick="openTokenDetail('tavily', 10)"`));
+openTokenDetail('tavily', 13);
+assert.ok(drawer.actionsHtml.includes('title="已经是最后一个 Token"'), drawer.actionsHtml);
+""")
+
     def test_token_drawer_shows_rate_cards_and_hints(self) -> None:
-        self.run_console(("formatSuccessRate", "openTokenDetail"), r"""
+        self.run_console(("formatSuccessRate", "getTokenDetailNeighbors", "renderDrawerNeighborNav", "openTokenDetail"), r"""
 const escapeHtml = value => String(value ?? '');
 let payload = {tokens: [{id: 1, name: 'T', token: 'tvly-abc', stats: {today_success: 3, today_failed: 1, month_success: 58, month_failed: 5, hour_count: 2}}]};
 const getServicePayload = () => payload;

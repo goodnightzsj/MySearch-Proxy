@@ -7438,6 +7438,42 @@ window.addEventListener('resize', () => {
   });
 });
 
+function getTokenDetailNeighbors(service, tokenId) {
+  const payload = getServicePayload(service);
+  const filtered = getFilteredTokens(service, payload?.tokens || []);
+  const index = filtered.findIndex((item) => Number(item.id) === Number(tokenId));
+  if (index === -1) return { prev: null, next: null, index: -1, total: filtered.length };
+  return {
+    prev: index > 0 ? filtered[index - 1] : null,
+    next: index < filtered.length - 1 ? filtered[index + 1] : null,
+    index,
+    total: filtered.length,
+  };
+}
+
+function getKeyDetailNeighbors(service, keyId) {
+  const payload = getServicePayload(service);
+  const filtered = getFilteredKeys(service, payload?.keys || []);
+  const index = filtered.findIndex((item) => Number(item.id) === Number(keyId));
+  if (index === -1) return { prev: null, next: null, index: -1, total: filtered.length };
+  return {
+    prev: index > 0 ? filtered[index - 1] : null,
+    next: index < filtered.length - 1 ? filtered[index + 1] : null,
+    index,
+    total: filtered.length,
+  };
+}
+
+function renderDrawerNeighborNav(kind, service, neighbors, openFn) {
+  if (neighbors.total <= 1 || neighbors.index < 0) return '';
+  const label = kind === 'key' ? 'Key' : 'Token';
+  return `
+    <button class="btn btn-soft" type="button" ${neighbors.prev ? `onclick="${openFn}('${service}', ${neighbors.prev.id})"` : 'disabled'} title="${neighbors.prev ? `上一个 ${label}` : `已经是第一个 ${label}`}">← 上一个</button>
+    <button class="btn btn-soft" type="button" ${neighbors.next ? `onclick="${openFn}('${service}', ${neighbors.next.id})"` : 'disabled'} title="${neighbors.next ? `下一个 ${label}` : `已经是最后一个 ${label}`}">下一个 →</button>
+    <span class="drawer-nav-position">第 ${fmtNum(neighbors.index + 1)} / ${fmtNum(neighbors.total)} 个</span>
+  `;
+}
+
 function openTokenDetail(service, tokenId) {
   const payload = getServicePayload(service);
   const token = (payload?.tokens || []).find((item) => Number(item.id) === Number(tokenId));
@@ -7449,6 +7485,7 @@ function openTokenDetail(service, tokenId) {
   const stats = token.stats || {};
   const todayRate = formatSuccessRate(stats.today_success, stats.today_failed);
   const monthRate = formatSuccessRate(stats.month_success, stats.month_failed);
+  const neighbors = getTokenDetailNeighbors(service, token.id);
   const label = getServiceDisplayLabel(service);
   ensureResourceWorkspace(service, 'tokens');
   openDetailDrawer({
@@ -7489,6 +7526,7 @@ function openTokenDetail(service, tokenId) {
     ].join(''),
     actionsHtml: [
       renderDrawerActionGroup('维护动作', `
+        ${renderDrawerNeighborNav('token', service, neighbors, 'openTokenDetail')}
         <button class="btn btn-soft" type="button" onclick="copyTokenById('${service}', ${token.id}, this)">复制 Token</button>
         <button class="btn btn-soft" type="button" onclick="copyCurrentViewLink()">复制链接</button>
         <button class="btn btn-soft" type="button" onclick="openUsageLogs({ service: '${service}', tokenId: ${token.id} })">查看调用日志</button>
@@ -7585,6 +7623,7 @@ function openKeyDetail(service, keyId) {
   const availability = getKeyAvailability(key);
   const disabledDetail = formatDisabledDetail(key);
   const keyRate = formatSuccessRate(key.total_used, key.total_failed);
+  const neighbors = getKeyDetailNeighbors(service, key.id);
   const label = getServiceDisplayLabel(service);
   ensureResourceWorkspace(service, 'keys');
   openDetailDrawer({
@@ -7623,6 +7662,7 @@ function openKeyDetail(service, keyId) {
     ].join(''),
     actionsHtml: [
       renderDrawerActionGroup('维护动作', `
+        ${renderDrawerNeighborNav('key', service, neighbors, 'openKeyDetail')}
         <button class="btn btn-soft" type="button" onclick="toggleKey('${service}', ${key.id}, ${availability.schedulable ? 0 : 1}, this)">${escapeHtml(availability.actionLabel)} Key</button>
         ${availability.restricted && availability.schedulable ? `<button class="btn btn-soft" type="button" onclick="toggleKey('${service}', ${key.id}, 1, this)">恢复端点</button>` : ''}
         <button class="btn btn-soft" type="button" onclick="copyCurrentViewLink()">复制链接</button>

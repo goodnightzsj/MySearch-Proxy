@@ -127,7 +127,8 @@ assert.doesNotMatch(renderKeyQuota('tavily', key), /NaN|剩余 0/);
     def test_key_table_summary_keeps_errors_in_detail_and_zero_distinct_from_unknown(self) -> None:
         self.run_console(("getKeyAvailability", "formatDisabledDetail", "renderKeyStatusSummary",
                           "renderKeyQuotaSummary", "renderKeyHealthEvidence", "renderKeyQuota", "renderAccountQuota", "quotaBar",
-                          "drawerMetric", "drawerSection", "renderDrawerActionGroup", "openKeyDetail"), r"""
+                          "drawerMetric", "drawerSection", "renderDrawerActionGroup", "getKeyDetailNeighbors", "renderDrawerNeighborNav", "openKeyDetail"), r"""
+global.getFilteredKeys = (service, keys) => keys;
 const key = {id: 251, key_masked: 'fc-demo***41f3', email: 'synthetic@example.invalid', active: 0,
   disabled_reason: 'quota_exhausted', disabled_detail: 'RAW_MARKER <unsafe> ' + 'quota exhausted '.repeat(100),
   usage_account_remaining: 0, usage_sync_error: 'SYNC_MARKER <unsafe>'};
@@ -233,11 +234,12 @@ for (const mode of ['local', 'upstream']) {
 
     def test_key_usage_summary_rate_and_drawer_metric_hint(self) -> None:
         self.run_console(("getKeyAvailability", "formatDisabledDetail", "renderKeyUsageSummary", "renderKeyHealthEvidence", "renderKeyQuota", "renderAccountQuota", "quotaBar",
-                          "drawerMetric", "drawerSection", "renderDrawerActionGroup", "openKeyDetail"), r"""
+                          "drawerMetric", "drawerSection", "renderDrawerActionGroup", "getKeyDetailNeighbors", "renderDrawerNeighborNav", "openKeyDetail"), r"""
 const html = renderKeyUsageSummary({total_used: 115, total_failed: 17, last_used_at: '2026-11-20T21:55:09Z'});
 assert.ok(html.includes('成功率 <b>87%</b>'), html);
 const empty = renderKeyUsageSummary({});
 assert.ok(!empty.includes('成功率'), empty);
+global.getFilteredKeys = (service, keys) => keys;
 const key = {id: 9, key_masked: 'fc-demo***41f3', email: 'synthetic@example.invalid', active: 1, total_used: 58, total_failed: 5};
 global.getServicePayload = () => ({keys: [key]});
 global.getServiceDisplayLabel = () => 'Firecrawl';
@@ -248,6 +250,30 @@ openKeyDetail('firecrawl', 9);
 assert.ok(drawer.summaryHtml.includes('失败 5 · 成功率 92%'), drawer.summaryHtml);
 assert.ok(drawer.actionsHtml.includes('copyCurrentViewLink()'), drawer.actionsHtml);
 assert.ok(drawer.bodyHtml.includes('<span>成功率</span><strong>92%</strong>'), drawer.bodyHtml);
+""")
+
+    def test_key_drawer_navigation_buttons_follow_list_order(self) -> None:
+        self.run_console(("getKeyAvailability", "formatDisabledDetail", "renderKeyHealthEvidence", "renderKeyQuota", "renderAccountQuota", "quotaBar",
+                          "drawerMetric", "drawerSection", "renderDrawerActionGroup", "getKeyDetailNeighbors", "renderDrawerNeighborNav", "openKeyDetail"), r"""
+global.getFilteredKeys = (service, keys) => keys;
+const keys = [
+  {id: 21, key_masked: 'fc-a***1', email: 'a@example.invalid', active: 1},
+  {id: 22, key_masked: 'fc-b***2', email: 'b@example.invalid', active: 1},
+  {id: 23, key_masked: 'fc-c***3', email: 'c@example.invalid', active: 1},
+];
+global.getServicePayload = () => ({keys});
+global.getServiceDisplayLabel = () => 'Firecrawl';
+let drawer;
+global.openDetailDrawer = value => { drawer = value; };
+global.loadTokenRecentCalls = () => {};
+openKeyDetail('firecrawl', 22);
+assert.ok(drawer.actionsHtml.includes(`onclick="openKeyDetail('firecrawl', 21)"`), drawer.actionsHtml);
+assert.ok(drawer.actionsHtml.includes(`onclick="openKeyDetail('firecrawl', 23)"`), drawer.actionsHtml);
+assert.ok(drawer.actionsHtml.includes('第 2 / 3 个'), drawer.actionsHtml);
+openKeyDetail('firecrawl', 21);
+assert.ok(drawer.actionsHtml.includes('title="已经是第一个 Key"'), drawer.actionsHtml);
+openKeyDetail('firecrawl', 23);
+assert.ok(drawer.actionsHtml.includes('title="已经是最后一个 Key"'), drawer.actionsHtml);
 """)
 
     def test_quota_unknown_zero_and_stale_are_distinct(self) -> None:
