@@ -112,6 +112,8 @@ FUNCTIONS = (
     "getActiveWorkspaceTab",
     "syncWorkspaceHash",
     "parseQuickstartHash",
+    "parseQuickstartDetailHash",
+    "buildQuickstartHash",
     "syncQuickstartHash",
     "applyWorkspaceHash",
     "setWorkspaceTab",
@@ -239,7 +241,47 @@ assert.equal(parseQuickstartHash('#/config'), 'config');
 assert.equal(parseQuickstartHash('#/bogus'), '');
 assert.equal(parseQuickstartHash(''), '');
 assert.equal(parseQuickstartHash('#/install/extra'), 'install');
+assert.equal(parseQuickstartHash('#/tokens/3'), 'tokens');
+assert.deepEqual(parseQuickstartDetailHash('#/tokens/3'), {tab: 'tokens', detail: {kind: 'token', id: 3}});
+assert.equal(parseQuickstartDetailHash('#/tokens'), null);
+assert.equal(parseQuickstartDetailHash('#/tokens/0'), null);
+assert.equal(parseQuickstartDetailHash('#/install/3'), null);
+assert.equal(buildQuickstartHash('tokens', {id: 3}), '#/tokens/3');
+assert.equal(buildQuickstartHash('tokens'), '#/tokens');
+assert.equal(buildQuickstartHash('install', {id: 3}), '#/install');
 """)
+
+    def test_mysearch_token_detail_hash_flow(self) -> None:
+        self.run_console(r"""
+PAGE_KIND = 'mysearch';
+globalThis.isShellVisible = () => false;
+window.location.hash = '#/tokens';
+historyCalls.length = 0;
+syncResourceHash('mysearch', 'token', 3);
+assert.deepEqual(historyCalls, [['push', '#/tokens/3']]);
+syncResourceHash('mysearch', 'token', 3);
+assert.equal(historyCalls.length, 1, 'same quickstart detail hash is a no-op');
+syncResourceHash('mysearch', 'token', 4);
+assert.deepEqual(historyCalls.at(-1), ['replace', '#/tokens/4']);
+historyCalls.length = 0;
+clearResourceHash();
+assert.deepEqual(historyCalls, [['replace', '#/tokens']]);
+assert.equal(window.location.hash, '#/tokens');
+syncResourceHash('tavily', 'token', 3);
+assert.equal(historyCalls.length, 1, 'non-mysearch service ignored on mysearch page');
+activeQuickstartTab = 'config';
+calls.length = 0;
+ensureResourceWorkspace('mysearch', 'tokens');
+assert.deepEqual(calls, [['setQuickstartTab', 'tokens', false]]);
+assert.equal(activeQuickstartTab, 'tokens');
+window.location.hash = '#/tokens/3';
+calls.length = 0;
+applyHash('#/tokens/3');
+assert.deepEqual(calls, [['setQuickstartTab', 'tokens', false], ['openWorkspaceDetail', 'token', 'mysearch', 3]]);
+calls.length = 0;
+applyInitialLogsHash();
+assert.deepEqual(calls, [['openWorkspaceDetail', 'token', 'mysearch', 3]]);
+""", functions=(*FUNCTIONS, "syncResourceHash", "clearResourceHash", "ensureResourceWorkspace"))
 
     def test_parse_and_build_logs_hash(self) -> None:
         self.run_console(r"""

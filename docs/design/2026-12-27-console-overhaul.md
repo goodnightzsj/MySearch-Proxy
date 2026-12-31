@@ -3032,3 +3032,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   成功提示「已复制当前视图链接」。
 - 测试：`test_console_token_summary` 与 `test_console_operations` 断言抽屉动作区包含 `copyCurrentViewLink()`；
   资源版本 `console-redesign-142`。
+
+## 184. 第一百七十七轮（2026-12-31）：`/mysearch` 通用 Token 详情深链
+
+- 新增 `parseQuickstartDetailHash(hash)`（仅 `#/tokens/<正整数>` 返回 `{tab:'tokens', detail:{kind:'token', id}}`）与
+  `buildQuickstartHash(tab, detail)`；`syncQuickstartHash` 在当前 hash 为同 tab 的 token 深链时保留 id。
+- `ensureResourceWorkspace`：`/mysearch` 页 service=mysearch / tab=tokens 时切到 tokens 分区（`setQuickstartTab('tokens', false)`）；
+  `syncResourceHash`：`/mysearch` 页 mysearch token 打开时 push `#/tokens/<id>`（当前已是 quickstart 深链则 replace）；
+  `clearResourceHash`：`/mysearch` 页从 `#/tokens/<id>` 恢复 `#/tokens`。
+- `applyHash` / `applyInitialLogsHash` 支持 `/mysearch` 的 quickstart token 深链：进入时打开 token 抽屉（`openWorkspaceDetail('token','mysearch',id)`），
+  从深链退回普通分区 hash 时关闭抽屉（`preserveHash`）；`initWorkspaceHash` 通过 `parseQuickstartHash` 取到 `tokens` 并保留详情 hash。
+- 测试：`test_console_hash_routing` 新增 `parseQuickstartDetailHash` / `buildQuickstartHash` 断言与
+  `test_mysearch_token_detail_hash_flow`（push / replace / clear / ensure / applyHash / applyInitialLogsHash）；资源版本
+  `console-redesign-143`。

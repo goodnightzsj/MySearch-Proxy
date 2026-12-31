@@ -913,11 +913,26 @@ function parseQuickstartHash(hash) {
   return ['config', 'install', 'tokens'].includes(tab) ? tab : '';
 }
 
+function parseQuickstartDetailHash(hash) {
+  const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (parts[0] !== 'tokens' || !/^[1-9]\d*$/.test(parts[1] || '')) return null;
+  return { tab: 'tokens', detail: { kind: 'token', id: Number(parts[1]) } };
+}
+
+function buildQuickstartHash(tab, detail = null) {
+  const safeTab = ['config', 'install', 'tokens'].includes(tab) ? tab : 'config';
+  const id = detail ? Number(detail.id) : NaN;
+  if (safeTab === 'tokens' && Number.isInteger(id) && id > 0) return `#/tokens/${id}`;
+  return `#/${safeTab}`;
+}
+
 function syncQuickstartHash(tab) {
   if (PAGE_KIND !== 'mysearch') return;
   if (parseLogsHash(window.location.hash)) return;  // 深链加载时首轮渲染不得覆盖调用日志 hash
   if (parseDiagnosticsHash(window.location.hash)) return;
-  const nextHash = `#/${tab}`;
+  const current = parseQuickstartDetailHash(window.location.hash);
+  const detail = current?.detail && current.tab === tab ? current.detail : null;
+  const nextHash = buildQuickstartHash(tab, detail);
   if (window.location.hash === nextHash) return;
   if (typeof window.history?.replaceState === 'function') {
     window.history.replaceState(null, '', nextHash);
@@ -1116,18 +1131,23 @@ function applyHash(hash) {
   if (isShellVisible('usage-logs')) closeUsageLogs();
   const detailShell = document.getElementById('detail-drawer');
   const workspaceParsed = PAGE_KIND === 'console' ? parseWorkspaceHash(hash) : null;
+  const quickstartParsed = PAGE_KIND === 'mysearch' ? parseQuickstartDetailHash(hash) : null;
   if (isShellVisible('detail-drawer')) {
     const kind = detailShell?.dataset?.kind;
     if (kind === 'diagnostics') closeDetailDrawer({ preserveHash: true });
     else if (kind === 'token' || kind === 'key') {
-      const sameResource = workspaceParsed?.detail && workspaceParsed.detail.kind === kind
+      const sameConsole = workspaceParsed?.detail && workspaceParsed.detail.kind === kind
         && Number(workspaceParsed.detail.id) === Number(detailShell?.dataset?.resourceId);
-      if (!sameResource) closeDetailDrawer({ preserveHash: true });
+      const sameQuickstart = quickstartParsed?.detail && kind === 'token'
+        && Number(quickstartParsed.detail.id) === Number(detailShell?.dataset?.resourceId);
+      if (!sameConsole && !sameQuickstart) closeDetailDrawer({ preserveHash: true });
     }
   }
   const applied = applyWorkspaceHash(hash);
   if (workspaceParsed?.detail) {
     openWorkspaceDetail(workspaceParsed.detail.kind, workspaceParsed.service, workspaceParsed.detail.id);
+  } else if (quickstartParsed?.detail) {
+    openWorkspaceDetail(quickstartParsed.detail.kind, 'mysearch', quickstartParsed.detail.id);
   }
   return applied;
 }
@@ -1148,6 +1168,12 @@ function applyInitialLogsHash() {
     const parsed = parseWorkspaceHash(window.location.hash);
     if (parsed?.detail) {
       openWorkspaceDetail(parsed.detail.kind, parsed.service, parsed.detail.id);
+      return true;
+    }
+  } else if (PAGE_KIND === 'mysearch') {
+    const parsed = parseQuickstartDetailHash(window.location.hash);
+    if (parsed?.detail) {
+      openWorkspaceDetail(parsed.detail.kind, 'mysearch', parsed.detail.id);
       return true;
     }
   }
@@ -1642,17 +1668,33 @@ function closeDetailDrawer(options = {}) {
 }
 
 function ensureResourceWorkspace(service, tab) {
+  if (PAGE_KIND === 'mysearch') {
+    if (service === 'mysearch' && tab === 'tokens' && activeQuickstartTab !== 'tokens') setQuickstartTab('tokens', false);
+    return;
+  }
   if (PAGE_KIND !== 'console' || !WORKSPACE_META[service] || service === 'overview') return;
   if (activeService !== service) setActiveService(service);
   if (getActiveWorkspaceTab(service) !== tab) setWorkspaceTab(service, tab);
 }
 
 function syncResourceHash(service, kind, id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  if (PAGE_KIND === 'mysearch') {
+    if (service !== 'mysearch' || kind !== 'token') return;
+    if (typeof window === 'undefined' || typeof window.history?.pushState !== 'function') return;
+    const nextHash = buildQuickstartHash('tokens', { id: numericId });
+    if (!nextHash || window.location?.hash === nextHash) return;
+    if (parseQuickstartDetailHash(window.location?.hash)) {
+      window.history.replaceState(null, '', nextHash);
+    } else {
+      window.history.pushState(null, '', nextHash);
+    }
+    return;
+  }
   if (PAGE_KIND !== 'console' || !WORKSPACE_META[service] || service === 'overview') return;
   if (typeof window === 'undefined' || typeof window.history?.pushState !== 'function') return;
   const tab = kind === 'token' ? 'tokens' : 'keys';
-  const numericId = Number(id);
-  if (!Number.isInteger(numericId) || numericId <= 0) return;
   const nextHash = buildWorkspaceHash(service, tab, { id: numericId });
   if (!nextHash || window.location?.hash === nextHash) return;
   const parsed = parseWorkspaceHash(window.location?.hash);
@@ -1664,7 +1706,17 @@ function syncResourceHash(service, kind, id) {
 }
 
 function clearResourceHash() {
-  if (PAGE_KIND !== 'console' || typeof window === 'undefined' || !window.location) return;
+  if (typeof window === 'undefined' || !window.location) return;
+  if (PAGE_KIND === 'mysearch') {
+    const parsed = parseQuickstartDetailHash(window.location.hash);
+    if (!parsed?.detail) return;
+    const nextHash = buildQuickstartHash(parsed.tab);
+    if (typeof window.history?.replaceState === 'function' && window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+    return;
+  }
+  if (PAGE_KIND !== 'console') return;
   const parsed = parseWorkspaceHash(window.location.hash);
   if (!parsed?.detail) return;
   const nextHash = buildWorkspaceHash(parsed.service, parsed.tab);
