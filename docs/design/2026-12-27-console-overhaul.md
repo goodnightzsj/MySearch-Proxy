@@ -3605,3 +3605,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - `getFilteredTokens` 新增 `sort === 'month'`：按本月调用总数（`month_success + month_failed`）降序，同量按创建时间倒序；
   Provider 工作台与 `/mysearch` Token 排序控件各新增「本月调用 / 按本月调用」按钮（`data-token-sort="month"`）。
 - 测试：`tests/test_console_rate_sort.py` +2（本月排序顺序、两处按钮标记，6 项）；资源版本 `console-redesign-184`。
+
+## 238. 第二百二十轮（2027-01-01）：移动端详情抽屉吸顶标题栏
+
+- 承接 r216 对日志弹层的处理：≤720px 时 `.detail-drawer-head` 改 `position: sticky; top: -22px`（负边距贴齐抽屉左右 /
+  顶部，`background: var(--surface-strong)` + 底边线，z-index 3，`padding: 14px 22px 10px`），Token / Key / 请求诊断 /
+  操作记录抽屉在滚动长内容时标题、状态副标题与「关闭」按钮始终可见；桌面端保持静态头部不变。
+- 测试：新增 `tests/test_console_drawer_sticky.py`（移动端吸顶规则在首个 720 块内、桌面端不吸顶）；资源版本
+  `console-redesign-185`。

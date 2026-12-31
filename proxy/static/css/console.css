@@ -5845,6 +5845,16 @@ body.theme-dark .shortcut-help {
     max-height: calc(100dvh - 28px);
   }
 
+  .detail-drawer-head {
+    position: sticky;
+    top: -22px;
+    z-index: 3;
+    margin: -22px -22px 0;
+    padding: 14px 22px 10px;
+    background: var(--surface-strong);
+    border-bottom: 1px solid var(--border);
+  }
+
   .quickstart-install-steps,
   .table-legend {
     flex-direction: column;
