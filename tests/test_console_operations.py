@@ -44,6 +44,7 @@ function node(id) {
   return nodes.get(id);
 }
 const document = {getElementById: node, querySelectorAll: () => []};
+const KEY_PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100];
 const timers = [];
 const setTimeout = callback => timers.push(callback);
 const sleep = async () => {};
