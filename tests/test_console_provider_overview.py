@@ -76,7 +76,9 @@ const fc = elements['overview-firecrawl'].innerHTML;
 assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'firecrawl today card drills into today logs');
 assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', month: utcMonthString() })" title="查看本月（UTC）代理调用日志"`), 'firecrawl month card drills into month logs');
 assert.ok(fc.includes('成功 8 / 失败 1 · 成功率 89%'), 'firecrawl month card hint includes month failures');
-assert.equal((fc.match(/stat-box-action/g) || []).length, 2, 'today and month are the only action cards');
+assert.ok(fc.includes('<div class="label">今日成功率</div>\n      <div class="value">50%</div>'), 'firecrawl today success rate card');
+assert.ok(fc.includes(`onclick="openUsageLogs({ service: 'firecrawl', date: utcDateString(0), result: 'failed' })" title="查看今日（UTC）失败调用日志"`), 'firecrawl today rate drills into failed logs when failures exist');
+assert.equal((fc.match(/stat-box-action/g) || []).length, 3, 'today, month and success rate are action cards');
 
 renderOverview('tavily', {
   routing: {effective_mode: 'upstream'},
@@ -87,8 +89,18 @@ const tv = elements['overview-tavily'].innerHTML;
 assert.ok(tv.includes(`onclick="openUsageLogs({ service: 'tavily', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'tavily upstream today card drills into today logs');
 assert.ok(tv.includes(`onclick="openUsageLogs({ service: 'tavily', month: utcMonthString() })" title="查看本月（UTC）代理调用日志"`), 'tavily upstream month card drills into month logs');
 assert.ok(tv.includes('成功 10 / 失败 2 · 成功率 83%'), 'tavily upstream month card hint includes month failures');
-assert.equal((tv.match(/stat-box-action/g) || []).length, 2, 'tavily upstream today and month are action cards');
+assert.ok(tv.includes('<div class="label">今日成功率</div>\n        <div class="value">100%</div>'), 'tavily upstream today success rate card');
+assert.ok(tv.includes(`onclick="openUsageLogs({ service: 'tavily', date: utcDateString(0) })" title="查看今日（UTC）代理调用日志"`), 'tavily upstream today rate falls back to today logs without failures');
+assert.equal((tv.match(/stat-box-action/g) || []).length, 3, 'tavily upstream today, month and success rate are action cards');
 assert.ok(!tv.includes('NaN') && !tv.includes('undefined'));
+
+renderOverview('firecrawl', {
+  overview: {today_count: 0, today_success: 0, today_failed: 0, month_count: 0, month_success: 0, month_failed: 0},
+  keys_active: 1, keys_total: 1, real_quota: {total_limit: 10, total_used: 0, total_remaining: 10},
+});
+const fcEmpty = elements['overview-firecrawl'].innerHTML;
+assert.ok(fcEmpty.includes('<div class="label">今日成功率</div>\n      <div class="value">暂无</div>'), 'empty today rate shows 暂无');
+assert.ok(!fcEmpty.includes('NaN') && !fcEmpty.includes('undefined'));
 """
         script = HARNESS + "\n".join(functions) + "\n" + scenario
         result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)

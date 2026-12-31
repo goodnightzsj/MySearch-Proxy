@@ -6414,6 +6414,10 @@ function renderOverview(service, payload) {
   const overview = payload.overview || {};
   const quota = payload.real_quota || {};
   const monthRate = formatSuccessRate(overview.month_success, overview.month_failed);
+  const todayRate = formatSuccessRate(overview.today_success, overview.today_failed);
+  const todayRateOnclick = Number(overview.today_failed || 0) > 0
+    ? `openUsageLogs({ service: '${service}', date: utcDateString(0), result: 'failed' })`
+    : `openUsageLogs({ service: '${service}', date: utcDateString(0) })`;
   const tavilyUpstream = service === 'tavily' ? getTavilyUpstreamSummary(payload) : null;
 
   if (service === 'exa') {
@@ -6498,6 +6502,11 @@ function renderOverview(service, payload) {
         <div class="value">${fmtNum(overview.month_count || 0)}</div>
         <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}${monthRate ? ` · 成功率 ${monthRate}` : ''}</div>
       </button>
+      <button type="button" class="stat-box stat-box-action" onclick="${todayRateOnclick}" title="${Number(overview.today_failed || 0) > 0 ? '查看今日（UTC）失败调用日志' : '查看今日（UTC）代理调用日志'}">
+        <div class="label">今日成功率</div>
+        <div class="value">${todayRate || '暂无'}</div>
+        <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
+      </button>
       <div class="stat-box">
         <div class="label">本地回退 Key</div>
         <div class="value">${fmtNum(payload.keys_active || 0)} <span class="muted">/ ${fmtNum(payload.keys_total || 0)}</span></div>
@@ -6551,6 +6560,11 @@ function renderOverview(service, payload) {
       <div class="label">本月代理调用</div>
       <div class="value">${fmtNum(overview.month_count || 0)}</div>
       <div class="hint">成功 ${fmtNum(overview.month_success || 0)} / 失败 ${fmtNum(overview.month_failed || 0)}${monthRate ? ` · 成功率 ${monthRate}` : ''}</div>
+    </button>
+    <button type="button" class="stat-box stat-box-action" onclick="${todayRateOnclick}" title="${Number(overview.today_failed || 0) > 0 ? '查看今日（UTC）失败调用日志' : '查看今日（UTC）代理调用日志'}">
+      <div class="label">今日成功率</div>
+      <div class="value">${todayRate || '暂无'}</div>
+      <div class="hint">成功 ${fmtNum(overview.today_success || 0)} / 失败 ${fmtNum(overview.today_failed || 0)}</div>
     </button>
   `;
 }

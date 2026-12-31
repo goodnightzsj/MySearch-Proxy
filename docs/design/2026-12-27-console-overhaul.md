@@ -2999,3 +2999,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`test_proxy_diagnostics` 新增 `test_physical_attempts_include_provider_breakdown`（多 Provider 计数 / 排序 /
   失败数 / 过滤范围 / 逻辑汇总无 providers）；`test_console_diagnostics` 新增
   `test_physical_provider_breakdown_chips_filter_by_provider`；资源版本 `console-redesign-139`。
+
+## 181. 第一百七十四轮（2026-12-31）：Provider 工作台补齐「今日成功率」卡片
+
+- `renderOverview` 顶部统一计算 `todayRate = formatSuccessRate(overview.today_success, overview.today_failed)` 与
+  `todayRateOnclick`（今日有失败 → 今日失败日志，否则今日调用日志）；Tavily upstream 与默认分支（Firecrawl 等）
+  在「本月代理调用」后新增「今日成功率」卡片（值 `todayRate || '暂无'`，提示 `成功 X / 失败 Y`），与 Exa 既有卡片对齐。
+- 测试：`test_console_provider_overview` 断言 Firecrawl 50% / Tavily upstream 100% / 空样本「暂无」、下钻目标与
+  `stat-box-action` 计数（3）；资源版本 `console-redesign-140`。
