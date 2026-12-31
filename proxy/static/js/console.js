@@ -7648,9 +7648,15 @@ function runAutoRefreshTick() {
   if (document.hidden) return;
   if (!isShellVisible('dashboard')) return;
   autoRefreshInFlight = true;
-  Promise.resolve(forceRefreshConsole()).finally(() => {
-    autoRefreshInFlight = false;
-  });
+  Promise.resolve(forceRefreshConsole())
+    .then(async () => {
+      if (!isShellVisible('detail-drawer')) return;
+      const drawer = document.getElementById('detail-drawer');
+      if (drawer && drawer.dataset.kind === 'diagnostics') await loadRequestDiagnostics(diagnosticsService);
+    })
+    .finally(() => {
+      autoRefreshInFlight = false;
+    });
 }
 
 function setAutoRefresh(enabled) {

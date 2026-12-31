@@ -33,7 +33,12 @@ let refreshCalls = 0;
 const refreshResolvers = [];
 const forceRefreshConsole = () => { refreshCalls += 1; return new Promise(resolve => refreshResolvers.push(resolve)); };
 let dashboardVisible = true;
-const isShellVisible = id => id === 'dashboard' && dashboardVisible;
+const extraShells = {};
+const isShellVisible = id => (id === 'dashboard' ? dashboardVisible : Boolean(extraShells[id]));
+const detailDrawer = { dataset: { kind: '' } };
+const modalCalls = [];
+const loadRequestDiagnostics = async service => { modalCalls.push(['diagnostics', service]); };
+let diagnosticsService = 'mysearch';
 const buttons = [];
 function makeToggleButton() {
   const classes = new Set();
@@ -53,6 +58,7 @@ function makeToggleButton() {
 }
 const document = {
   hidden: false,
+  getElementById: id => (id === 'detail-drawer' ? detailDrawer : null),
   querySelectorAll: selector => (selector === '[data-auto-refresh-toggle]' ? buttons : []),
 };
 const intervals = [];
@@ -215,6 +221,32 @@ dashboardVisible = true;
 setAutoRefresh(false);
 tick();
 assert.equal(refreshCalls, 2, 'disabled skips');
+""")
+
+    def test_tick_refreshes_open_diagnostics_drawer(self) -> None:
+        self.run_console(r"""
+setAutoRefresh(true);
+const tick = intervals[0].fn;
+extraShells['detail-drawer'] = true;
+detailDrawer.dataset.kind = 'diagnostics';
+diagnosticsService = 'tavily';
+tick();
+refreshResolvers.shift()(true);
+await flush();
+assert.deepEqual(modalCalls, [['diagnostics', 'tavily']]);
+modalCalls.length = 0;
+
+detailDrawer.dataset.kind = 'token';
+tick();
+refreshResolvers.shift()(true);
+await flush();
+assert.deepEqual(modalCalls, [], 'non-diagnostics drawer is not refreshed');
+
+extraShells['detail-drawer'] = false;
+tick();
+refreshResolvers.shift()(true);
+await flush();
+assert.deepEqual(modalCalls, [], 'closed drawer is not refreshed');
 """)
 
     def test_markup_styles_and_init_wiring_present(self) -> None:

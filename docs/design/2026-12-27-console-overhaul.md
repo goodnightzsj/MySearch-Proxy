@@ -3190,3 +3190,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - `_usage_logs_modal.html` 底栏动作区新增 `#usage-logs-refresh`（`onclick="loadUsageLogs()"`，title
   「重新读取当前筛选条件下的调用日志」），按当前 `usageLogsState` 重新请求 `/api/usage/logs`，不重置筛选或页码。
 - 测试：`test_console_usage_logs` 模板断言加入刷新按钮；资源版本 `console-redesign-156`。
+
+## 202. 第一百九十二轮（2026-12-31）：自动刷新同步重载请求诊断
+
+- `runAutoRefreshTick` 在 `forceRefreshConsole()` 完成后检查 `#detail-drawer` 是否打开且
+  `dataset.kind === 'diagnostics'`，是则调用 `loadRequestDiagnostics(diagnosticsService)`，保持当前
+  Provider / 时间 / 结果 / 关键字筛选；调用日志弹层已由 `refresh()` 在每次刷新后重载，不重复触发。
+- 测试：`test_console_auto_refresh` 新增诊断抽屉自动重载 / 非诊断抽屉不刷新 / 关闭抽屉不刷新断言（7 项）；
+  资源版本 `console-redesign-157`。
