@@ -29,7 +29,7 @@ const getKeyAvailability = key => ({schedulable: key.state === 'active'});
 const window = { matchMedia: () => ({ matches: false }) };
 """
 
-FUNCTIONS = ("renderPoolGlance", "renderGlanceCard", "formatSuccessRate", "jumpToKeyTable")
+FUNCTIONS = ("renderPoolGlance", "renderGlanceCard", "formatSuccessRate", "jumpToKeyTable", "getKeyRemaining")
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -89,7 +89,7 @@ renderPoolGlance('tavily', {tokens: [], keys: [
 ]});
 const html = nodes['key-glance-tavily'].innerHTML;
 assert.ok(html.includes('可调度 Key'));
-assert.ok(html.includes('隔离 1 · 总数 2 · 累计成功率 90%'));
+assert.ok(html.includes('隔离 1 · 总数 2 · 累计成功率 90% · 低额度 0'));
 assert.ok(html.includes('同步异常'));
 assert.ok(!html.includes('undefined'));
 assert.ok(html.includes("jumpToKeyTable('tavily', 'active')"), html);

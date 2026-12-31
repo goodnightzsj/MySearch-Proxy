@@ -1655,6 +1655,11 @@ function getFilteredKeys(service, keys) {
     items = items.filter((key) => Number(key.active) !== 1);
   } else if (state.filter === 'error') {
     items = items.filter((key) => Boolean((key.usage_sync_error || '').trim()));
+  } else if (state.filter === 'low') {
+    items = items.filter((key) => {
+      const remaining = getKeyRemaining(key);
+      return Number.isFinite(remaining) && remaining <= 100;
+    });
   } else if (state.filter === 'issue') {
     items = items.filter((key) => hasKeyIssue(service, key));
   }
@@ -4734,6 +4739,7 @@ function renderServiceShells() {
                         <button type="button" class="mini-switch-btn" data-service="${service}" data-key-filter="active" aria-pressed="false" onclick="setKeyFilter('${service}', 'active')">可调度</button>
                         <button type="button" class="mini-switch-btn" data-service="${service}" data-key-filter="disabled" aria-pressed="false" onclick="setKeyFilter('${service}', 'disabled')">禁用</button>
                         <button type="button" class="mini-switch-btn" data-service="${service}" data-key-filter="error" aria-pressed="false" onclick="setKeyFilter('${service}', 'error')">异常</button>
+                        <button type="button" class="mini-switch-btn" data-service="${service}" data-key-filter="low" aria-pressed="false" title="剩余额度 ≤ 100" onclick="setKeyFilter('${service}', 'low')">低额度</button>
                       </div>
                       <div class="mini-switch" role="group" aria-label="${meta.label} API Key 排序">
                         <button type="button" class="mini-switch-btn is-active" data-service="${service}" data-key-sort="risk" aria-pressed="true" onclick="setKeySort('${service}', 'risk')">异常优先</button>
@@ -7274,6 +7280,10 @@ function renderPoolGlance(service, payload = {}) {
     const limitedKeys = keys.filter((key) => !getKeyAvailability(key).schedulable).length;
     const syncedKeys = keys.filter((key) => Boolean(key.usage_synced_at)).length;
     const erroredKeys = keys.filter((key) => Boolean(key.usage_sync_error)).length;
+    const lowQuotaKeys = keys.filter((key) => {
+      const remaining = getKeyRemaining(key);
+      return Number.isFinite(remaining) && remaining <= 100;
+    }).length;
     const keyTotals = keys.reduce((acc, key) => {
       acc.success += Number(key.total_used || 0);
       acc.failed += Number(key.total_failed || 0);
@@ -7281,7 +7291,7 @@ function renderPoolGlance(service, payload = {}) {
     }, { success: 0, failed: 0 });
     const keyRate = formatSuccessRate(keyTotals.success, keyTotals.failed);
     keyRoot.innerHTML = [
-      renderGlanceCard('可调度 Key', fmtNum(activeKeys), `隔离 ${fmtNum(limitedKeys)} · 总数 ${fmtNum(keys.length)}${keyRate ? ` · 累计成功率 ${keyRate}` : ''}`, { onclick: `jumpToKeyTable('${service}', 'active')`, title: '筛选可调度 Key' }),
+      renderGlanceCard('可调度 Key', fmtNum(activeKeys), `隔离 ${fmtNum(limitedKeys)} · 总数 ${fmtNum(keys.length)}${keyRate ? ` · 累计成功率 ${keyRate}` : ''} · 低额度 ${fmtNum(lowQuotaKeys)}`, { onclick: `jumpToKeyTable('${service}', 'active')`, title: '筛选可调度 Key' }),
       renderGlanceCard('已同步', fmtNum(syncedKeys), '已有官方或账户级额度信息'),
       renderGlanceCard('同步异常', fmtNum(erroredKeys), erroredKeys ? '建议点击行检查失败原因' : '当前没有同步异常', { onclick: `jumpToKeyTable('${service}', 'error')`, title: '筛选同步异常 Key' }),
     ].join('');

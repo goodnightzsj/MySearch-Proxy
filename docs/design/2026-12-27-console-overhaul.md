@@ -3374,3 +3374,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   新增 `.admin-event-target-link` 链接样式与 focus-visible 轮廓。
 - 测试：`tests/test_console_admin_events.py` 增加目标解析 / 按钮渲染 / 非实体目标不渲染链接 / 点击分发测试
   （7 项）；资源版本 `console-redesign-171`。
+
+## 220. 第二百零七轮（2027-01-01）：API Key 低额度筛选
+
+- `getFilteredKeys` 新增 `filter === 'low'`：`getKeyRemaining(key)` 为有限值且 `<= 100`（与行警告阈值一致）；
+  Key 筛选按钮组新增 `低额度`（`data-key-filter="low"`，title「剩余额度 ≤ 100」）；Key 池概览「可调度 Key」卡
+  hint 追加「低额度 N」。
+- 测试：`tests/test_console_operations.py` 增加低额度阈值 / 可调度保留测试与标记断言；`test_console_pool_glance.py`
+  harness 补 `getKeyRemaining` 并断言 hint 低额度计数；资源版本 `console-redesign-172`。

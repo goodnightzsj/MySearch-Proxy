@@ -332,6 +332,29 @@ state.filter = 'all';
 assert.equal(getFilteredKeys('exa', keys).length, 4);
 """)
 
+    def test_low_quota_filter_matches_remaining_threshold(self) -> None:
+        self.run_console(("getKeyAvailability", "getFilteredKeys", "parseTimeValue", "getKeyRiskScore",
+                          "getKeyRemaining", "getKeyRowClass", "hasKeyIssue"), r"""
+const state = {search: '', filter: 'low', sort: 'risk'};
+global.getKeyTableState = () => state;
+const keys = [
+  {id: 1, active: 1, usage_key_remaining: 0},
+  {id: 2, active: 1, usage_key_remaining: 100},
+  {id: 3, active: 1, usage_key_remaining: 101},
+  {id: 4, active: 1},
+  {id: 5, active: 1, usage_account_remaining: 50},
+];
+assert.deepEqual(getFilteredKeys('firecrawl', keys).map(key => key.id).sort((a, b) => a - b), [1, 2, 5]);
+state.filter = 'active';
+assert.ok(getFilteredKeys('firecrawl', keys).some(key => key.id === 5), 'low quota key stays schedulable');
+""")
+
+    def test_low_quota_filter_markup_present(self) -> None:
+        source = CONSOLE.read_text(encoding="utf-8")
+        self.assertIn('data-key-filter="low"', source)
+        self.assertIn("setKeyFilter('${service}', 'low')", source)
+        self.assertIn("title=\"剩余额度 ≤ 100\"", source)
+
     def test_token_rows_use_detail_button_instead_of_row_button_role(self) -> None:
         self.run_console(("renderTokens", "maskToken"), r"""
 global.syncTokenToolbar = () => {};
