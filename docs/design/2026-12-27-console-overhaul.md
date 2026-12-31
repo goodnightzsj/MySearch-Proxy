@@ -3045,3 +3045,13 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`test_console_hash_routing` 新增 `parseQuickstartDetailHash` / `buildQuickstartHash` 断言与
   `test_mysearch_token_detail_hash_flow`（push / replace / clear / ensure / applyHash / applyInitialLogsHash）；资源版本
   `console-redesign-143`。
+
+## 185. 第一百七十九轮（2026-12-31）：Token / Key 列表「成功率低」排序
+
+- 新增 `successRateRatio(success, failed)`（无样本返回 `null`，否则 success / total）。
+- Token 列表排序新增 `rate`（按钮「成功率低」，title「按本月成功率从低到高（无样本排后）」）：按
+  `month_success / (month_success + month_failed)` 升序，无样本排后；同率按本月样本总数降序，再按创建时间降序。
+- API Key 列表排序新增 `rate`（按钮「成功率低」，title「按累计成功率从低到高（无样本排后）」）：按
+  `total_used / (total_used + total_failed)` 升序，无样本排后；同率按 `total_used` 降序，再按最近使用时间降序。
+- 测试：新增 `tests/test_console_rate_sort.py`（ratio 边界、Token / Key 排序顺序与并列规则、工具栏标记与 title 断言）；
+  资源版本 `console-redesign-144`。

@@ -1489,6 +1489,17 @@ function getFilteredTokens(service, tokens) {
     if (state.sort === 'name') {
       return String(left.name || left.token || '').localeCompare(String(right.name || right.token || ''), 'zh-CN');
     }
+    if (state.sort === 'rate') {
+      const leftRate = successRateRatio(left?.stats?.month_success, left?.stats?.month_failed);
+      const rightRate = successRateRatio(right?.stats?.month_success, right?.stats?.month_failed);
+      if (leftRate === null && rightRate !== null) return 1;
+      if (rightRate === null && leftRate !== null) return -1;
+      if (leftRate !== null && rightRate !== null && rightRate !== leftRate) return leftRate - rightRate;
+      const leftMonth = Number(left?.stats?.month_success || 0) + Number(left?.stats?.month_failed || 0);
+      const rightMonth = Number(right?.stats?.month_success || 0) + Number(right?.stats?.month_failed || 0);
+      if (rightMonth !== leftMonth) return rightMonth - leftMonth;
+      return parseTimeValue(right.created_at) - parseTimeValue(left.created_at);
+    }
     if (state.sort === 'today') {
       const leftToday = Number(left?.stats?.today_success || 0) + Number(left?.stats?.today_failed || 0);
       const rightToday = Number(right?.stats?.today_success || 0) + Number(right?.stats?.today_failed || 0);
@@ -1540,6 +1551,16 @@ function getFilteredKeys(service, keys) {
       return parseTimeValue(right.last_used_at) - parseTimeValue(left.last_used_at);
     }
     if (state.sort === 'usage') {
+      const usageDelta = Number(right.total_used || 0) - Number(left.total_used || 0);
+      if (usageDelta !== 0) return usageDelta;
+      return parseTimeValue(right.last_used_at) - parseTimeValue(left.last_used_at);
+    }
+    if (state.sort === 'rate') {
+      const leftRate = successRateRatio(left.total_used, left.total_failed);
+      const rightRate = successRateRatio(right.total_used, right.total_failed);
+      if (leftRate === null && rightRate !== null) return 1;
+      if (rightRate === null && leftRate !== null) return -1;
+      if (leftRate !== null && rightRate !== null && rightRate !== leftRate) return leftRate - rightRate;
       const usageDelta = Number(right.total_used || 0) - Number(left.total_used || 0);
       if (usageDelta !== 0) return usageDelta;
       return parseTimeValue(right.last_used_at) - parseTimeValue(left.last_used_at);
@@ -3580,6 +3601,7 @@ function renderMySearchQuickstart(mysearch, social) {
               <div class="table-tools-row">
                 <div class="mini-switch" role="group" aria-label="MySearch Token 排序">
                   <button class="mini-switch-btn is-active" type="button" data-token-sort="risk" data-service="mysearch" aria-pressed="true" onclick="setTokenSort('mysearch', 'risk')">失败优先</button>
+                  <button class="mini-switch-btn" type="button" data-token-sort="rate" data-service="mysearch" aria-pressed="false" title="按本月成功率从低到高（无样本排后）" onclick="setTokenSort('mysearch', 'rate')">成功率低</button>
                   <button class="mini-switch-btn" type="button" data-token-sort="activity" data-service="mysearch" aria-pressed="false" onclick="setTokenSort('mysearch', 'activity')">按活跃度</button>
                   <button class="mini-switch-btn" type="button" data-token-sort="today" data-service="mysearch" aria-pressed="false" onclick="setTokenSort('mysearch', 'today')">按今日调用</button>
                   <button class="mini-switch-btn" type="button" data-token-sort="name" data-service="mysearch" aria-pressed="false" onclick="setTokenSort('mysearch', 'name')">按名称</button>
@@ -4358,6 +4380,7 @@ function renderServiceShells() {
                     >
                     <div class="mini-switch" role="group" aria-label="${meta.label} Token 排序">
                       <button type="button" class="mini-switch-btn is-active" data-service="${service}" data-token-sort="risk" aria-pressed="true" onclick="setTokenSort('${service}', 'risk')">失败优先</button>
+                      <button type="button" class="mini-switch-btn" data-service="${service}" data-token-sort="rate" aria-pressed="false" title="按本月成功率从低到高（无样本排后）" onclick="setTokenSort('${service}', 'rate')">成功率低</button>
                       <button type="button" class="mini-switch-btn" data-service="${service}" data-token-sort="activity" aria-pressed="false" onclick="setTokenSort('${service}', 'activity')">活跃度</button>
                       <button type="button" class="mini-switch-btn" data-service="${service}" data-token-sort="today" aria-pressed="false" onclick="setTokenSort('${service}', 'today')">今日调用</button>
                       <button type="button" class="mini-switch-btn" data-service="${service}" data-token-sort="name" aria-pressed="false" onclick="setTokenSort('${service}', 'name')">名称</button>
@@ -4421,6 +4444,7 @@ function renderServiceShells() {
                       </div>
                       <div class="mini-switch" role="group" aria-label="${meta.label} API Key 排序">
                         <button type="button" class="mini-switch-btn is-active" data-service="${service}" data-key-sort="risk" aria-pressed="true" onclick="setKeySort('${service}', 'risk')">异常优先</button>
+                        <button type="button" class="mini-switch-btn" data-service="${service}" data-key-sort="rate" aria-pressed="false" title="按累计成功率从低到高（无样本排后）" onclick="setKeySort('${service}', 'rate')">成功率低</button>
                         <button type="button" class="mini-switch-btn" data-service="${service}" data-key-sort="recent" aria-pressed="false" onclick="setKeySort('${service}', 'recent')">最近使用</button>
                         <button type="button" class="mini-switch-btn" data-service="${service}" data-key-sort="usage" aria-pressed="false" onclick="setKeySort('${service}', 'usage')">成功调用</button>
                         <button type="button" class="mini-switch-btn" data-service="${service}" data-key-sort="quota" aria-pressed="false" onclick="setKeySort('${service}', 'quota')">低额度优先</button>
@@ -6899,6 +6923,11 @@ function renderPoolGlance(service, payload = {}) {
 function formatSuccessRate(success, failed) {
   const total = Number(success || 0) + Number(failed || 0);
   return total > 0 ? `${Math.round((Number(success || 0) / total) * 100)}%` : '';
+}
+
+function successRateRatio(success, failed) {
+  const total = Number(success || 0) + Number(failed || 0);
+  return total > 0 ? Number(success || 0) / total : null;
 }
 
 function renderTokenSummary(token) {
