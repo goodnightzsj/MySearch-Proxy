@@ -26,7 +26,10 @@ const escapeHtml = value => String(value ?? '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 const formatTime = value => `time:${value}`;
+const fmtNum = value => Number(value).toLocaleString('en-US');
 let adminEventsGeneration = 0;
+let adminEventFilter = 'all';
+let lastAdminEvents = [];
 let drawer = null;
 const openDetailDrawer = value => { drawer = value; };
 const calls = [];
@@ -37,7 +40,7 @@ const api = async (method, path) => {
 };
 """
 
-FUNCTIONS = ("adminEventLabel", "adminEventTone", "renderAdminEvents", "loadAdminEvents", "openAdminEvents")
+FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "renderAdminEvents", "loadAdminEvents", "openAdminEvents")
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -91,6 +94,44 @@ assert.ok(!html.includes('<script>'), html);
 assert.ok(!html.includes('<b>'), html);
 """)
 
+    def test_filter_and_search_narrow_events_and_update_count(self) -> None:
+        self.run_console(r"""
+const events = [
+  {id: 3, created_at: '2027-01-01T03:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'ops@example.com'},
+  {id: 2, created_at: '2027-01-01T02:00:00Z', action: 'token.rename', target: 'tavily#1', detail: 'Content Team'},
+  {id: 1, created_at: '2027-01-01T01:00:00Z', action: 'system.backup', target: 'proxy-before.db', detail: 'size=10'},
+];
+assert.equal(adminEventCategory('key.bulk.delete'), 'key');
+assert.equal(adminEventCategory('token.create'), 'token');
+assert.equal(adminEventCategory('settings.tavily'), 'settings');
+assert.equal(adminEventCategory('system.backup'), 'system');
+assert.equal(adminEventCategory('usage.sync'), 'system');
+renderAdminEvents(events);
+assert.equal(node('admin-events-count').textContent, '显示 3 / 共 3 条');
+setAdminEventFilter('key');
+assert.equal(node('admin-events-count').textContent, '显示 1 / 共 3 条');
+assert.ok(node('admin-events-list').innerHTML.includes('firecrawl#9'));
+assert.ok(!node('admin-events-list').innerHTML.includes('tavily#1'));
+setAdminEventFilter('token');
+assert.ok(node('admin-events-list').innerHTML.includes('tavily#1'));
+setAdminEventFilter('all');
+node('admin-events-search').value = 'content';
+renderAdminEvents(events);
+assert.equal(node('admin-events-count').textContent, '显示 1 / 共 3 条');
+assert.ok(node('admin-events-list').innerHTML.includes('tavily#1'));
+node('admin-events-search').value = 'ops@example.com';
+setAdminEventFilter('key');
+assert.ok(node('admin-events-list').innerHTML.includes('firecrawl#9'));
+node('admin-events-search').value = 'no-such-event';
+renderAdminEvents(events);
+assert.match(node('admin-events-list').innerHTML, /没有符合当前筛选条件的操作记录/);
+assert.equal(node('admin-events-count').textContent, '显示 0 / 共 3 条');
+node('admin-events-search').value = '';
+setAdminEventFilter('bogus');
+assert.equal(adminEventFilter, 'all');
+assert.equal(node('admin-events-count').textContent, '显示 3 / 共 3 条');
+""")
+
     def test_open_admin_events_renders_drawer_and_loads_events(self) -> None:
         self.run_console(r"""
 apiHandler = async () => ({events: [{id: 1, created_at: '2027-01-01T00:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'ops@example.com'}]});
@@ -98,6 +139,9 @@ openAdminEvents();
 assert.equal(drawer.kind, 'admin-events');
 assert.equal(drawer.title, '操作记录');
 assert.ok(drawer.bodyHtml.includes('id="admin-events-list"'), drawer.bodyHtml);
+assert.ok(drawer.bodyHtml.includes('id="admin-event-filter"'), drawer.bodyHtml);
+assert.ok(drawer.bodyHtml.includes('id="admin-events-search"'), drawer.bodyHtml);
+assert.equal(adminEventFilter, 'all');
 assert.ok(drawer.actionsHtml.includes('onclick="loadAdminEvents()"'), drawer.actionsHtml);
 await loadAdminEvents();
 assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50']);

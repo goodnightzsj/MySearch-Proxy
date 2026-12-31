@@ -101,6 +101,15 @@ class AdminEventsEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("upstream_api_key", events[0]["detail"])
         self.assertNotIn(secret_value, events[0]["detail"])
 
+    async def test_retention_keeps_latest_events(self) -> None:
+        for index in range(1005):
+            server.db.record_admin_event("test.retention", f"t{index}", "")
+        conn = server.db.get_conn()
+        count = conn.execute("SELECT count(*) FROM admin_events").fetchone()[0]
+        self.assertEqual(count, 1000)
+        oldest = conn.execute("SELECT target FROM admin_events ORDER BY id ASC LIMIT 1").fetchone()[0]
+        self.assertEqual(oldest, "t5")
+
     async def test_limit_validation_and_clamp(self) -> None:
         for index in range(3):
             server.db.record_admin_event("test.event", f"t{index}", f"d{index}")

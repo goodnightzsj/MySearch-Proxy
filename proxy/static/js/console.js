@@ -2246,14 +2246,47 @@ function adminEventTone(action) {
   return 'neutral';
 }
 
+function adminEventCategory(action) {
+  const value = String(action || '');
+  if (value.startsWith('key.')) return 'key';
+  if (value.startsWith('token.')) return 'token';
+  if (value.startsWith('settings.')) return 'settings';
+  return 'system';
+}
+
+function setAdminEventFilter(value) {
+  adminEventFilter = ['all', 'key', 'token', 'settings', 'system'].includes(value) ? value : 'all';
+  renderAdminEvents(lastAdminEvents);
+}
+
 function renderAdminEvents(events) {
   const container = document.getElementById('admin-events-list');
   if (!container) return;
-  if (!Array.isArray(events) || !events.length) {
+  const countEl = document.getElementById('admin-events-count');
+  lastAdminEvents = Array.isArray(events) ? events : [];
+  const query = String(document.getElementById('admin-events-search')?.value || '').trim().toLowerCase();
+  const filtered = lastAdminEvents.filter((event) => {
+    if (adminEventFilter !== 'all' && adminEventCategory(event.action) !== adminEventFilter) return false;
+    if (!query) return true;
+    const haystack = [event.action, adminEventLabel(event.action), event.target, event.detail]
+      .map((value) => String(value || '').toLowerCase())
+      .join(' ');
+    return haystack.includes(query);
+  });
+  if (countEl) {
+    countEl.textContent = lastAdminEvents.length
+      ? `显示 ${fmtNum(filtered.length)} / 共 ${fmtNum(lastAdminEvents.length)} 条`
+      : '';
+  }
+  if (!lastAdminEvents.length) {
     container.innerHTML = '<p class="hint">还没有管理操作记录。创建 Token、编辑 Key、保存设置或备份后会记录在这里。</p>';
     return;
   }
-  container.innerHTML = `<div class="admin-events-list">${events.map((event) => {
+  if (!filtered.length) {
+    container.innerHTML = '<p class="hint">没有符合当前筛选条件的操作记录。</p>';
+    return;
+  }
+  container.innerHTML = `<div class="admin-events-list">${filtered.map((event) => {
     const action = String(event.action || '');
     const tone = adminEventTone(action);
     const tagClass = tone === 'danger' ? 'tag-off' : (tone === 'ok' ? 'tag-ok' : 'tag-neutral');
@@ -2282,14 +2315,22 @@ async function loadAdminEvents() {
 }
 
 let adminEventsGeneration = 0;
+let adminEventFilter = 'all';
+let lastAdminEvents = [];
 
 function openAdminEvents() {
+  adminEventFilter = 'all';
   openDetailDrawer({
     kicker: 'Admin Events',
     title: '操作记录',
     subtitle: '最近 50 条管理操作（Token / Key / 设置 / 备份），只记录动作与目标，不含密钥或 Token 明文。',
     kind: 'admin-events',
-    bodyHtml: '<div id="admin-events-list" aria-live="polite"><p class="hint">正在读取操作记录…</p></div>',
+    bodyHtml: `<div class="drawer-grid drawer-form-grid">
+      <label for="admin-event-filter">类别<select id="admin-event-filter" onchange="setAdminEventFilter(this.value)">
+        <option value="all">全部类别</option><option value="key">Key</option><option value="token">Token</option><option value="settings">设置</option><option value="system">系统</option>
+      </select></label>
+      <label class="drawer-field-wide" for="admin-events-search">搜索<input id="admin-events-search" type="search" placeholder="动作 / 目标 / 摘要" autocomplete="off" spellcheck="false" oninput="renderAdminEvents(lastAdminEvents)"></label>
+    </div><div id="admin-events-count" class="table-note"></div><div id="admin-events-list" aria-live="polite"><p class="hint">正在读取操作记录…</p></div>`,
     actionsHtml: '<button class="btn btn-soft" type="button" onclick="loadAdminEvents()">刷新</button>',
   });
   loadAdminEvents();

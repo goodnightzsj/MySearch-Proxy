@@ -3342,3 +3342,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   设置只记字段名不含密钥值、limit 校验与夹取）；新增 `tests/test_console_admin_events.py`（4 项：标签 / 色调、
   渲染转义与空状态、抽屉打开 / 加载 / 错误、标记与样式）；`test_console_command_palette.py` 补操作记录命令；
   资源版本 `console-redesign-168`。
+
+## 217. 第二百零四轮（2027-01-01）：操作记录筛选 / 搜索与保留上限
+
+- `record_admin_event` 写入后删除 `id < MAX(id) - 999` 的旧记录（`MAX_ADMIN_EVENTS = 1000`），避免审计表无限增长。
+- 操作记录抽屉增加类别下拉（`#admin-event-filter`：全部 / Key / Token / 设置 / 系统）与搜索框
+  （`#admin-events-search`，匹配动作 / 中文标签 / 目标 / 摘要），`adminEventCategory` 归类（`key.*`、`token.*`、
+  `settings.*`、其余 `system`），`setAdminEventFilter` 切换后重渲染，`renderAdminEvents` 维护
+  `lastAdminEvents` 并显示「显示 N / 共 M 条」计数，筛选无结果显示独立空状态；打开抽屉时重置类别筛选。
+- 测试：`tests/test_admin_events_endpoint.py` 增加 1005 条写入保留最近 1000 条测试（6 项）；
+  `tests/test_console_admin_events.py` 增加分类 / 筛选 / 搜索 / 计数 / 非法类别回退测试（5 项）；资源版本
+  `console-redesign-169`。

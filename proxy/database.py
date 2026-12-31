@@ -759,6 +759,9 @@ def toggle_keys_bulk(ids, active, service):
         pass  # connection reused via thread-local
 
 
+MAX_ADMIN_EVENTS = 1000
+
+
 def record_admin_event(action, target="", detail=""):
     conn = get_conn()
     try:
@@ -770,6 +773,11 @@ def record_admin_event(action, target="", detail=""):
                 str(target or "")[:200],
                 str(detail or "")[:500],
             ),
+        )
+        # 只保留最近 MAX_ADMIN_EVENTS 条，避免审计表无限增长。
+        conn.execute(
+            "DELETE FROM admin_events WHERE id < (SELECT COALESCE(MAX(id), 0) FROM admin_events) - ?",
+            (MAX_ADMIN_EVENTS - 1,),
         )
         conn.commit()
     finally:
