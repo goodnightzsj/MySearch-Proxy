@@ -1977,6 +1977,13 @@ function diagnosticsSummaryText(payload = {}) {
     `逻辑请求：${summarize(payload.logical_requests)}`,
     `物理尝试：${summarize(payload.physical_attempts)}`,
   ];
+  const allProviders = !payload.service || payload.service === 'mysearch';
+  const providerParts = allProviders ? Object.entries(payload.physical_attempts?.providers || {}).map(([provider, data]) => {
+    const normalized = provider === 'xai' ? 'social' : provider;
+    const failure = Number(data.failure_count || 0) > 0 ? `（失败 ${fmtNum(data.failure_count)}）` : '';
+    return `${getServiceDisplayLabel(normalized)} ${fmtNum(data.count)}${failure}`;
+  }) : [];
+  if (providerParts.length) lines.push(`物理尝试按 Provider：${providerParts.join('、')}`);
   const logicalReasons = reasonsText(payload.logical_requests?.failure_reasons);
   if (logicalReasons) lines.push(`逻辑请求失败原因：${logicalReasons}`);
   const physicalReasons = reasonsText(payload.physical_attempts?.failure_reasons);

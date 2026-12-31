@@ -576,6 +576,13 @@ assert.equal(diagnosticsSummaryText(rich), [
 assert.ok(diagnosticsSummaryText({...rich, service: 'xai'}).includes('请求诊断 · social ·'), 'xai maps to social label');
 assert.ok(diagnosticsSummaryText({...rich, service: 'mysearch'}).includes('请求诊断 · 全部 provider ·'), 'mysearch maps to all providers');
 assert.ok(!diagnosticsSummaryText({...rich, logical_requests: {...rich.logical_requests, degraded_count: 0}}).includes('降级'), 'zero degraded omitted');
+const withProviders = {...rich, service: 'mysearch', physical_attempts: {...rich.physical_attempts, providers: {
+  tavily: {count: 2, success_count: 1, failure_count: 1, degraded_count: 0, outcomes: {}},
+  xai: {count: 1, success_count: 0, failure_count: 0, degraded_count: 1, outcomes: {}},
+}}};
+assert.equal(diagnosticsSummaryText(withProviders).split('\n')[3], '物理尝试按 Provider：tavily 2（失败 1）、social 1');
+assert.ok(!diagnosticsSummaryText({...withProviders, service: 'tavily'}).includes('物理尝试按 Provider'), 'scoped provider omits breakdown line');
+assert.ok(!diagnosticsSummaryText(rich).includes('物理尝试按 Provider'), 'no provider line without breakdown');
 
 const button = {};
 lastDiagnosticsPayload = rich;

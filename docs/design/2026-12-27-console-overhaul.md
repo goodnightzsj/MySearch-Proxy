@@ -3055,3 +3055,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `total_used / (total_used + total_failed)` 升序，无样本排后；同率按 `total_used` 降序，再按最近使用时间降序。
 - 测试：新增 `tests/test_console_rate_sort.py`（ratio 边界、Token / Key 排序顺序与并列规则、工具栏标记与 title 断言）；
   资源版本 `console-redesign-144`。
+
+## 187. 第一百八十轮（2026-12-31）：诊断复制摘要包含 Provider 分布
+
+- `diagnosticsSummaryText` 在物理尝试汇总行后追加 `物理尝试按 Provider：<label> <count>（失败 N）…`（仅当为全部 Provider 范围
+  （`payload.service` 为空或 `mysearch`）且 `physical_attempts.providers` 非空；`xai` 归一为 `social` 后经 `getServiceDisplayLabel` 显示；失败数为 0 时省略括号；
+  顺序沿用后端按次数倒序）。
+- 测试：`test_console_diagnostics` 的 `test_copy_diagnostics_summary_formats_counts_and_reasons` 增加 providers 断言与
+  无 providers 时省略断言；资源版本 `console-redesign-145`。
