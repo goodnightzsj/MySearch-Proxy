@@ -3430,3 +3430,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `quotaSource` 不请求。Key 详情维护动作组新增「同步此 Key 额度」按钮（不支持同步的服务不渲染）。
 - 测试：`tests/test_console_resource_edit.py` 增加单 Key 同步请求体 / 成功 / 不支持 / 错误 / 禁用服务 / pending 去重
   测试（共 6 项）；资源版本 `console-redesign-173`。
+
+## 224. 第二百零九轮（2027-01-01）：API Key 当前筛选导出 CSV
+
+- 新增 `csvSafeCell`（`= + - @` 前缀加单引号防公式注入，含逗号 / 引号 / 换行时双引号转义）、`buildKeysCsv(keys)`
+  （表头 14 列：id / service / email / key_masked / active / disabled_reason / remaining / total_used /
+  total_failed / success_rate / last_used_at / usage_synced_at / usage_sync_error / created_at，缺 `key_masked`
+  时用 `maskToken`，未知 remaining 留空）与 `exportFilteredKeys(service)`（按 `getFilteredKeys` 当前筛选导出，
+  UTF-8 BOM、文件名 `mysearch-keys-<service>-<UTC 日期>.csv`、Blob 下载并 revoke、成功 / 空结果 toast）。
+- Key 表格说明行右侧按钮组 `.key-caption-actions` 新增「导出 CSV」按钮；新增样式。
+- 测试：新增 `tests/test_console_key_export.py`（5 项：单元格转义、CSV 表头 / 行 / 脱敏、下载文件名 / BOM / toast、
+  空筛选警告、标记与样式）；资源版本 `console-redesign-174`。

@@ -1384,6 +1384,61 @@ function toggleFilteredKeysSelection(service) {
   renderKeys(service, keys);
 }
 
+function csvSafeCell(value) {
+  let text = String(value ?? '');
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  if (/[",\n\r]/.test(text)) text = `"${text.replaceAll('"', '""')}"`;
+  return text;
+}
+
+function buildKeysCsv(keys) {
+  const header = [
+    'id', 'service', 'email', 'key_masked', 'active', 'disabled_reason', 'remaining',
+    'total_used', 'total_failed', 'success_rate', 'last_used_at', 'usage_synced_at',
+    'usage_sync_error', 'created_at',
+  ];
+  const rows = (keys || []).map((key) => {
+    const remaining = getKeyRemaining(key);
+    return [
+      key.id,
+      key.service,
+      key.email || '',
+      key.key_masked || maskToken(key.key),
+      Number(key.active) === 1 ? 1 : 0,
+      key.disabled_reason || '',
+      Number.isFinite(remaining) ? remaining : '',
+      key.total_used || 0,
+      key.total_failed || 0,
+      formatSuccessRate(key.total_used, key.total_failed),
+      key.last_used_at || '',
+      key.usage_synced_at || '',
+      key.usage_sync_error || '',
+      key.created_at || '',
+    ].map(csvSafeCell).join(',');
+  });
+  return [header.join(','), ...rows].join('\r\n') + '\r\n';
+}
+
+function exportFilteredKeys(service) {
+  const keys = getServicePayload(service).keys || [];
+  const filtered = getFilteredKeys(service, keys);
+  if (!filtered.length) {
+    showToast('当前筛选没有可导出的 Key', 'warn');
+    return;
+  }
+  const csv = `\ufeff${buildKeysCsv(filtered)}`;
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `mysearch-keys-${service}-${utcDateString(0)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast(`已导出 ${filtered.length} 个 Key`, 'success');
+}
+
 function syncKeyFilterSelectButton(service, filtered, selected) {
   const button = document.getElementById(`key-select-filtered-${service}`);
   if (!button) return;
@@ -4752,7 +4807,10 @@ function renderServiceShells() {
                   </div>
                   <div class="detail-caption key-caption-row">
                     <span>可调度不代表实时健康，余额以最近同步为准。点击 Key 查看完整邮箱、错误原因与维护记录。</span>
-                    <button class="btn btn-soft btn-sm" type="button" id="key-select-filtered-${service}" onclick="toggleFilteredKeysSelection('${service}')">全选筛选结果</button>
+                    <div class="key-caption-actions">
+                      <button class="btn btn-soft btn-sm" type="button" onclick="exportFilteredKeys('${service}')">导出 CSV</button>
+                      <button class="btn btn-soft btn-sm" type="button" id="key-select-filtered-${service}" onclick="toggleFilteredKeysSelection('${service}')">全选筛选结果</button>
+                    </div>
                   </div>
                   ${renderTableLegend('key')}
                   <div id="key-bulk-bar-${service}" class="key-bulk-bar hidden" role="group" aria-label="${meta.label} 批量操作">
