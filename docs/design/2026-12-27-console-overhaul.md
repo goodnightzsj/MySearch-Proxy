@@ -3205,3 +3205,11 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   `email`（无邮箱回退 `key_masked` / `#id`）；`renderUsageLogsScope` 的 Key chip 与日志详情行 API Key、
   复制摘要 `key=` 字段改用该标签，未加载到 Key 时保持 `#id`。
 - 测试：`test_console_usage_logs` 新增邮箱标签用例并补 `latestSocial` stub（25 项）；资源版本 `console-redesign-158`。
+
+## 204. 第一百九十四轮（2026-12-31）：调用日志关键字支持 API Key 邮箱
+
+- `get_usage_logs_page` / `export_usage_logs` 的 `q` 追加 `COALESCE(k.email, '') LIKE ?`（补
+  `LEFT JOIN api_keys k ON k.id = u.api_key_id`，与 Token 名称同一 LIKE 字面匹配规则）；日志弹层标签改为
+  「搜索端点、失败原因、Token 名称或 Key 邮箱」，placeholder 增加 Key 邮箱示例。
+- 测试：`test_usage_logs_page` 与 `test_usage_export` 新增 Key 邮箱大小写不敏感搜索断言（41 项）；
+  资源版本 `console-redesign-159`。

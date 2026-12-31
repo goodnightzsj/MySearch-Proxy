@@ -156,6 +156,10 @@ class UsageLogsPageTests(unittest.TestCase):
         self.assertEqual([row["token_name"] for row in named_rows], ["Claude Code"], "q matches token name case-insensitively")
         self.assertEqual(self.db.get_usage_logs_page(q="claude")["total"], 1)
         self.assertEqual(self.db.get_usage_logs_page(q="extract")["total"], 1, "endpoint match still works alongside token name join")
+        key = self.db.add_key("fc-key", email="ops@example.com", service="firecrawl")
+        self._log("firecrawl", 1, self.now - timedelta(minutes=20), endpoint="/firecrawl/v2/search", api_key_id=key["id"])
+        self.assertEqual(self.db.get_usage_logs_page(q="OPS@EXAMPLE.COM")["total"], 1, "q matches API Key email case-insensitively")
+        self.assertEqual(self.db.get_usage_logs_page(q="ops@example.com")["rows"][0]["endpoint"], "/firecrawl/v2/search")
 
     def test_reason_filter_and_reasons_list(self) -> None:
         self._log("firecrawl", 0, self.now - timedelta(hours=5), endpoint="v2/search", failure_reason="rate_limited")

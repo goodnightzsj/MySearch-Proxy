@@ -1474,7 +1474,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     service="mysearch" 且 endpoint="social/search"；"mysearch" 取 token 属于 mysearch
     通用 Token 的记录（含这些 Token 的任意上游 service 行）；tavily / firecrawl / exa
     按 service 精确过滤。result: None/""/"all" 全部，"success" 只取成功，"failed" 只取
-    失败。q 为可选子串，不区分大小写匹配 endpoint、failure_reason 或 Token 名称（LIKE 通配符按字面
+    失败。q 为可选子串，不区分大小写匹配 endpoint、failure_reason、Token 名称或 API Key 邮箱（LIKE 通配符按字面
     匹配）。token_id 精确过滤某个 Token（可与 service 组合）；endpoint 精确过滤某个端点；
     reason 精确过滤某个 failure_reason（可与其余过滤叠加）。reasons 返回当前时间 / 服务 /
     token_id / endpoint 范围内出现过的非空失败原因及次数（按次数倒序，最多 50 个；不受
@@ -1595,9 +1595,9 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
     keyword_join = ""
     if keyword:
         pattern = _usage_logs_like_pattern(keyword)
-        keyword_join = " LEFT JOIN tokens t ON t.id = u.token_id"
-        filters.append("(COALESCE(u.failure_reason, '') LIKE ? ESCAPE '\\' OR COALESCE(u.endpoint, '') LIKE ? ESCAPE '\\' OR COALESCE(t.name, '') LIKE ? ESCAPE '\\')")
-        params.extend([pattern, pattern, pattern])
+        keyword_join = " LEFT JOIN tokens t ON t.id = u.token_id LEFT JOIN api_keys k ON k.id = u.api_key_id"
+        filters.append("(COALESCE(u.failure_reason, '') LIKE ? ESCAPE '\\' OR COALESCE(u.endpoint, '') LIKE ? ESCAPE '\\' OR COALESCE(t.name, '') LIKE ? ESCAPE '\\' OR COALESCE(k.email, '') LIKE ? ESCAPE '\\')")
+        params.extend([pattern, pattern, pattern, pattern])
     reason_filter = str(reason or "").strip()
     if reason_filter:
         filters.append("u.failure_reason = ?")
@@ -1634,7 +1634,7 @@ def get_usage_logs_page(hours=168, service=None, result=None, q=None, sort="newe
         "SELECT u.id, u.service, u.endpoint, u.success, u.latency_ms,"
         " strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at,"
         " u.failure_reason, u.upstream_status, u.token_id, u.api_key_id, COALESCE(t.name, '') AS token_name"
-        " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id" + where + order_by +
+        " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id LEFT JOIN api_keys k ON k.id = u.api_key_id" + where + order_by +
         " LIMIT ? OFFSET ?",
         params + [page_size, (page - 1) * page_size],
     ).fetchall()
@@ -2007,7 +2007,7 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     endpoint="social/search"；"mysearch" 取 token 属于 mysearch 通用 Token 的记录
     （与接入台最近调用同口径）；None / "all" 不过滤。result: None/""/"all" 全部，
     "success" 只取成功，"failed" 只取失败。q 为可选子串，不区分大小写按字面匹配
-    endpoint、failure_reason 或 Token 名称（与 get_usage_logs_page 同口径）。reason 精确匹配
+    endpoint、failure_reason、Token 名称或 API Key 邮箱（与 get_usage_logs_page 同口径）。reason 精确匹配
     failure_reason；token_id 精确过滤某个 Token；endpoint 精确过滤某个端点
     （三者可与其余过滤组合，与 get_usage_logs_page 一致）。date 为 "YYYY-MM-DD"（UTC 自然日）时
     只导出该日并覆盖 days 窗口（非法格式抛 ValueError）；date_to 为可选结束日（须与 date 同时提供且不早于 date），
@@ -2075,8 +2075,8 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
     keyword = str(q or "").strip()
     if keyword:
         pattern = _usage_logs_like_pattern(keyword)
-        filters.append("(COALESCE(u.failure_reason, '') LIKE ? ESCAPE '\\' OR COALESCE(u.endpoint, '') LIKE ? ESCAPE '\\' OR COALESCE(t.name, '') LIKE ? ESCAPE '\\')")
-        params.extend([pattern, pattern, pattern])
+        filters.append("(COALESCE(u.failure_reason, '') LIKE ? ESCAPE '\\' OR COALESCE(u.endpoint, '') LIKE ? ESCAPE '\\' OR COALESCE(t.name, '') LIKE ? ESCAPE '\\' OR COALESCE(k.email, '') LIKE ? ESCAPE '\\')")
+        params.extend([pattern, pattern, pattern, pattern])
     reason_filter = str(reason or "").strip()
     if reason_filter:
         filters.append("u.failure_reason = ?")
@@ -2100,7 +2100,7 @@ def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, re
         "SELECT u.id, strftime('%Y-%m-%dT%H:%M:%SZ', u.created_at) AS created_at, u.service, u.endpoint,"
         " u.success, u.latency_ms, COALESCE(u.failure_reason, '') AS failure_reason,"
         " u.upstream_status, u.token_id, u.api_key_id, COALESCE(t.name, '') AS token_name"
-        " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id"
+        " FROM usage_logs u LEFT JOIN tokens t ON t.id = u.token_id LEFT JOIN api_keys k ON k.id = u.api_key_id"
         " WHERE " + " AND ".join(filters) +
         " ORDER BY u.id DESC LIMIT ?",
         params + [limit],

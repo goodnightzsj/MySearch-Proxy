@@ -125,6 +125,10 @@ class ExportUsageLogsTests(unittest.TestCase):
         self._log("tavily", 1, self.now - timedelta(minutes=30), endpoint="/api/extract", token_id=named["id"])
         by_token = self.db.export_usage_logs(days=7, q="claude")
         self.assertEqual([row["token_name"] for row in by_token["rows"]], ["Claude Code"], "export q matches token name")
+        key = self.db.add_key("fc-key", email="ops@example.com", service="firecrawl")
+        self._log("firecrawl", 1, self.now - timedelta(minutes=20), endpoint="/firecrawl/v2/search", api_key_id=key["id"])
+        by_key_email = self.db.export_usage_logs(days=7, q="OPS@example")
+        self.assertEqual([row["endpoint"] for row in by_key_email["rows"]], ["/firecrawl/v2/search"], "export q matches API Key email")
         with self.assertRaises(ValueError):
             self.db.export_usage_logs(days=7, result="weird")
 
