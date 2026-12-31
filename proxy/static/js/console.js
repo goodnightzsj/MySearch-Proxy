@@ -6904,13 +6904,16 @@ function renderPoolGlance(service, payload = {}) {
     const tokenStats = tokens.reduce((acc, token) => {
       const stats = token.stats || {};
       acc.today += Number(stats.today_success || 0) + Number(stats.today_failed || 0);
+      acc.todaySuccess += Number(stats.today_success || 0);
+      acc.todayFailed += Number(stats.today_failed || 0);
       acc.month += Number(stats.month_success || 0) + Number(stats.month_failed || 0);
       acc.hour += Number(stats.hour_count || 0);
       return acc;
-    }, { today: 0, month: 0, hour: 0 });
+    }, { today: 0, todaySuccess: 0, todayFailed: 0, month: 0, hour: 0 });
+    const tokenRate = formatSuccessRate(tokenStats.todaySuccess, tokenStats.todayFailed);
     tokenRoot.innerHTML = [
       renderGlanceCard('Token 总数', fmtNum(tokens.length), `${getServiceDisplayLabel(service)} 当前可发放的访问凭证`),
-      renderGlanceCard('今日调用', fmtNum(tokenStats.today), `小时 ${fmtNum(tokenStats.hour)} · 本月 ${fmtNum(tokenStats.month)}`),
+      renderGlanceCard('今日调用', fmtNum(tokenStats.today), `${tokenRate ? `成功率 ${tokenRate} · ` : ''}小时 ${fmtNum(tokenStats.hour)} · 本月 ${fmtNum(tokenStats.month)}`),
       renderGlanceCard('默认策略', '无限制', '当前保持开放限流策略'),
     ].join('');
   }

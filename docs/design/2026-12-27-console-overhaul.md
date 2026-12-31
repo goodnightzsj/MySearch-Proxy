@@ -3120,3 +3120,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   无样本时省略成功率）。
 - 测试：`test_console_diagnostics` 更新 3 处精确断言并新增健康 Provider 保留成功率 / 无失败后缀 / 零样本省略成功率断言；
   资源版本 `console-redesign-151`。
+
+## 194. 第一百八十七轮（2026-12-31）：Token 池概览卡今日调用提示成功率
+
+- `renderPoolGlance` 汇总各 Token 的 `today_success` / `today_failed`，Token 池「今日调用」卡提示改为
+  `成功率 X% · 小时 H · 本月 M`（今日无样本时省略成功率，保持原 `小时 H · 本月 M`）。
+- 测试：新增 `tests/test_console_pool_glance.py`（2 项：今日有样本附成功率 / 无样本省略、Key 池概览保持）；
+  资源版本 `console-redesign-152`。
+
+## 195. QA v99（2026-12-31）：生产 321 状态
+
+- `raw/prod_qa_r116.py` 在 r186 `9db5347`（`console-redesign-151`）执行：321 状态 0 问题 0 pageerror。
+  在 v98 基础上新增：诊断 Provider 标签成功率（`diagnostics-provider-chip-rate`）、诊断复制摘要成功率
+  （`diagnostics-summary-rate`）、调用构成三种维度每行成功率（`usage-breakdown-row-rate`）、
+  `/mysearch` 构成每行成功率（`mysearch-breakdown-row-rate`）、Social 状态面板去重（`social-board-dedup`）、
+  `/mysearch` 命令面板 Token 条目（`mysearch-palette-token`）。
