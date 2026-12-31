@@ -3382,3 +3382,42 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   hint 追加「低额度 N」。
 - 测试：`tests/test_console_operations.py` 增加低额度阈值 / 可调度保留测试与标记断言；`test_console_pool_glance.py`
   harness 补 `getKeyRemaining` 并断言 hint 低额度计数；资源版本 `console-redesign-172`。
+
+## 221. QA v103（2027-01-01）：生产 321 状态复扫 r203–r207
+
+- `raw/prod_qa_r120.py`（v103，基于 v102 增加 r203–r207 只读断言）：资产版本 `console-redesign-172`，
+  新增低额度筛选与概览卡低额度提示、操作记录抽屉类别 / 搜索 / 计数、样例事件目标链接与筛选、Key 抽屉
+  `#key-recent-events` 加载完成、设置弹窗「操作记录」按钮；生产 321 状态 0 问题 0 pageerror。
+
+## 222. 窗口总结（2026-12-31 23:40–2027-01-01 03:40）：r197–r207
+
+- 交付 r197–r207（均 commit + push + CI 成功 + 部署 122）：
+  r197 `f4769a2` API Key 列表每页条数选择（资源 162）；
+  r198 `8110da3` Token 改名 + Key 邮箱内联编辑（`PATCH /api/tokens/{id}` / `PATCH /api/keys/{id}`，资源 163）；
+  r199 `82d0f85` API Key 多选与批量操作（`POST /api/keys/bulk`，资源 164）；
+  r200 `b9942b8` API Key 按当前筛选跨页全选（资源 165）；
+  r201 `2fb00f0` Token / Key 详情抽屉上一个 / 下一个导航（资源 166）；
+  r202 `4041094` 池概览卡可点击下钻（资源 167）；
+  r203 `e2e4b5c` 管理操作记录审计抽屉（`admin_events` + `GET /api/admin/events`，资源 168）；
+  r204 `b5c9375` 操作记录类别筛选 / 搜索 + 保留 1000 条上限（资源 169）；
+  r205 `66fb7be` Token / Key 抽屉「最近操作」（`GET /api/admin/events?target=`，资源 170）；
+  r206 `c46ce78` 操作记录目标点击打开详情（资源 171）；
+  r207 `8183dfe` API Key 低额度筛选（资源 172）。
+- 生产终态：122 `mysearch-stack` 运行 `:latest` revision `8183dfe`（`8183dfe31a845842edd7562b9c6b7dc88f7f74fc`，
+  `console-redesign-172`，restarts=0）；`/health` 200 / DB integrity ok；备份
+  `backups/proxy-before-8183dfe-20270101-020426.db`；rollback 已删除。
+- QA：v102（r202，asset 167）321 状态 0 问题 0 pageerror；v103（r207，asset 172）321 状态 0 问题 0 pageerror。
+- 验证：每轮 CI `docker-publish.yml` Verify + 三镜像成功；本地控制台测试 207 项；新增后端端点测试
+  `test_token_key_update_endpoints.py` 5 项、`test_key_bulk_endpoint.py` 5 项、`test_admin_events_endpoint.py` 7 项；
+  ruff 每轮通过；全量本地 unittest 1748 项（2 项 `test_mcp_maintenance_limits` 为本地 venv `mcp 1.26.0` 既有 env 错误，CI 用 `mcp[cli]==1.30.0` 通过）；每轮预览冒烟与生产冒烟（`/tmp/prod_smoke_r197.py` … `r207.py`）
+  通过。
+- 部署序列：r197 `f4769a2`、r198 `8110da3`、r199 `82d0f85`、r200 `b9942b8`、r201 `2fb00f0`、r202 `4041094`、
+  r203 `e2e4b5c`、r204 `b5c9375`、r205 `66fb7be`、r206 `c46ce78`、r207 `8183dfe`，各自单独部署；stop 时长
+  r197 11s / r198 11s / r199 1m19s / r200 17s / r201 2m49s / r202 34s / r203 10m21s / r204 19s / r205 3m11s /
+  r206 37s / r207 10m07s，均未 kill。
+- 操作教训：`docker-publish.yml` `concurrency.cancel-in-progress: true`（上一轮 CI 未结束不要 push 下一轮）；
+  stop 停滞期间不要提前 pull 下一轮镜像；生产冒烟修改类操作需在 finally 清理临时 Key；UI 冒烟中“保存后恢复”
+  必须等待抽屉重开（DOM 元素替换）再填回，否则会被 `pendingMutations` 去重挡住；客户端注入样例事件需等
+  `loadAdminEvents()` 完成后再调用 `renderAdminEvents()`，否则会被空响应覆盖；新增 `@media (max-width: 720px)`
+  规则必须放进既有首个 720px 块（测试按首个块取移动端规则）。
+- 真相：`docs/design/2026-12-27-console-overhaul.md` §209–§222；`.codex-tasks/20261227-design-overhaul/{PROGRESS.md,RESULTS.md,SUBTASKS.csv,raw/deploy-*.md}`。
