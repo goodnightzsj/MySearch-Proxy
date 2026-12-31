@@ -3050,7 +3050,8 @@ async def list_admin_events(request: Request, _=Depends(verify_admin)):
     except ValueError:
         raise HTTPException(status_code=400, detail="limit must be an integer")
     limit = max(1, min(limit, 200))
-    return {"events": db.get_admin_events(limit=limit), "limit": limit}
+    target = (request.query_params.get("target") or "").strip() or None
+    return {"events": db.get_admin_events(limit=limit, target=target), "limit": limit}
 
 
 @app.post("/api/system/backup")

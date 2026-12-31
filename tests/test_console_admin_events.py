@@ -30,6 +30,7 @@ const fmtNum = value => Number(value).toLocaleString('en-US');
 let adminEventsGeneration = 0;
 let adminEventFilter = 'all';
 let lastAdminEvents = [];
+let targetEventsGeneration = 0;
 let drawer = null;
 const openDetailDrawer = value => { drawer = value; };
 const calls = [];
@@ -40,7 +41,7 @@ const api = async (method, path) => {
 };
 """
 
-FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "renderAdminEvents", "loadAdminEvents", "openAdminEvents")
+FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "renderAdminEventRow", "renderAdminEvents", "loadAdminEvents", "openAdminEvents", "loadTargetAdminEvents")
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is required for console behavior checks")
@@ -157,6 +158,23 @@ await loadAdminEvents();
 assert.match(node('admin-events-list').innerHTML, /正在读取操作记录/, 'unauthorized leaves loading hint for logout redirect');
 """)
 
+    def test_load_target_events_encodes_target_and_handles_empty_or_error(self) -> None:
+        self.run_console(r"""
+apiHandler = async () => ({events: [{id: 1, created_at: '2027-01-01T00:00:00Z', action: 'key.email', target: 'firecrawl#9', detail: 'ops@example.com'}]});
+await loadTargetAdminEvents('key', 'firecrawl', 9);
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=5&target=firecrawl%239']);
+let html = node('key-recent-events').innerHTML;
+assert.ok(html.includes('修改 Key 邮箱'), html);
+assert.ok(html.includes('ops@example.com'), html);
+apiHandler = async () => ({events: []});
+await loadTargetAdminEvents('token', 'tavily', 1);
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=5&target=tavily%231']);
+assert.match(node('token-recent-events').innerHTML, /暂无该对象的操作记录/);
+apiHandler = async () => { throw new Error('boom'); };
+await loadTargetAdminEvents('key', 'firecrawl', 9);
+assert.match(node('key-recent-events').innerHTML, /读取最近操作失败/);
+""")
+
     def test_markup_entries_present(self) -> None:
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn("id: 'action-admin-events'", source)
@@ -164,6 +182,10 @@ assert.match(node('admin-events-list').innerHTML, /正在读取操作记录/, 'u
         template = SETTINGS_TEMPLATE.read_text(encoding="utf-8")
         self.assertIn('onclick="openAdminEvents()"', template)
         css = CSS.read_text(encoding="utf-8")
+        self.assertIn('id="token-recent-events"', source)
+        self.assertIn('id="key-recent-events"', source)
+        self.assertIn("loadTargetAdminEvents('token', service, token.id)", source)
+        self.assertIn("loadTargetAdminEvents('key', service, key.id)", source)
         self.assertIn(".admin-events-list", css)
         self.assertIn(".admin-event-row", css)
 

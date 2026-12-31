@@ -101,6 +101,20 @@ class AdminEventsEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("upstream_api_key", events[0]["detail"])
         self.assertNotIn(secret_value, events[0]["detail"])
 
+    async def test_target_filter_returns_only_matching_events(self) -> None:
+        server.db.record_admin_event("key.email", "firecrawl#9", "a@example.com")
+        server.db.record_admin_event("key.email", "firecrawl#10", "b@example.com")
+        server.db.record_admin_event("key.disable", "firecrawl#9", "")
+        all_events = (await self.client.get("/api/admin/events", headers=HEADERS)).json()["events"]
+        self.assertEqual(len(all_events), 3)
+        filtered = await self.client.get("/api/admin/events", params={"target": "firecrawl#9"}, headers=HEADERS)
+        self.assertEqual(filtered.status_code, 200)
+        events = filtered.json()["events"]
+        self.assertEqual([event["action"] for event in events], ["key.disable", "key.email"])
+        self.assertTrue(all(event["target"] == "firecrawl#9" for event in events))
+        none = await self.client.get("/api/admin/events", params={"target": "firecrawl#999"}, headers=HEADERS)
+        self.assertEqual(none.json()["events"], [])
+
     async def test_retention_keeps_latest_events(self) -> None:
         for index in range(1005):
             server.db.record_admin_event("test.retention", f"t{index}", "")

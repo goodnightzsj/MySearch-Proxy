@@ -784,7 +784,7 @@ def record_admin_event(action, target="", detail=""):
         pass  # connection reused via thread-local
 
 
-def get_admin_events(limit=50):
+def get_admin_events(limit=50, target=None):
     try:
         limit = int(limit)
     except (TypeError, ValueError):
@@ -792,10 +792,17 @@ def get_admin_events(limit=50):
     limit = max(1, min(limit, 200))
     conn = get_conn()
     try:
-        rows = conn.execute(
-            "SELECT id, created_at, action, target, detail FROM admin_events ORDER BY id DESC LIMIT ?",
-            (limit,),
-        ).fetchall()
+        if target:
+            rows = conn.execute(
+                "SELECT id, created_at, action, target, detail FROM admin_events "
+                "WHERE target = ? ORDER BY id DESC LIMIT ?",
+                (str(target), limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, created_at, action, target, detail FROM admin_events ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
         return [dict(row) for row in rows]
     finally:
         pass  # connection reused via thread-local

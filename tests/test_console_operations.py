@@ -78,6 +78,7 @@ const syncOverlayState = () => {};
 const restoreOverlayFocus = () => {};
 const renderSettingsSummaries = () => {};
 const getRefreshScopeForService = service => ({service});
+const loadTargetAdminEvents = () => {};
 const setQuickstartTab = () => {};
 const event = button => ({preventDefault() {}, submitter: button});
 """
@@ -151,6 +152,7 @@ for (const service of ['tavily', 'firecrawl', 'exa']) {
   openKeyDetail(service, key.id);
   assert.equal(drawer.title, `${service} Key #${key.id}`);
   assert.ok(drawer.bodyHtml.includes('id="key-recent-calls"'), 'key drawer embeds recent calls container');
+  assert.ok(drawer.bodyHtml.includes('id="key-recent-events"'), 'key drawer embeds recent admin events container');
   assert.deepEqual(recentCalls[recentCalls.length - 1], [key.id, service, 'key'], 'key drawer loads recent calls by key scope');
   assert.ok(drawer.bodyHtml.includes(escapeHtml(key.email)));
   assert.ok(drawer.bodyHtml.includes(`id="key-email-input-${key.id}"`), 'key drawer exposes email editor');

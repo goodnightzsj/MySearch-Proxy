@@ -17,6 +17,7 @@ const ensureResourceWorkspace = () => {};
 const syncResourceHash = () => {};
 const clearResourceHash = () => {};
 const getFilteredTokens = (service, tokens) => tokens;
+const loadTargetAdminEvents = () => {};
 """
 
 
@@ -136,6 +137,7 @@ assert.ok(drawer.summaryHtml.includes('今日成功:3:失败 1 · 成功率 75%'
 assert.ok(drawer.summaryHtml.includes('本月成功:58:失败 5 · 成功率 92%'), drawer.summaryHtml);
 assert.ok(drawer.bodyHtml.includes('<span>今日成功率</span><strong>75%</strong>'), drawer.bodyHtml);
 assert.ok(drawer.actionsHtml.includes('copyCurrentViewLink()'), drawer.actionsHtml);
+assert.ok(drawer.bodyHtml.includes('id="token-recent-events"'), drawer.bodyHtml);
 assert.ok(drawer.bodyHtml.includes('<span>本月成功率</span><strong>92%</strong>'), drawer.bodyHtml);
 payload = {tokens: [{id: 2, name: 'E', token: 'tvly-def', stats: {}}]};
 openTokenDetail('tavily', 2);

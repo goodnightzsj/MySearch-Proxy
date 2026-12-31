@@ -3353,3 +3353,14 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_admin_events_endpoint.py` 增加 1005 条写入保留最近 1000 条测试（6 项）；
   `tests/test_console_admin_events.py` 增加分类 / 筛选 / 搜索 / 计数 / 非法类别回退测试（5 项）；资源版本
   `console-redesign-169`。
+
+## 218. 第二百零五轮（2027-01-01）：Token / Key 抽屉「最近操作」
+
+- `get_admin_events(limit, target=None)` 支持按 `target` 精确过滤；`GET /api/admin/events` 新增可选 `target` 查询参数。
+- 前端抽出 `renderAdminEventRow(event)` 供全局操作记录与实体抽屉共用；新增 `loadTargetAdminEvents(kind, service, id)`
+  读取 `/api/admin/events?limit=5&target=<service>%23<id>`（`targetEventsGeneration` 防竞态），空结果显示
+  「暂无该对象的操作记录」，失败显示错误提示；Token / Key 详情抽屉新增「最近操作」区块
+  （`#token-recent-events` / `#key-recent-events`），打开详情时自动加载。
+- 测试：`tests/test_admin_events_endpoint.py` 增加 target 过滤测试（7 项）；`tests/test_console_admin_events.py`
+  增加目标事件加载 / 空结果 / 错误测试（6 项）；`test_console_token_summary.py` 与 `test_console_operations.py`
+  补抽屉区块与加载 stub；资源版本 `console-redesign-170`。

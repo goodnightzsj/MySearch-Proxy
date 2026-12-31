@@ -2259,6 +2259,18 @@ function setAdminEventFilter(value) {
   renderAdminEvents(lastAdminEvents);
 }
 
+function renderAdminEventRow(event) {
+  const action = String(event.action || '');
+  const tone = adminEventTone(action);
+  const tagClass = tone === 'danger' ? 'tag-off' : (tone === 'ok' ? 'tag-ok' : 'tag-neutral');
+  return `<div class="admin-event-row">
+    <time class="mono admin-event-time" datetime="${escapeHtml(event.created_at || '')}">${escapeHtml(formatTime(event.created_at))}</time>
+    <span class="tag ${tagClass}" title="${escapeHtml(action)}">${escapeHtml(adminEventLabel(action))}</span>
+    <span class="mono admin-event-target">${escapeHtml(event.target || '—')}</span>
+    <span class="admin-event-detail">${escapeHtml(event.detail || '—')}</span>
+  </div>`;
+}
+
 function renderAdminEvents(events) {
   const container = document.getElementById('admin-events-list');
   if (!container) return;
@@ -2286,17 +2298,7 @@ function renderAdminEvents(events) {
     container.innerHTML = '<p class="hint">没有符合当前筛选条件的操作记录。</p>';
     return;
   }
-  container.innerHTML = `<div class="admin-events-list">${filtered.map((event) => {
-    const action = String(event.action || '');
-    const tone = adminEventTone(action);
-    const tagClass = tone === 'danger' ? 'tag-off' : (tone === 'ok' ? 'tag-ok' : 'tag-neutral');
-    return `<div class="admin-event-row">
-      <time class="mono admin-event-time" datetime="${escapeHtml(event.created_at || '')}">${escapeHtml(formatTime(event.created_at))}</time>
-      <span class="tag ${tagClass}" title="${escapeHtml(action)}">${escapeHtml(adminEventLabel(action))}</span>
-      <span class="mono admin-event-target">${escapeHtml(event.target || '—')}</span>
-      <span class="admin-event-detail">${escapeHtml(event.detail || '—')}</span>
-    </div>`;
-  }).join('')}</div>`;
+  container.innerHTML = `<div class="admin-events-list">${filtered.map(renderAdminEventRow).join('')}</div>`;
 }
 
 async function loadAdminEvents() {
@@ -2317,6 +2319,29 @@ async function loadAdminEvents() {
 let adminEventsGeneration = 0;
 let adminEventFilter = 'all';
 let lastAdminEvents = [];
+let targetEventsGeneration = 0;
+
+async function loadTargetAdminEvents(kind, service, id) {
+  const containerId = kind === 'key' ? 'key-recent-events' : 'token-recent-events';
+  const generation = ++targetEventsGeneration;
+  const container = document.getElementById(containerId);
+  if (container) container.innerHTML = '<p class="hint">正在读取最近操作…</p>';
+  try {
+    const target = `${service}#${id}`;
+    const payload = await api('GET', `/api/admin/events?limit=5&target=${encodeURIComponent(target)}`);
+    if (generation !== targetEventsGeneration) return;
+    const targetContainer = document.getElementById(containerId);
+    if (!targetContainer) return;
+    const events = Array.isArray(payload?.events) ? payload.events : [];
+    targetContainer.innerHTML = events.length
+      ? `<div class="admin-events-list">${events.map(renderAdminEventRow).join('')}</div>`
+      : '<p class="hint">暂无该对象的操作记录。</p>';
+  } catch (error) {
+    if (generation !== targetEventsGeneration || error.message === 'Unauthorized') return;
+    const targetContainer = document.getElementById(containerId);
+    if (targetContainer) targetContainer.innerHTML = '<p class="hint danger">读取最近操作失败，请重试。</p>';
+  }
+}
 
 function openAdminEvents() {
   adminEventFilter = 'all';
@@ -7659,6 +7684,7 @@ function openTokenDetail(service, tokenId) {
       `),
       drawerSection('配额策略', renderTokenQuota(token)),
       drawerSection('最近调用', `<div id="token-recent-calls" class="token-recent-calls"><p class="hint">正在读取最近调用…</p></div>`),
+      drawerSection('最近操作', `<div id="token-recent-events"><p class="hint">正在读取最近操作…</p></div>`),
       drawerSection('代理统计', `
         <div class="drawer-grid drawer-grid-compact">
           <div class="drawer-inline-card"><span>今日总调用</span><strong>${fmtNum(Number(stats.today_success || 0) + Number(stats.today_failed || 0))}</strong></div>
@@ -7683,6 +7709,7 @@ function openTokenDetail(service, tokenId) {
   });
   syncResourceHash(service, 'token', token.id);
   loadTokenRecentCalls(token.id, service);
+  loadTargetAdminEvents('token', service, token.id);
   return true;
 }
 
@@ -7794,6 +7821,7 @@ function openKeyDetail(service, keyId) {
       drawerSection('账户额度', renderAccountQuota(service, key)),
       disabledDetail ? drawerSection('调度原因', `<div class="table-note danger">${escapeHtml(disabledDetail)}</div>`) : '',
       drawerSection('最近调用', `<div id="key-recent-calls" class="token-recent-calls"><p class="hint">正在读取最近调用…</p></div>`),
+      drawerSection('最近操作', `<div id="key-recent-events"><p class="hint">正在读取最近操作…</p></div>`),
       drawerSection('代理统计', `
         <div class="drawer-grid drawer-grid-compact">
           <div class="drawer-inline-card"><span>成功</span><strong>${fmtNum(key.total_used || 0)}</strong></div>
@@ -7820,6 +7848,7 @@ function openKeyDetail(service, keyId) {
   });
   syncResourceHash(service, 'key', key.id);
   loadTokenRecentCalls(key.id, service, 'key');
+  loadTargetAdminEvents('key', service, key.id);
   return true;
 }
 
