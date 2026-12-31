@@ -2721,7 +2721,7 @@ async def stats(request: Request, _=Depends(verify_admin)):
 
 @app.get("/api/overview")
 async def overview(_=Depends(verify_admin)):
-    """全站每日 / 近 24 小时用量趋势、近 28 天活跃度热力图、近 7 天工作台 / 端点 / Token 调用构成、跨工作台最近调用与近 7 天失败原因分布（全部 service，含记在 mysearch 下的 Social 搜索）。
+    """全站每日 / 近 24 小时用量趋势、近 28 天活跃度热力图、近 7 天工作台 / 端点 / Token / API Key 调用构成、跨工作台最近调用与近 7 天失败原因分布（全部 service，含记在 mysearch 下的 Social 搜索）。
 
     独立于 /api/stats：/api/stats 的顶层键集合是既有契约（见 tests/test_scoped_stats.py）。
     """
@@ -2732,6 +2732,7 @@ async def overview(_=Depends(verify_admin)):
         "breakdown": db.get_usage_breakdown(hours=RECENT_USAGE_HOURS),
         "breakdown_endpoints": db.get_endpoint_breakdown(hours=RECENT_USAGE_HOURS),
         "breakdown_tokens": db.get_token_breakdown(hours=RECENT_USAGE_HOURS),
+        "breakdown_keys": db.get_key_breakdown(hours=RECENT_USAGE_HOURS),
         "recent_usage": db.get_recent_usage_logs(limit=RECENT_USAGE_LIMIT, hours=RECENT_USAGE_HOURS),
         "failures": db.get_usage_failures(hours=USAGE_FAILURE_HOURS, limit=USAGE_FAILURE_LIMIT),
     }
@@ -2739,7 +2740,7 @@ async def overview(_=Depends(verify_admin)):
 
 @app.get("/api/usage/mix")
 async def usage_mix(hours: int = RECENT_USAGE_HOURS, scope: str = "", _=Depends(verify_admin)):
-    """调用构成（服务 / 端点 / Token）按指定窗口聚合（总览与接入台构成卡时间范围切换；hours 夹到 1..720）。
+    """调用构成（服务 / 端点 / Token / API Key）按指定窗口聚合（总览与接入台构成卡时间范围切换；hours 夹到 1..720）。
 
     scope="" 统计全部 usage_logs；scope="mysearch" 只统计 mysearch 通用 Token 的记录（与接入台上游分布同口径）。
     """
@@ -2755,6 +2756,7 @@ async def usage_mix(hours: int = RECENT_USAGE_HOURS, scope: str = "", _=Depends(
         "breakdown": db.get_usage_breakdown(hours=window, token_ids=token_ids),
         "breakdown_endpoints": db.get_endpoint_breakdown(hours=window, token_ids=token_ids),
         "breakdown_tokens": db.get_token_breakdown(hours=window, token_ids=token_ids),
+        "breakdown_keys": db.get_key_breakdown(hours=window, token_ids=token_ids),
     }
 
 

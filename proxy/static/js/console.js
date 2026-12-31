@@ -217,7 +217,7 @@ const USAGE_MIX_MODE_KEY = 'mysearch_proxy_mix_mode';
 let usageMixMode = (() => {
   try {
     const stored = localStorage.getItem(USAGE_MIX_MODE_KEY);
-    return stored === 'endpoint' || stored === 'token' ? stored : 'service';
+    return stored === 'endpoint' || stored === 'token' || stored === 'key' ? stored : 'service';
   } catch (error) {
     return 'service';
   }
@@ -464,7 +464,7 @@ function getCommandPaletteItems() {
     run: () => setUsageTrendMode(usageTrendMode === 'hourly' ? 'daily' : 'hourly'),
   });
   if (PAGE_KIND === 'console') {
-    const mixModes = [['service', '按服务'], ['endpoint', '按端点'], ['token', '按 Token']];
+    const mixModes = [['service', '按服务'], ['endpoint', '按端点'], ['token', '按 Token'], ['key', '按 Key']];
     const mixIndex = mixModes.findIndex(([value]) => value === usageMixMode);
     const currentMixIndex = mixIndex === -1 ? 0 : mixIndex;
     const [nextMixMode, nextMixLabel] = mixModes[(currentMixIndex + 1) % mixModes.length];
@@ -473,7 +473,7 @@ function getCommandPaletteItems() {
       group: '动作',
       label: `切换调用构成为${nextMixLabel}`,
       hint: `当前：${mixModes[currentMixIndex][1]}`,
-      keywords: 'mix breakdown service endpoint token 构成 维度 切换',
+      keywords: 'mix breakdown service endpoint token key 构成 维度 切换',
       run: () => setUsageMixMode(nextMixMode),
     });
   }
@@ -5530,16 +5530,18 @@ function formatUsageWindow(hours) {
   return `${value} 小时`;
 }
 
-function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
+function renderUsageBreakdown(payload, endpointsPayload, tokensPayload, keysPayload) {
   const container = document.getElementById('breakdown-overview');
   if (!container) return;
   const endpointMode = usageMixMode === 'endpoint';
   const tokenMode = usageMixMode === 'token';
-  const source = endpointMode ? endpointsPayload : (tokenMode ? tokensPayload : payload);
+  const keyMode = usageMixMode === 'key';
+  const detailMode = endpointMode || tokenMode || keyMode;
+  const source = endpointMode ? endpointsPayload : (tokenMode ? tokensPayload : (keyMode ? keysPayload : payload));
   const windowLabel = formatUsageWindow(source?.hours || payload?.hours || 168);
   const rawItems = Array.isArray(source?.items) ? source.items : [];
   const items = rawItems
-    .filter((item) => item && (endpointMode || tokenMode || item.service))
+    .filter((item) => item && (detailMode || item.service))
     .map((item) => {
       const total = Math.max(0, Number(item.total) || 0);
       const success = Math.min(total, Math.max(0, Number(item.success) || 0));
@@ -5547,7 +5549,7 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
       const p50Value = Number.isFinite(p50) && p50 > 0 ? p50 : null;
       const p95 = Number(item.p95_ms);
       const p95Value = Number.isFinite(p95) && p95 > 0 ? p95 : null;
-      if (endpointMode || tokenMode) {
+      if (detailMode) {
         const other = Boolean(item.other);
         let key = '其他';
         if (!other && endpointMode) key = String(item.endpoint ?? '').trim() || '未记录端点';
@@ -5555,19 +5557,24 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
           key = String(item.token ?? '').trim()
             || (item.token_id !== null && item.token_id !== undefined ? `#${item.token_id}` : '未归属 Token');
         }
+        if (!other && keyMode) {
+          key = String(item.key ?? '').trim()
+            || (item.key_id !== null && item.key_id !== undefined ? `#${item.key_id}` : '未归属 Key');
+        }
         return {
           key, other, serviceName: String(item.service || ''),
           total, success, failed: total - success, p50: p50Value, p95: p95Value,
           endpoint: endpointMode ? String(item.endpoint ?? '').trim() : '',
           tokenId: tokenMode && item.token_id !== null && item.token_id !== undefined ? Number(item.token_id) : null,
+          keyId: keyMode && item.key_id !== null && item.key_id !== undefined ? Number(item.key_id) : null,
         };
       }
       const service = String(item.service);
-      return { key: service, service, other: false, total, success, failed: total - success, p50: p50Value, p95: p95Value, endpoint: '', tokenId: null };
+      return { key: service, service, other: false, total, success, failed: total - success, p50: p50Value, p95: p95Value, endpoint: '', tokenId: null, keyId: null };
     })
     .filter((item) => item.total > 0);
   const total = items.reduce((sum, item) => sum + item.total, 0);
-  const modeButtons = [['service', '按服务'], ['endpoint', '按端点'], ['token', '按 Token']].map(([value, label]) => {
+  const modeButtons = [['service', '按服务'], ['endpoint', '按端点'], ['token', '按 Token'], ['key', '按 Key']].map(([value, label]) => {
     const active = usageMixMode === value;
     return `<button type="button" class="mini-switch-btn${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setUsageMixMode('${value}')">${label}</button>`;
   }).join('');
@@ -5583,7 +5590,9 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
     ? `按请求端点汇总本地 usage_logs，${windowNote}`
     : (tokenMode
       ? `按调用 Token 汇总本地 usage_logs，${windowNote}`
-      : `按上游服务汇总本地 usage_logs，${windowNote}`);
+      : (keyMode
+        ? `按 API Key 汇总本地 usage_logs，${windowNote}`
+        : `按上游服务汇总本地 usage_logs，${windowNote}`));
   if (!total) {
     container.innerHTML = `
       <section class="subcard usage-mix-card">
@@ -5591,7 +5600,7 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
           <div class="usage-mix-copy">
             <div class="service-brief-note">Usage Mix</div>
             <h3>近 ${windowLabel}调用构成</h3>
-            <p class="desc">${endpointMode ? '按请求端点汇总本地 usage_logs；有代理调用后会在这里显示各端点占比。' : (tokenMode ? '按调用 Token 汇总本地 usage_logs；有代理调用后会在这里显示各 Token 占比。' : '按上游服务汇总本地 usage_logs；有代理调用后会在这里显示各工作台占比。')}</p>
+            <p class="desc">${endpointMode ? '按请求端点汇总本地 usage_logs；有代理调用后会在这里显示各端点占比。' : (tokenMode ? '按调用 Token 汇总本地 usage_logs；有代理调用后会在这里显示各 Token 占比。' : (keyMode ? '按 API Key 汇总本地 usage_logs；有代理调用后会在这里显示各 Key 占比。' : '按上游服务汇总本地 usage_logs；有代理调用后会在这里显示各工作台占比。'))}</p>
           </div>
         </div>
         <div class="usage-mix-toolbar">
@@ -5608,7 +5617,7 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
   };
   // 服务模式按调用量倒序（同量按固定工作台顺序）；端点 / Token 模式「其他」固定排最后。
   const sorted = [...items].sort((a, b) => {
-    if (endpointMode || tokenMode) return (Number(a.other) - Number(b.other)) || (b.total - a.total) || a.key.localeCompare(b.key);
+    if (detailMode) return (Number(a.other) - Number(b.other)) || (b.total - a.total) || a.key.localeCompare(b.key);
     return (b.total - a.total) || (orderOf(a.service) - orderOf(b.service)) || a.key.localeCompare(b.key);
   });
   const successTotal = items.reduce((sum, item) => sum + item.success, 0);
@@ -5627,10 +5636,14 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
     if (item.p95) detailParts.push(`p95 ${fmtNum(item.p95)} ms`);
     detailParts.push(`成功率 ${formatSuccessRate(item.success, item.failed)}`);
     const detailHtml = detailParts.join(' · ');
-    if (endpointMode || tokenMode) {
+    if (detailMode) {
       const label = escapeHtml(item.key);
-      const nameClass = endpointMode ? 'usage-mix-name usage-mix-name-endpoint' : 'usage-mix-name usage-mix-name-token';
-      const titleText = endpointMode ? item.key : (item.serviceName ? `${item.key} · ${item.serviceName}` : item.key);
+      const nameClass = endpointMode
+        ? 'usage-mix-name usage-mix-name-endpoint'
+        : (tokenMode ? 'usage-mix-name usage-mix-name-token' : 'usage-mix-name usage-mix-name-key');
+      const titleText = endpointMode
+        ? item.key
+        : (item.serviceName ? `${item.key} · ${item.serviceName}` : item.key);
       const inner = `
           <span class="${nameClass}" title="${escapeHtml(titleText)}">${label}</span>
           <span class="usage-mix-track" aria-hidden="true"><i class="usage-mix-fill" style="width: ${Math.max(share, 1)}%"></i></span>
@@ -5641,6 +5654,9 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
       }
       if (!item.other && tokenMode && item.tokenId !== null) {
         return `<button type="button" class="usage-mix-row is-link" onclick="openUsageLogs({ service: 'all', tokenId: ${item.tokenId} })" title="在调用日志中查看该 Token">${inner}<span class="usage-mix-go" aria-hidden="true">→</span></button>`;
+      }
+      if (!item.other && keyMode && item.keyId !== null) {
+        return `<button type="button" class="usage-mix-row is-link" onclick="openUsageLogs({ service: 'all', keyId: ${item.keyId} })" title="在调用日志中查看该 Key">${inner}<span class="usage-mix-go" aria-hidden="true">→</span></button>`;
       }
       return `<div class="usage-mix-row">${inner}<span class="usage-mix-go" aria-hidden="true"></span></div>`;
     }
@@ -5656,12 +5672,14 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
     }
     return `<button type="button" class="usage-mix-row is-link" onclick="setActiveService('${target}')" title="打开 ${escapeHtml(meta.label)} 工作台">${inner}<span class="usage-mix-go" aria-hidden="true">→</span></button>`;
   }).join('');
-  const countLabel = endpointMode ? '有调用端点' : (tokenMode ? '有调用 Token' : '有调用工作台');
+  const countLabel = endpointMode ? '有调用端点' : (tokenMode ? '有调用 Token' : (keyMode ? '有调用 Key' : '有调用工作台'));
   const countValue = endpointMode
     ? Math.max(0, Number(source?.endpoint_count) || items.filter((item) => !item.other).length)
     : (tokenMode
       ? Math.max(0, Number(source?.token_count) || items.filter((item) => !item.other).length)
-      : items.length);
+      : (keyMode
+        ? Math.max(0, Number(source?.key_count) || items.filter((item) => !item.other).length)
+        : items.length));
   container.innerHTML = `
     <section class="subcard usage-mix-card">
       <div class="usage-mix-head">
@@ -5680,17 +5698,17 @@ function renderUsageBreakdown(payload, endpointsPayload, tokensPayload) {
         </div>
         <div class="usage-mix-controls">${hoursToolbarHtml}${toolbarHtml}</div>
       </div>
-      <div class="usage-mix-list${endpointMode ? ' is-endpoint' : (tokenMode ? ' is-token' : '')}">${rows}</div>
+      <div class="usage-mix-list${endpointMode ? ' is-endpoint' : (tokenMode ? ' is-token' : (keyMode ? ' is-key' : ''))}">${rows}</div>
     </section>`;
 }
 
 function renderUsageMixCard() {
   if (usageMixHours === 168) {
-    renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens);
+    renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens, latestOverview?.breakdown_keys);
     return;
   }
   if (latestUsageMix && Number(latestUsageMix.hours) === usageMixHours) {
-    renderUsageBreakdown(latestUsageMix.breakdown, latestUsageMix.breakdown_endpoints, latestUsageMix.breakdown_tokens);
+    renderUsageBreakdown(latestUsageMix.breakdown, latestUsageMix.breakdown_endpoints, latestUsageMix.breakdown_tokens, latestUsageMix.breakdown_keys);
   }
 }
 
@@ -5760,7 +5778,7 @@ function setUsageMixHours(hours) {
 }
 
 function setUsageMixMode(mode) {
-  if (!['service', 'endpoint', 'token'].includes(mode)) return;
+  if (!['service', 'endpoint', 'token', 'key'].includes(mode)) return;
   usageMixMode = mode;
   try {
     localStorage.setItem(USAGE_MIX_MODE_KEY, mode);

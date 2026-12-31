@@ -3171,3 +3171,16 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：控制台测试 178 项；`test_usage_logs_page.py` + `test_usage_export.py` 41 项；本地全量 unittest 1699 项
   （2 项 `test_mcp_maintenance_limits` 为本地 venv `mcp 1.26.0` 既有 env 错误，CI 用 `mcp[cli]==1.30.0` 通过）；
   每轮 CI Verify + 三镜像成功。
+
+## 200. 第一百九十轮（2026-12-31）：调用构成新增「按 Key」维度
+
+- 后端新增 `get_key_breakdown(hours, limit=5, token_ids=None)`（按 `usage_logs.api_key_id` 分组，LEFT JOIN
+  `api_keys` 取邮箱 / service；有邮箱用邮箱、无邮箱显示 `#id`、未关联 key 归 `key=""`，其余合并 other）；
+  `/api/overview` 与 `/api/usage/mix` 返回新增 `breakdown_keys`（结构同 token breakdown：`key_id / key / service /
+  success / failed / total / p50_ms / p95_ms / other`、`key_count`）。
+- 控制台 `renderUsageBreakdown` 新增 `keyMode`（第 4 参数 keysPayload）；维度切换加入「按 Key」并持久化到
+  `mysearch_proxy_mix_mode`；按 Key 行显示邮箱 / `#id` / 未归属 Key，绑定 key_id 的行点击打开调用日志并预置
+  `key_id` chip；命令面板维度循环加入「按 Key」；CSS 新增 `.usage-mix-name-key`。
+- 测试：`test_usage_breakdown` 新增 DB 分组 / other / token_ids 过滤与 Key 模式渲染断言（25 项）；
+  `test_overview_endpoint` / `test_usage_mix_endpoint` 更新键集合与 `breakdown_keys` 断言；`test_console_command_palette`
+  更新维度循环；资源版本 `console-redesign-155`。

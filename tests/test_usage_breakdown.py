@@ -45,12 +45,12 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self._env.stop()
         self._tmpdir.cleanup()
 
-    def _log(self, service, success, when, endpoint="/x", latency=10, token_id=None):
+    def _log(self, service, success, when, endpoint="/x", latency=10, token_id=None, api_key_id=None):
         conn = self.db.get_conn()
         conn.execute(
-            "INSERT INTO usage_logs (service, token_id, endpoint, success, latency_ms, created_at)"
-            " VALUES (?,?,?,?,?,?)",
-            (service, token_id, endpoint, success, latency, when.strftime("%Y-%m-%d %H:%M:%S")),
+            "INSERT INTO usage_logs (service, token_id, api_key_id, endpoint, success, latency_ms, created_at)"
+            " VALUES (?,?,?,?,?,?,?)",
+            (service, token_id, api_key_id, endpoint, success, latency, when.strftime("%Y-%m-%d %H:%M:%S")),
         )
         conn.commit()
 
@@ -164,6 +164,63 @@ class UsageBreakdownDbTests(unittest.TestCase):
         self._log("tavily", 1, self.now - timedelta(days=8), token_id=None)
         self.assertEqual(self.db.get_token_breakdown(hours=168)["total"], 0)
         self.assertEqual(self.db.get_token_breakdown(hours=168)["previous_total"], 1)
+
+    def test_key_breakdown_groups_email_unnamed_and_other(self) -> None:
+        named = self.db.add_key("fc-key-1", email="ops@example.com", service="firecrawl")
+        unnamed = self.db.add_key("fc-key-2", email="", service="firecrawl")
+        extra = self.db.add_key("fc-key-3", email="nightly@example.com", service="firecrawl")
+        self._log("firecrawl", 1, self.now, latency=100, api_key_id=named["id"])
+        self._log("firecrawl", 1, self.now, latency=200, api_key_id=named["id"])
+        self._log("firecrawl", 0, self.now, latency=300, api_key_id=named["id"])
+        self._log("firecrawl", 1, self.now, latency=50, api_key_id=unnamed["id"])
+        self._log("firecrawl", 1, self.now, latency=70, api_key_id=unnamed["id"])
+        self._log("exa", 1, self.now, latency=20)  # api_key_id NULL -> 未归属
+        self._log("exa", 1, self.now, latency=30, api_key_id=999)  # 已删除 key -> #999
+        self._log("firecrawl", 1, self.now, latency=40, api_key_id=extra["id"])
+        result = self.db.get_key_breakdown(hours=168, limit=2)
+        self.assertEqual(result["hours"], 168)
+        self.assertEqual(result["total"], 8)
+        self.assertEqual(result["previous_total"], 0)
+        self.assertEqual(result["key_count"], 5)
+        self.assertEqual(result["items"], [
+            {"key_id": named["id"], "key": "ops@example.com", "service": "firecrawl",
+             "success": 2, "failed": 1, "total": 3, "p50_ms": 200, "p95_ms": 300, "other": False},
+            {"key_id": unnamed["id"], "key": f"#{unnamed['id']}", "service": "firecrawl",
+             "success": 2, "failed": 0, "total": 2, "p50_ms": 50, "p95_ms": 70, "other": False},
+            {"key_id": None, "key": "", "service": "",
+             "success": 3, "failed": 0, "total": 3, "p50_ms": None, "p95_ms": None, "other": True},
+        ])
+        full = self.db.get_key_breakdown(hours=168, limit=10)
+        self.assertEqual([item["key"] for item in full["items"]], [
+            "ops@example.com", f"#{unnamed['id']}", "nightly@example.com", "#999", "",
+        ])
+        self.assertTrue(all(not item["other"] for item in full["items"]))
+        self.assertEqual(full["key_count"], 5)
+        self.assertEqual(full["total"], 8)
+
+    def test_key_breakdown_empty_window_clamp_and_token_filter(self) -> None:
+        empty = self.db.get_key_breakdown(hours=168)
+        self.assertEqual(empty, {"hours": 168, "total": 0, "previous_total": 0, "key_count": 0, "items": []})
+        self.assertEqual(self.db.get_key_breakdown(hours=0)["hours"], 1)
+        self.assertEqual(self.db.get_key_breakdown(hours=999)["hours"], 720)
+        self.assertEqual(self.db.get_key_breakdown(hours=168, limit=999)["items"], [])
+        self._log("tavily", 1, self.now - timedelta(days=8))
+        self.assertEqual(self.db.get_key_breakdown(hours=168)["total"], 0)
+        self.assertEqual(self.db.get_key_breakdown(hours=168)["previous_total"], 1)
+        mine = self.db.create_token("mcp", service="mysearch")
+        other = self.db.create_token("tav", service="tavily")
+        key_a = self.db.add_key("k-a", email="a@example.com", service="tavily")
+        key_b = self.db.add_key("k-b", email="b@example.com", service="tavily")
+        self._log("tavily", 1, self.now, token_id=mine["id"], api_key_id=key_a["id"])
+        self._log("tavily", 1, self.now, token_id=mine["id"], api_key_id=key_a["id"])
+        self._log("tavily", 1, self.now, token_id=other["id"], api_key_id=key_b["id"])
+        scoped = self.db.get_key_breakdown(hours=168, token_ids=[mine["id"]])
+        self.assertEqual(scoped["total"], 2)
+        self.assertEqual(scoped["key_count"], 1)
+        self.assertEqual([item["key_id"] for item in scoped["items"]], [key_a["id"]])
+        self.assertEqual(self.db.get_key_breakdown(hours=168, token_ids=[]), {
+            "hours": 168, "total": 0, "previous_total": 0, "key_count": 0, "items": [],
+        })
 
     def test_breakdown_token_ids_filter(self) -> None:
         mine = self.db.create_token("mcp", service="mysearch")
@@ -496,6 +553,7 @@ const assert = require('node:assert/strict');
 const build = getItem => new Function('localStorage', 'USAGE_MIX_MODE_KEY', {json.dumps(match.group(0))} + '\\nreturn usageMixMode;')(
   {{ getItem }}, 'mysearch_proxy_mix_mode');
 assert.equal(build(() => 'token'), 'token');
+assert.equal(build(() => 'key'), 'key');
 assert.equal(build(() => 'endpoint'), 'endpoint');
 assert.equal(build(() => 'service'), 'service');
 assert.equal(build(() => 'bogus'), 'service');
@@ -504,6 +562,38 @@ assert.equal(build(() => {{ throw new Error('denied'); }}), 'service');
 """
         result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_key_mode_rows_and_links(self) -> None:
+        self.run_console(r"""
+const servicePayload = {hours: 168, previous_total: 0, items: [
+  {service: 'firecrawl', success: 5, failed: 1, total: 6, p50_ms: 120},
+]};
+const keyPayload = {hours: 168, previous_total: 0, key_count: 4, items: [
+  {key_id: 4, key: 'ops@example.com', service: 'firecrawl', success: 4, failed: 0, total: 4, p50_ms: 110, p95_ms: 260, other: false},
+  {key_id: 7, key: '#7', service: 'firecrawl', success: 0, failed: 1, total: 1, p50_ms: null, p95_ms: null, other: false},
+  {key_id: null, key: '', service: '', success: 2, failed: 0, total: 2, p50_ms: null, p95_ms: null, other: false},
+  {key_id: null, key: '', service: '', success: 1, failed: 0, total: 1, p50_ms: null, p95_ms: null, other: true},
+]};
+latestOverview = {breakdown: servicePayload, breakdown_endpoints: {}, breakdown_tokens: {}, breakdown_keys: keyPayload};
+usageMixMode = 'service';
+setUsageMixMode('key');
+const html = root.innerHTML;
+assert.ok(html.includes('按 API Key 汇总本地 usage_logs'));
+assert.ok(html.includes('有调用 Key <b>4</b>'));
+assert.ok(html.includes('usage-mix-list is-key'));
+assert.ok(html.includes('aria-pressed="true" onclick="setUsageMixMode(\'key\')"'));
+assert.ok(html.includes('onclick="openUsageLogs({ service: \'all\', keyId: 4 })"'), 'key row opens usage logs');
+assert.ok(html.includes('title="在调用日志中查看该 Key"'));
+assert.ok(html.includes('title="ops@example.com · firecrawl"'));
+assert.ok(html.includes('未归属 Key'));
+assert.equal((html.match(/usage-mix-row is-link/g) || []).length, 2, 'only bound key rows are clickable');
+assert.ok(html.includes('成功 4 · 失败 0 · p50 110 ms · p95 260 ms · 成功率 100%'));
+assert.ok(!html.includes('NaN') && !html.includes('undefined'));
+setUsageMixMode('bogus');
+assert.equal(usageMixMode, 'key', 'unsupported mode ignored');
+setUsageMixMode('service');
+assert.ok(root.innerHTML.includes('按上游服务汇总本地 usage_logs'));
+""")
 
     def test_previous_period_delta(self) -> None:
         self.run_console(r"""
@@ -650,7 +740,7 @@ assert.deepEqual(toasts[toasts.length - 1], ['读取上游分布失败，请重�
         source = CONSOLE.read_text(encoding="utf-8")
         self.assertIn('<div id="breakdown-overview" class="usage-mix-shell"></div>', source)
         self.assertIn('<div id="breakdown-mysearch" class="usage-mix-shell"></div>', source)
-        self.assertIn("renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens);", source)
+        self.assertIn("renderUsageBreakdown(latestOverview?.breakdown, latestOverview?.breakdown_endpoints, latestOverview?.breakdown_tokens, latestOverview?.breakdown_keys);", source)
         self.assertIn("refreshUsageMix();", source, "overview refresh routes the mix card through the hours-aware loader")
         self.assertIn("refreshMysearchMix();", source, "mysearch refresh routes the upstream mix card through the hours-aware loader")
         self.assertIn("renderMysearchBreakdown(latestMySearch?.breakdown);", source)
@@ -661,7 +751,7 @@ assert.deepEqual(toasts[toasts.length - 1], ['读取上游分布失败，请重�
             ".usage-mix-controls {",
             ".usage-mix-track {",
             ".usage-mix-fill {",
-            ".usage-mix-name-endpoint,\n.usage-mix-name-token {",
+            ".usage-mix-name-endpoint,\n.usage-mix-name-token,\n.usage-mix-name-key {",
             ".usage-mix-dot[data-service=\"tavily\"]",
             ".usage-mix-dot[data-service=\"social\"]",
             "grid-template-areas: \"name track value detail go\";",

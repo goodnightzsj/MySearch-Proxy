@@ -2278,7 +2278,8 @@ button.hero-focus-stamp:disabled {
 }
 
 .usage-mix-name-endpoint,
-.usage-mix-name-token {
+.usage-mix-name-token,
+.usage-mix-name-key {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;

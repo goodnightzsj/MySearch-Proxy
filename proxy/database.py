@@ -1911,6 +1911,94 @@ def get_token_breakdown(hours=168, limit=5, token_ids=None):
     }
 
 
+def get_key_breakdown(hours=168, limit=5, token_ids=None):
+    """最近 hours 小时内按 API Key 分组的调用量，窗口语义与 get_usage_breakdown 一致。
+
+    api_key_id 关联 api_keys 表：有邮箱用邮箱、无邮箱用 "#<id>"，未关联 key 的记录归入
+    key=""（前端显示为未归属 Key）。返回 {"hours", "total", "previous_total",
+    "key_count", "items": [{"key_id", "key", "service", "success", "failed",
+    "total", "p50_ms", "p95_ms", "other"}]}：按调用量倒序取前 limit 个 Key（同量按 key_id 升序，
+    未归属排最后），其余合并为 other=True 一行（key=""、p50_ms / p95_ms=None）；key_count 是
+    窗口内不同 Key 分组数（含未归属与并入 other 的）。
+    传入 token_ids 时只统计这些 token 的记录（空列表返回空结果，不查库）。
+    """
+    hours = max(1, min(int(hours), USAGE_BREAKDOWN_HOURS_MAX))
+    limit = max(1, min(int(limit), 20))
+    ids = None if token_ids is None else [int(token_id) for token_id in token_ids]
+    if ids == []:
+        return {"hours": hours, "total": 0, "previous_total": 0, "key_count": 0, "items": []}
+    since_dt = datetime.now(timezone.utc) - timedelta(hours=hours)
+    since = since_dt.strftime("%Y-%m-%d %H:%M:%S")
+    previous_since = (since_dt - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    where_sql, where_params = _usage_filter_sql(since, token_ids=ids, alias="u")
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT u.api_key_id AS key_id, COALESCE(k.email, '') AS key_email,"
+        " COALESCE(k.service, '') AS key_service,"
+        " SUM(CASE WHEN u.success = 1 THEN 1 ELSE 0 END) AS success,"
+        " COUNT(*) AS total"
+        " FROM usage_logs u LEFT JOIN api_keys k ON k.id = u.api_key_id"
+        " WHERE " + where_sql + " GROUP BY u.api_key_id",
+        where_params,
+    ).fetchall()
+    previous_total = _previous_usage_total(conn, previous_since, since, token_ids=ids)
+    latency_rows = conn.execute(
+        "SELECT u.api_key_id, u.latency_ms FROM usage_logs u"
+        " WHERE " + where_sql + " AND u.latency_ms IS NOT NULL",
+        where_params,
+    ).fetchall()
+    latencies = {}
+    for row in latency_rows:
+        latencies.setdefault(row["api_key_id"], []).append(int(row["latency_ms"]))
+    ordered = sorted(
+        rows,
+        key=lambda row: (-int(row["total"] or 0), row["key_id"] is None, int(row["key_id"] or 0)),
+    )
+    items = []
+    other_success = 0
+    other_total = 0
+    for index, row in enumerate(ordered):
+        success = int(row["success"] or 0)
+        total = int(row["total"] or 0)
+        key_id = row["key_id"]
+        if index < limit:
+            key_latencies = sorted(latencies.get(key_id, []))
+            email = (row["key_email"] or "").strip()
+            items.append({
+                "key_id": key_id,
+                "key": email or (f"#{key_id}" if key_id is not None else ""),
+                "service": row["key_service"] or "",
+                "success": success,
+                "failed": total - success,
+                "total": total,
+                "p50_ms": _percentile(key_latencies, 0.5),
+                "p95_ms": _percentile(key_latencies, 0.95),
+                "other": False,
+            })
+        else:
+            other_success += success
+            other_total += total
+    if other_total:
+        items.append({
+            "key_id": None,
+            "key": "",
+            "service": "",
+            "success": other_success,
+            "failed": other_total - other_success,
+            "total": other_total,
+            "p50_ms": None,
+            "p95_ms": None,
+            "other": True,
+        })
+    return {
+        "hours": hours,
+        "total": sum(item["total"] for item in items),
+        "previous_total": previous_total,
+        "key_count": len(rows),
+        "items": items,
+    }
+
+
 def export_usage_logs(days=7, service=None, limit=50000, result=None, q=None, reason=None, token_id=None, endpoint=None, date=None, key_id=None, hour=None, min_ms=None, month=None, date_to=None):
     """导出最近 days 天（UTC 日，含今天）的 usage_logs 明细，按 id 倒序。
 
