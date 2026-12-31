@@ -784,7 +784,10 @@ def record_admin_event(action, target="", detail=""):
         pass  # connection reused via thread-local
 
 
-def _admin_events_where(target=None, hours=None):
+ADMIN_EVENT_CATEGORIES = ("key", "token", "settings", "system")
+
+
+def _admin_events_where(target=None, hours=None, category=None):
     clauses = []
     params = []
     if target:
@@ -798,11 +801,17 @@ def _admin_events_where(target=None, hours=None):
         since = (datetime.now(timezone.utc) - timedelta(hours=hours_value)).strftime("%Y-%m-%dT%H:%M:%SZ")
         clauses.append("created_at >= ?")
         params.append(since)
+    category_value = str(category or "").strip().lower()
+    if category_value in ("key", "token", "settings"):
+        clauses.append("action LIKE ?")
+        params.append(f"{category_value}.%")
+    elif category_value == "system":
+        clauses.append("action NOT LIKE 'key.%' AND action NOT LIKE 'token.%' AND action NOT LIKE 'settings.%'")
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     return where, params
 
 
-def get_admin_events(limit=50, target=None, offset=0, hours=None):
+def get_admin_events(limit=50, target=None, offset=0, hours=None, category=None):
     try:
         limit = int(limit)
     except (TypeError, ValueError):
@@ -813,7 +822,7 @@ def get_admin_events(limit=50, target=None, offset=0, hours=None):
     except (TypeError, ValueError):
         offset = 0
     offset = max(0, offset)
-    where, params = _admin_events_where(target, hours)
+    where, params = _admin_events_where(target, hours, category)
     conn = get_conn()
     rows = conn.execute(
         f"SELECT id, created_at, action, target, detail FROM admin_events{where} ORDER BY id DESC LIMIT ? OFFSET ?",
@@ -822,8 +831,8 @@ def get_admin_events(limit=50, target=None, offset=0, hours=None):
     return [dict(row) for row in rows]
 
 
-def count_admin_events(target=None, hours=None):
-    where, params = _admin_events_where(target, hours)
+def count_admin_events(target=None, hours=None, category=None):
+    where, params = _admin_events_where(target, hours, category)
     conn = get_conn()
     row = conn.execute(f"SELECT COUNT(*) FROM admin_events{where}", params).fetchone()
     return int(row[0] or 0)

@@ -3524,3 +3524,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   月份生效时日期输入置灰（沿用既有互斥逻辑）；CSS 为 `input[type="month"]` 补 `color-scheme` 与移动端 44px 触控高度。
 - 测试：`tests/test_console_usage_logs.py` +1（月份输入回填 / 应用 / 非法忽略 / 与日期互斥 / chip 与重置清空，26 项）；
   资源版本 `console-redesign-179`。
+
+## 232. 第二百一十五轮（2027-01-01）：操作记录类别服务端过滤 + 移动端调用日志弹层滚动修复
+
+- 后端：`_admin_events_where(target, hours, category)` 增加类别条件（`key.` / `token.` / `settings.` 前缀 LIKE，
+  `system` 为其外全部动作，常量 `ADMIN_EVENT_CATEGORIES`）；`get_admin_events` / `count_admin_events` 增 `category`；
+  `GET /api/admin/events` 新增 `category`（`all`/空为不过滤，非法值 400），响应加 `"category"`（未传为 null）。
+- 前端：`setAdminEventFilter` 改为触发 `loadAdminEvents()`（按 `category=` 重新请求，计数 / total / 分页覆盖全部匹配记录），
+  `filterAdminEvents` 仍作用于已载入记录（与类别条件幂等；关键字搜索仍只过滤已载入记录）。
+- 修复 r214 暴露的移动端缺陷：≤720px 筛选区换行后（新增月份输入使筛选区 ~433px）调用日志弹层 `body` 被压成 0 高度、
+  footer 被裁切（QA v108 在 390 宽点击日志详情超时）——移动端 `.usage-logs-dialog` 改 `overflow-y: auto`、
+  `.usage-logs-body` 改 `flex: 1 0 auto; overflow: visible`（整层滚动、列表保持自然高度；桌面端保持内部滚动不变）。
+- 测试：`tests/test_admin_events_endpoint.py` +1（类别过滤 / total / 分页 / 非法 400）；`tests/test_console_admin_events.py`
+  过滤测试改为服务端请求断言（+ flush 辅助）、加载更多测试补类别切换；`tests/test_console_usage_logs.py` 移动端 CSS 守卫
+  补弹层滚动断言；资源版本 `console-redesign-180`。

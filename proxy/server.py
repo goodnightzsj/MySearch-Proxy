@@ -3066,13 +3066,18 @@ async def list_admin_events(request: Request, _=Depends(verify_admin)):
         if hours <= 0:
             raise HTTPException(status_code=400, detail="hours must be positive")
         hours = min(hours, 720)
+    raw_category = (request.query_params.get("category") or "").strip().lower()
+    category = None if raw_category in ("", "all") else raw_category
+    if category is not None and category not in db.ADMIN_EVENT_CATEGORIES:
+        raise HTTPException(status_code=400, detail="category must be one of all/key/token/settings/system")
     target = (request.query_params.get("target") or "").strip() or None
     return {
-        "events": db.get_admin_events(limit=limit, target=target, offset=offset, hours=hours),
+        "events": db.get_admin_events(limit=limit, target=target, offset=offset, hours=hours, category=category),
         "limit": limit,
         "offset": offset,
-        "total": db.count_admin_events(target=target, hours=hours),
+        "total": db.count_admin_events(target=target, hours=hours, category=category),
         "hours": hours,
+        "category": category,
     }
 
 

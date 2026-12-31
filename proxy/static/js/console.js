@@ -2361,7 +2361,7 @@ function adminEventCategory(action) {
 
 function setAdminEventFilter(value) {
   adminEventFilter = ['all', 'key', 'token', 'settings', 'system'].includes(value) ? value : 'all';
-  renderAdminEvents(lastAdminEvents);
+  loadAdminEvents();
 }
 
 function parseAuditTarget(action, target) {
@@ -2464,7 +2464,9 @@ function renderAdminEvents(events, total = null) {
   if (!lastAdminEvents.length) {
     container.innerHTML = adminEventsHours > 0
       ? '<p class="hint">当前时间范围内没有操作记录。</p>'
-      : '<p class="hint">还没有管理操作记录。创建 Token、编辑 Key、保存设置或备份后会记录在这里。</p>';
+      : (adminEventFilter !== 'all'
+        ? '<p class="hint">当前类别没有操作记录。</p>'
+        : '<p class="hint">还没有管理操作记录。创建 Token、编辑 Key、保存设置或备份后会记录在这里。</p>');
     return;
   }
   if (!filtered.length) {
@@ -2483,7 +2485,8 @@ async function loadAdminEvents(options = {}) {
   if (!append) container.innerHTML = '<p class="hint">正在读取操作记录…</p>';
   try {
     const hoursQuery = adminEventsHours > 0 ? `&hours=${adminEventsHours}` : '';
-    const payload = await api('GET', `/api/admin/events?limit=${adminEventsLimit}&offset=${offset}${hoursQuery}`);
+    const categoryQuery = adminEventFilter !== 'all' ? `&category=${adminEventFilter}` : '';
+    const payload = await api('GET', `/api/admin/events?limit=${adminEventsLimit}&offset=${offset}${hoursQuery}${categoryQuery}`);
     if (generation !== adminEventsGeneration) return;
     const events = Array.isArray(payload?.events) ? payload.events : [];
     if (append) {

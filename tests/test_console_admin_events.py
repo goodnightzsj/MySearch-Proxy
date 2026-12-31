@@ -71,6 +71,7 @@ const api = async (method, path) => {
   calls.push([method, path]);
   return apiHandler(method, path);
 };
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 """
 
 FUNCTIONS = ("adminEventLabel", "adminEventTone", "adminEventCategory", "setAdminEventFilter", "parseAuditTarget", "openAuditEventTarget", "renderAdminEventRow", "filterAdminEvents", "csvSafeCell", "exportAdminEventsCsv", "renderAdminEvents", "loadAdminEvents", "setAdminEventsLimit", "setAdminEventsHours", "openAdminEvents", "loadTargetAdminEvents")
@@ -159,28 +160,41 @@ assert.equal(adminEventCategory('token.create'), 'token');
 assert.equal(adminEventCategory('settings.tavily'), 'settings');
 assert.equal(adminEventCategory('system.backup'), 'system');
 assert.equal(adminEventCategory('usage.sync'), 'system');
+const byCategory = {all: events, key: [events[0]], token: [events[1]], system: [events[2]]};
+apiHandler = async (method, path) => {
+  const m = path.match(/category=([a-z]+)/);
+  const cat = m ? m[1] : 'all';
+  return {total: byCategory[cat].length, events: byCategory[cat]};
+};
 renderAdminEvents(events);
 assert.equal(node('admin-events-count').textContent, '显示 3 / 共 3 条');
 setAdminEventFilter('key');
-assert.equal(node('admin-events-count').textContent, '显示 1 / 共 3 条');
+await flush();
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=0&category=key']);
+assert.equal(node('admin-events-count').textContent, '显示 1 / 共 1 条');
 assert.ok(node('admin-events-list').innerHTML.includes('firecrawl#9'));
 assert.ok(!node('admin-events-list').innerHTML.includes('tavily#1'));
 setAdminEventFilter('token');
+await flush();
 assert.ok(node('admin-events-list').innerHTML.includes('tavily#1'));
 setAdminEventFilter('all');
+await flush();
+assert.equal(node('admin-events-count').textContent, '显示 3 / 共 3 条');
 node('admin-events-search').value = 'content';
-renderAdminEvents(events);
+renderAdminEvents(lastAdminEvents);
 assert.equal(node('admin-events-count').textContent, '显示 1 / 共 3 条');
 assert.ok(node('admin-events-list').innerHTML.includes('tavily#1'));
 node('admin-events-search').value = 'ops@example.com';
 setAdminEventFilter('key');
+await flush();
 assert.ok(node('admin-events-list').innerHTML.includes('firecrawl#9'));
 node('admin-events-search').value = 'no-such-event';
-renderAdminEvents(events);
+renderAdminEvents(lastAdminEvents);
 assert.match(node('admin-events-list').innerHTML, /没有符合当前筛选条件的操作记录/);
-assert.equal(node('admin-events-count').textContent, '显示 0 / 共 3 条');
+assert.equal(node('admin-events-count').textContent, '显示 0 / 共 1 条');
 node('admin-events-search').value = '';
 setAdminEventFilter('bogus');
+await flush();
 assert.equal(adminEventFilter, 'all');
 assert.equal(node('admin-events-count').textContent, '显示 3 / 共 3 条');
 """)
@@ -296,10 +310,19 @@ assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=4']);
 assert.equal(lastAdminEvents.length, 5);
 assert.equal(node('admin-events-count').textContent, '显示 5 / 共 5 条');
 assert.ok(!node('admin-events-list').innerHTML.includes('加载更多'));
-// 筛选 / 搜索重渲染保留服务端 total
+// 筛选 / 搜索重渲染保留服务端 total；切换类别走服务端过滤
+apiHandler = async (method, path) => path.includes('category=token')
+  ? {total: 2, events: [
+      {id: 3, created_at: '2027-01-01T03:00:00Z', action: 'token.rename', target: 'tavily#1', detail: 'e3'},
+      {id: 2, created_at: '2027-01-01T02:00:00Z', action: 'token.rename', target: 'tavily#2', detail: 'e2'},
+    ]}
+  : {total: 5, events: []};
 setAdminEventFilter('token');
-assert.equal(node('admin-events-count').textContent, '显示 2 / 共 5 条');
+await flush();
+assert.deepEqual(calls.at(-1), ['GET', '/api/admin/events?limit=50&offset=0&category=token']);
+assert.equal(node('admin-events-count').textContent, '显示 2 / 共 2 条');
 setAdminEventFilter('all');
+await flush();
 """)
 
     def test_set_limit_reloads_first_page_and_falls_back(self) -> None:
@@ -353,6 +376,13 @@ await setAdminEventsHours('24');
 await new Promise(resolve => setTimeout(resolve, 0));
 assert.match(node('admin-events-list').innerHTML, /当前时间范围内没有操作记录/);
 assert.equal(node('admin-events-count').textContent, '');
+adminEventsHours = 0;
+setAdminEventFilter('settings');
+await flush();
+assert.match(node('admin-events-list').innerHTML, /当前类别没有操作记录/);
+setAdminEventFilter('all');
+await flush();
+assert.match(node('admin-events-list').innerHTML, /还没有管理操作记录/);
 """)
 
     def test_markup_entries_present(self) -> None:

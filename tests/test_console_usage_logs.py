@@ -1161,6 +1161,9 @@ assert.equal(window.location.hash, '#/overview', 'closing restores the workspace
         self.assertIn('.usage-logs-table td[data-label="Token"]', css[media_start:index + 1], "mobile logs show token row inside the 720px block")
         self.assertIn(".usage-logs-table tr.usage-logs-detail-row", css[media_start:index + 1], "mobile detail row rules stay inside the 720px block")
         self.assertIn(".usage-logs-table tr.usage-logs-detail-row[hidden] { display: none; }", css[media_start:index + 1], "collapsed detail rows stay hidden on mobile")
+        mobile_block = css[media_start:index + 1]
+        self.assertIn("overflow-y: auto;", mobile_block.split(".usage-logs-dialog {", 1)[1].split("}", 1)[0], "mobile logs dialog scrolls as a whole")
+        self.assertIn("flex: 1 0 auto;", mobile_block.split(".usage-logs-body {", 1)[1].split("}", 1)[0], "mobile logs body keeps natural height")
 
 
 if __name__ == "__main__":

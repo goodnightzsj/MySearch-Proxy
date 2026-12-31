@@ -6008,6 +6008,12 @@ body.theme-dark .shortcut-help {
     height: calc(100dvh - 24px);
     max-height: calc(100dvh - 24px);
     padding: 18px;
+    /* 窄屏筛选区换行后高度可超过弹层：整层滚动，避免把日志列表压成 0 高度。 */
+    overflow-y: auto;
+  }
+  .usage-logs-body {
+    flex: 1 0 auto;
+    overflow: visible;
   }
   .usage-logs-head { position: relative; padding-right: 72px; }
   .usage-logs-head > .btn { position: absolute; top: 0; right: 0; min-height: 44px; }
