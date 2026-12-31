@@ -3613,3 +3613,26 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   操作记录抽屉在滚动长内容时标题、状态副标题与「关闭」按钮始终可见；桌面端保持静态头部不变。
 - 测试：新增 `tests/test_console_drawer_sticky.py`（移动端吸顶规则在首个 720 块内、桌面端不吸顶）；资源版本
   `console-redesign-185`。
+
+## 239. 窗口续段总结（2027-01-01 06:00–07:00）：r218–r220
+
+- 交付 r218–r220（均 commit + push + CI 成功 + 部署 122）：
+  r218 `eaa16ba` 死代码清理（console.js 6 个无引用函数、console.css 8 个无引用类规则、`server.get_token_usage_scope`
+  与 `database.import_keys_from_text`、收敛 4 行以上空行，共 -152 行，资源 183）；
+  r219 `11e5314` Token 列表「本月调用」排序（`getFilteredTokens` `sort === 'month'`，Provider 工作台与 `/mysearch`
+  排序按钮，资源 184）；
+  r220 `1189b63` 移动端详情抽屉吸顶标题栏（≤720px `.detail-drawer-head` sticky，Token / Key / 诊断 / 操作记录抽屉
+  滚动时标题与关闭按钮常驻；桌面端静态不变，资源 185）。
+- 生产终态（收尾 docs 前）：122 `mysearch-stack` 运行 `:latest` revision `1189b63`
+  （`1189b63fee41b0b02de10112c4a99f1c7051c333`，`console-redesign-185`，restarts=0）；`/health` 200 / DB integrity ok；
+  备份 `backups/proxy-before-1189b63-20270101-063951.db`；rollback 已删除。
+- QA：v112（r218，asset 183）333 状态 0 问题；v113（r219，asset 184）333 状态 0 问题；v114（r220，asset 185）
+  333 状态 0 问题 0 pageerror（含抽屉移动端吸顶断言）。
+- 验证：每轮 CI `docker-publish.yml` Verify + 三镜像成功；本地控制台测试 225 → 228 项；新增
+  `tests/test_console_drawer_sticky.py` 1 项、`test_console_rate_sort.py` 4 → 6 项；全量本地 unittest 1771 → 1774 项 OK；
+  ruff 每轮通过；预览冒烟 `/tmp/preview_r218.py` … `r220.py`、生产冒烟 `/tmp/prod_smoke_r218.py` … `r220.py` 通过；
+  `ui_sweep` 150/150。
+- 部署序列：r218 `eaa16ba`（stop ~10m13s）、r219 `11e5314`（stop 34s）、r220 `1189b63`（stop ~8m23s），均未 kill。
+- 操作教训：QA / 冒烟脚本内嵌 JS 的 CSS 属性选择器优先用无引号形式 `[data-token-sort=month]`，避免 Python 字符串
+  转义把 `\"` 变成语法错误；`page.evaluate` 里的引号嵌套优先单引号包裹选择器。
+- 真相：`docs/design/2026-12-27-console-overhaul.md` §236–§239；`.codex-tasks/20261227-design-overhaul/{PROGRESS.md,RESULTS.md,SUBTASKS.csv,raw/deploy-*.md}`。
