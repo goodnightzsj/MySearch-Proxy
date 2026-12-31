@@ -3554,3 +3554,37 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - CSS：`.usage-logs-date-shortcuts` flex 底部对齐、按钮 36px（≤720px 44px 触控）。
 - 测试：`tests/test_console_usage_logs.py` +1（今天 / 昨天 / 清空结束日期 / 清除小时与月份 / 非法偏移回退今天，27 项）；
   资源版本 `console-redesign-182`。
+
+## 235. 窗口总结（2027-01-01 03:40–05:50）：r211–r217
+
+- 交付 r211–r217（均 commit + push + CI 成功 + 部署 122）：
+  r211 `49f6444` Token 当前筛选导出 CSV（Provider 工作台与 `/mysearch`，12 列脱敏 CSV；顺带修 768 宽总览「调用构成」detail
+  折行溢出，`ui_sweep` 150/150，资源 176）；
+  r212 `1404458` 操作记录分页与加载更多（`GET /api/admin/events` 增 `offset` 与 `total`，抽屉每页条数 50/100/200 +
+  「加载更多（已载入 K / 共 M）」，资源 177）；
+  r213 `6ef3e94` 操作记录时间范围筛选（`hours=` 服务端过滤 1..720、抽屉下拉、空区间提示，资源 178）；
+  r214 `f671e49` 调用日志月份（UTC）原生 month 输入（与日期互斥，资源 179）；
+  r215 `15ff739` 操作记录类别服务端过滤（`category=` + total 覆盖全部匹配记录，空类别提示）+
+  移动端调用日志弹层整层滚动修复（≤720px 筛选区换行不再压扁 body，资源 180）；
+  r216 `680dbf8` 移动端调用日志弹层吸顶标题栏（关闭按钮滚动时始终可达、窄屏隐藏长描述，资源 181）；
+  r217 `4244351` 调用日志快捷日期「今天 / 昨天（UTC）」按钮（清空结束日期与小时 / 月份过滤，资源 182）。
+- 生产终态（收尾 docs 前）：122 `mysearch-stack` 运行 `:latest` revision `4244351`
+  （`42443513e75da39f47b7ab701b8a76505c699a8e`，`console-redesign-182`，restarts=0）；`/health` 200 / DB integrity ok；
+  备份 `backups/proxy-before-4244351-20270101-053410.db`；rollback 已删除。
+- QA：v105（r211，333 状态）0 问题；v106（r212）0 问题；v107（r213）0 问题；v108（r214）失败 —— 390 宽日志弹层 body 被
+  新增月份输入挤压成 0 高度（产品缺陷，r215 修复）；v109（r215）失败 3 条旧断言（r203–r207 注入事件后
+  `select_option("#admin-event-filter")` 期望客户端重渲染，r215 起改为服务端请求）；v110（r216，asset 181）333 状态
+  0 问题 0 pageerror（含修正断言）；v111（r217，asset 182）333 状态 0 问题 0 pageerror。
+- 验证：每轮 CI `docker-publish.yml` Verify + 三镜像成功；本地控制台测试 215 → 225 项；新增
+  `test_console_token_export.py` 4 项，`test_admin_events_endpoint.py` 7 → 12 项，`test_console_admin_events.py` 8 → 12 项，
+  `test_console_usage_logs.py` 25 → 27 项；全量本地 unittest 1756 → 1771 项全部 OK（本地 mcp 依赖已与 CI 对齐，无既有 env
+  失败）；ruff 每轮通过；每轮预览冒烟（`/tmp/preview_r211.py` … `r217.py`）与生产冒烟（`/tmp/prod_smoke_r211.py` … `r217.py`）
+  通过；axe 审计操作记录抽屉（1440/390 × 明暗）0 违规；弹层 320/390/768/1440 无溢出。
+- 部署序列：r211 `49f6444`、r212 `1404458`、r213 `6ef3e94`、r214 `f671e49`、r215 `15ff739`、r216 `680dbf8`、
+  r217 `4244351`，各自单独部署；stop 时长 r211 ~11m34s / r212 39s / r213 ~4m38s / r214 39s / r215 ~9m53s / r216 40s /
+  r217 ~4m28s，均未 kill。
+- 操作教训：生产 `admin_events` 为空（0 条）——相关冒烟 / QA 需按空数据分支断言（计数文本为空串、空类别 / 空时间提示、
+  渲染逻辑用合成事件注入验证）；`select_option` 触发 onchange 会同步进入「正在读取」，等 `!includes('正在读取')` 即可稳定；
+  r215 起类别下拉走服务端请求，对注入合成事件的客户端过滤断言需直接改 `adminEventFilter` + `renderAdminEvents(lastAdminEvents)`；
+  移动端弹层（固定高度 flex 列）在筛选区换行后会压缩 body，新增筛选项后必须验证 390 宽 body 高度与首行可点。
+- 真相：`docs/design/2026-12-27-console-overhaul.md` §228–§235；`.codex-tasks/20261227-design-overhaul/{PROGRESS.md,RESULTS.md,SUBTASKS.csv,raw/deploy-*.md}`。
