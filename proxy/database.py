@@ -708,6 +708,65 @@ def delete_key(key_id):
         pass  # connection reused via thread-local
 
 
+def toggle_keys_bulk(ids, active, service):
+    if not ids:
+        return 0
+    placeholders = ",".join("?" for _ in ids)
+    params = list(ids) + [service]
+    conn = get_conn()
+    try:
+        if active:
+            cursor = conn.execute(
+                f"""
+                UPDATE api_keys
+                SET active = 1,
+                    consecutive_fails = 0,
+                    disabled_reason = '',
+                    disabled_detail = '',
+                    disabled_at = NULL,
+                    schedule_until = NULL,
+                    blocked_operations = '{{}}'
+                WHERE id IN ({placeholders}) AND service = ?
+                """,
+                params,
+            )
+        else:
+            now = datetime.now(timezone.utc).isoformat()
+            cursor = conn.execute(
+                f"""
+                UPDATE api_keys
+                SET active = 0,
+                    consecutive_fails = 0,
+                    disabled_reason = 'manual',
+                    disabled_detail = '',
+                    disabled_at = ?,
+                    schedule_until = NULL
+                WHERE id IN ({placeholders}) AND service = ?
+                """,
+                [now] + params,
+            )
+        conn.commit()
+        return cursor.rowcount
+    finally:
+        pass  # connection reused via thread-local
+
+
+def delete_keys_bulk(ids, service):
+    if not ids:
+        return 0
+    placeholders = ",".join("?" for _ in ids)
+    conn = get_conn()
+    try:
+        cursor = conn.execute(
+            f"DELETE FROM api_keys WHERE id IN ({placeholders}) AND service = ?",
+            [*ids, service],
+        )
+        conn.commit()
+        return cursor.rowcount
+    finally:
+        pass  # connection reused via thread-local
+
+
 def _normalize_ingested_key(key, service):
     if not isinstance(key, str):
         raise ValueError("key must be a string")

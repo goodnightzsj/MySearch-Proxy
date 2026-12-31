@@ -45,6 +45,7 @@ function node(id) {
 }
 const document = {getElementById: node, querySelectorAll: () => []};
 const KEY_PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100];
+const keySelections = {};
 const timers = [];
 const setTimeout = callback => timers.push(callback);
 const sleep = async () => {};
@@ -88,6 +89,7 @@ COMMON_FUNCTIONS = (
     "describeConfiguredSecret", "tavilyModeLabel", "tavilyModeSourceLabel", "socialModeLabel",
     "socialAdminVersionLabel", "socialTokenSourceLabel", "setTavilyMode", "setSocialMode",
     "fmtNum", "escapeHtml", "formatTime", "formatSuccessRate", "renderSocialKeySchedule", "renderSocialSettingsMeta",
+    "getSelectedKeyIds", "pruneKeySelection", "syncKeyBulkBar",
     "fillTavilySettingsForm", "fillSocialSettingsForm", "fillSettingsForm",
     "collectTavilySettingsForm", "collectSocialSettingsForm",
 )
@@ -184,6 +186,9 @@ for (const service of ['tavily', 'firecrawl', 'exa']) {
   assert.doesNotMatch(row, /<unsafe>/);
   assert.doesNotMatch(row, /role="button"|tabindex="0"/);
   assert.match(row, /<button class="key-detail-button" type="button" aria-label=/);
+  assert.match(row, /class="key-select"/);
+  assert.ok(row.includes(`onchange="toggleKeySelection('${service}', 7, this.checked)"`));
+  assert.ok(row.includes('onclick="event.stopPropagation()"'), 'checkbox must not open detail drawer');
   assert.ok(row.includes(`openKeyDetail('${service}', 7)`));
   assert.ok(row.includes(`event.stopPropagation(); toggleKey('${service}', 7, 0, this)`));
   assert.match(row, />993<\/div>/);

@@ -3270,3 +3270,21 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   新增 `tests/test_console_resource_edit.py`（4 项：保存/清空/重开、刷新失败不重开、长度与错误处理、pending 去重）；
   `test_console_token_summary.py` 与 `test_console_operations.py` 补抽屉输入框与转义断言；资源版本
   `console-redesign-163`。
+
+## 211. 第一百九十九轮（2027-01-01）：API Key 多选与批量操作
+
+- DB 新增 `toggle_keys_bulk(ids, active, service)` / `delete_keys_bulk(ids, service)`，按 `service` 限定，
+  `toggle_keys_bulk(enable)` 复用单条启用语义（清空冷却、禁用原因、调度时间、`blocked_operations`），
+  disable 记 `disabled_reason='manual'`；返回受影响行数。
+- 新增 `POST /api/keys/bulk`（管理员鉴权）：`{service, action: enable|disable|delete, ids}`，校验 action、非空正整数
+  数组（去重、最多 1000）、service；一次 `pool.invalidate` + DB 操作 + `pool.reload` + `reset_stats_cache()`，
+  返回 `{ok, service, action, updated, deleted}`。
+- 前端：Key 表头与每行加入选择框（`keySelections[service]` 为跨页 Set，`pruneKeySelection` 清理已不存在的 ID；
+  表头复选框只控制当前页并显示 `indeterminate` 部分选中态）；新增 `key-bulk-bar-<service>` 批量操作条（已选计数、
+  全选本页 / 取消本页、启用、禁用、删除、清除选择），`bulkKeyAction(service, action, button)` 复用
+  `pendingMutations` / `runWithBusyButton` / `showConfirmDialog`（删除二次确认）/ `refreshAfterMutation`；
+  启用 / 禁用保留选择，删除清空选择；行首复选框阻止点击冒泡，不触发详情抽屉。
+- 测试：新增 `tests/test_key_bulk_endpoint.py`（5 项：鉴权、启用/禁用按 service 隔离、删除按 service 隔离、
+  参数校验、ID 去重）；新增 `tests/test_console_key_bulk.py`（5 项：选择/全选/清理/批量条同步、启用保留选择与
+  删除清空、取消删除保留选择、错误与重复提交、标记与样式）；`test_console_operations.py` 补复选框断言；
+  资源版本 `console-redesign-164`。

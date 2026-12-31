@@ -3436,6 +3436,28 @@ table td .mono {
 .keys-table .key-col-usage { width: 19%; }
 .keys-table .key-col-actions { width: 12%; }
 
+.key-select-all-label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.key-select-all-label input,
+.key-select { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+.key-select-all-label input { margin: 0; }
+.key-identity-row { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.key-select { margin: 14px 0 0; }
+.key-identity-main { flex: 1; min-width: 0; }
+.key-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.key-bulk-count { font-size: 13px; font-weight: 600; color: var(--text); }
+.key-bulk-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
 .key-detail-button {
   display: flex;
   align-items: center;

@@ -3423,6 +3423,47 @@ async def add_keys(request: Request, _=Depends(verify_key_upload)):
     raise HTTPException(status_code=400, detail="Provide 'key' or 'file'")
 
 
+@app.post("/api/keys/bulk")
+async def bulk_keys(request: Request, _=Depends(verify_admin)):
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Expected JSON request body")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Expected JSON request body")
+    service = get_service(body.get("service"), default="tavily")
+    action = str(body.get("action") or "").strip().lower()
+    if action not in {"enable", "disable", "delete"}:
+        raise HTTPException(status_code=400, detail="action must be enable, disable or delete")
+    raw_ids = body.get("ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        raise HTTPException(status_code=400, detail="ids must be a non-empty array of key IDs")
+    if len(raw_ids) > 1000:
+        raise HTTPException(status_code=400, detail="Too many key IDs (max 1000)")
+    ids = []
+    for raw_id in raw_ids:
+        if isinstance(raw_id, bool) or not isinstance(raw_id, int) or raw_id <= 0:
+            raise HTTPException(status_code=400, detail="ids must be a non-empty array of key IDs")
+        if raw_id not in ids:
+            ids.append(raw_id)
+    pool.invalidate(service)
+    try:
+        if action == "delete":
+            changed = db.delete_keys_bulk(ids, service)
+        else:
+            changed = db.toggle_keys_bulk(ids, action == "enable", service)
+    finally:
+        pool.reload(service)
+    reset_stats_cache()
+    return {
+        "ok": True,
+        "service": service,
+        "action": action,
+        "updated": changed,
+        "deleted": changed if action == "delete" else 0,
+    }
+
+
 @app.delete("/api/keys/{key_id}")
 async def remove_key(key_id: int, _=Depends(verify_admin)):
     key_row = db.get_key_by_id(key_id)

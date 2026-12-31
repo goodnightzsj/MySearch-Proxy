@@ -1309,6 +1309,64 @@ function setKeyPageSize(service, value) {
   renderKeys(service, getServicePayload(service).keys || []);
 }
 
+const keySelections = {};
+
+function getSelectedKeyIds(service) {
+  if (!keySelections[service]) keySelections[service] = new Set();
+  return keySelections[service];
+}
+
+function pruneKeySelection(service, keys) {
+  const selected = getSelectedKeyIds(service);
+  if (!selected.size) return;
+  const existing = new Set((keys || []).map((key) => Number(key.id)));
+  for (const id of [...selected]) {
+    if (!existing.has(Number(id))) selected.delete(id);
+  }
+}
+
+function syncKeyBulkBar(service, state) {
+  const bar = document.getElementById(`key-bulk-bar-${service}`);
+  if (bar) bar.classList.toggle('hidden', state.selectedCount === 0);
+  const count = document.getElementById(`key-bulk-count-${service}`);
+  if (count) count.textContent = `已选 ${fmtNum(state.selectedCount)} 个 Key`;
+  const pageButton = document.getElementById(`key-bulk-page-${service}`);
+  if (pageButton) pageButton.textContent = state.allVisibleSelected ? '取消本页' : '全选本页';
+  const selectAll = document.getElementById(`key-select-all-${service}`);
+  if (selectAll) {
+    selectAll.checked = Boolean(state.hasVisible && state.allVisibleSelected);
+    selectAll.indeterminate = Boolean(state.hasVisible && state.selectedOnPage > 0 && !state.allVisibleSelected);
+  }
+}
+
+function toggleKeySelection(service, keyId, checked) {
+  const selected = getSelectedKeyIds(service);
+  const id = Number(keyId);
+  if (checked) selected.add(id); else selected.delete(id);
+  renderKeys(service, getServicePayload(service).keys || []);
+}
+
+function setVisibleKeysSelected(service, checked) {
+  const selected = getSelectedKeyIds(service);
+  document.querySelectorAll(`#keys-body-${service} input.key-select`).forEach((input) => {
+    const id = Number(input.dataset?.keyId);
+    if (!Number.isFinite(id)) return;
+    if (checked) selected.add(id); else selected.delete(id);
+  });
+  renderKeys(service, getServicePayload(service).keys || []);
+}
+
+function toggleVisibleKeysSelection(service) {
+  const inputs = [...document.querySelectorAll(`#keys-body-${service} input.key-select`)];
+  const allSelected = inputs.length > 0 && inputs.every((input) => input.checked);
+  setVisibleKeysSelected(service, !allSelected);
+}
+
+function clearKeySelection(service) {
+  getSelectedKeyIds(service).clear();
+  renderKeys(service, getServicePayload(service).keys || []);
+}
+
 function parseTimeValue(value) {
   if (!value) return 0;
   const stamp = Date.parse(value);
@@ -4483,6 +4541,16 @@ function renderServiceShells() {
                   </div>
                   <div class="detail-caption">可调度不代表实时健康，余额以最近同步为准。点击 Key 查看完整邮箱、错误原因与维护记录。</div>
                   ${renderTableLegend('key')}
+                  <div id="key-bulk-bar-${service}" class="key-bulk-bar hidden" role="group" aria-label="${meta.label} 批量操作">
+                    <span class="key-bulk-count" id="key-bulk-count-${service}">已选 0 个 Key</span>
+                    <div class="key-bulk-actions">
+                      <button class="btn btn-soft btn-sm" type="button" id="key-bulk-page-${service}" onclick="toggleVisibleKeysSelection('${service}')">全选本页</button>
+                      <button class="btn btn-soft btn-sm" type="button" onclick="bulkKeyAction('${service}', 'enable', this)">启用</button>
+                      <button class="btn btn-soft btn-sm" type="button" onclick="bulkKeyAction('${service}', 'disable', this)">禁用</button>
+                      <button class="btn btn-danger btn-sm" type="button" onclick="bulkKeyAction('${service}', 'delete', this)">删除</button>
+                      <button class="btn btn-soft btn-sm" type="button" onclick="clearKeySelection('${service}')">清除选择</button>
+                    </div>
+                  </div>
 	                <div class="table-wrap keys-table-wrap">
 	                  <table class="keys-table">
                       <colgroup>
@@ -4490,7 +4558,7 @@ function renderServiceShells() {
                       </colgroup>
 	                    <thead>
 	                      <tr>
-	                        <th scope="col">Key / 账号</th>
+	                        <th scope="col"><label class="key-select-all-label"><input type="checkbox" id="key-select-all-${service}" aria-label="选择当前页全部 ${meta.label} Key" onchange="setVisibleKeysSelected('${service}', this.checked)"><span>Key / 账号</span></label></th>
 	                        <th scope="col">调度状态</th>
                         <th scope="col" class="key-quota-cell">剩余额度</th>
 	                        <th scope="col">调用统计</th>
@@ -7237,8 +7305,11 @@ function renderKeys(service, keys) {
   const tbody = document.getElementById(`keys-body-${service}`);
   const pagination = document.getElementById(`key-pagination-${service}`);
   syncKeyToolbar(service);
+  const selected = getSelectedKeyIds(service);
+  pruneKeySelection(service, keys);
   if (!keys || keys.length === 0) {
     if (pagination) pagination.innerHTML = '';
+    syncKeyBulkBar(service, { selectedCount: 0, selectedOnPage: 0, allVisibleSelected: false, hasVisible: false });
     tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">
       <div class="empty-state-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" focusable="false"><circle cx="8" cy="16" r="4"/><path d="m10.8 13.2 8.2-8.2M15.5 8.5l2 2M18.5 5.5l2 2"/></svg></div>
       <strong>当前 service 还没有导入 Key</strong>
@@ -7250,6 +7321,7 @@ function renderKeys(service, keys) {
   const filtered = getFilteredKeys(service, keys);
   if (!filtered.length) {
     if (pagination) pagination.innerHTML = '';
+    syncKeyBulkBar(service, { selectedCount: selected.size, selectedOnPage: 0, allVisibleSelected: false, hasVisible: false });
     tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">
       <div class="empty-state-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" focusable="false"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg></div>
       <strong>没有符合当前筛选条件的 Key</strong>
@@ -7264,6 +7336,14 @@ function renderKeys(service, keys) {
   state.page = Math.min(Math.max(1, state.page || 1), pageCount);
   const pageStart = (state.page - 1) * pageSize;
   const visibleKeys = filtered.slice(pageStart, pageStart + pageSize);
+  const selectedOnPage = visibleKeys.filter((key) => selected.has(Number(key.id))).length;
+  const allVisibleSelected = visibleKeys.length > 0 && selectedOnPage === visibleKeys.length;
+  syncKeyBulkBar(service, {
+    selectedCount: selected.size,
+    selectedOnPage,
+    allVisibleSelected,
+    hasVisible: visibleKeys.length > 0,
+  });
 
   tbody.innerHTML = visibleKeys.map((key) => {
     const availability = getKeyAvailability(key);
@@ -7274,11 +7354,16 @@ function renderKeys(service, keys) {
         onclick="openKeyDetail('${service}', ${key.id})"
       >
         <td data-label="Key / 账号" class="key-identity-cell">
-          <button class="key-detail-button" type="button" aria-label="查看 ${escapeHtml(getServiceDisplayLabel(service))} Key ${key.id} 详情" onclick="event.stopPropagation(); openKeyDetail('${service}', ${key.id})">
-            <span class="key-identity-line"><span class="key-id">#${fmtNum(key.id)}</span><span class="key-value mono">${escapeHtml(key.key_masked || maskToken(key.key))}</span></span>
-            <span class="key-detail-link" aria-hidden="true">详情 →</span>
-          </button>
-          <span class="key-email" title="${escapeHtml(key.email || '未填写邮箱')}">${escapeHtml(key.email || '未填写邮箱')}</span>
+          <div class="key-identity-row">
+            <input class="key-select" type="checkbox" data-key-id="${key.id}" aria-label="选择 Key #${fmtNum(key.id)}" ${selected.has(Number(key.id)) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleKeySelection('${service}', ${key.id}, this.checked)">
+            <div class="key-identity-main">
+              <button class="key-detail-button" type="button" aria-label="查看 ${escapeHtml(getServiceDisplayLabel(service))} Key ${key.id} 详情" onclick="event.stopPropagation(); openKeyDetail('${service}', ${key.id})">
+                <span class="key-identity-line"><span class="key-id">#${fmtNum(key.id)}</span><span class="key-value mono">${escapeHtml(key.key_masked || maskToken(key.key))}</span></span>
+                <span class="key-detail-link" aria-hidden="true">详情 →</span>
+              </button>
+              <span class="key-email" title="${escapeHtml(key.email || '未填写邮箱')}">${escapeHtml(key.email || '未填写邮箱')}</span>
+            </div>
+          </div>
         </td>
         <td data-label="调度状态">${renderKeyStatusSummary(service, key)}</td>
         <td data-label="剩余额度" class="key-quota-cell">${renderKeyQuotaSummary(key)}</td>
@@ -7963,6 +8048,43 @@ async function toggleKey(service, id, active, button) {
     await refreshAfterMutation(`API Key 已${label}`, { force: true, scope: getRefreshScopeForService(service) });
   } catch (error) {
     showToast(`${label} API Key 失败：${error.message}`, 'error');
+  } finally {
+    pendingMutations.delete(pendingKey);
+  }
+}
+
+async function bulkKeyAction(service, action, button) {
+  const pendingKey = `keys-bulk:${service}`;
+  if (pendingMutations.has(pendingKey) || button?.disabled) return;
+  const selected = getSelectedKeyIds(service);
+  const ids = [...selected];
+  if (!ids.length) return;
+  const labels = { enable: '启用', disable: '禁用', delete: '删除' };
+  const label = labels[action] || action;
+  pendingMutations.add(pendingKey);
+  try {
+    if (action === 'delete') {
+      const confirmed = await showConfirmDialog({
+        title: `批量删除 ${ids.length} 个 API Key`,
+        message: `将删除选中的 ${ids.length} 个 Key，删除后它们会从当前服务池中移除，额度同步和代理调用都会停止使用。`,
+        confirmText: `确认删除 ${ids.length} 个`,
+        cancelText: '取消',
+        tone: 'danger',
+        kicker: 'Danger Zone',
+      });
+      if (!confirmed) return;
+    }
+    const result = await runWithBusyButton(button, {
+      busyLabel: `${label}中...`,
+      successLabel: '已处理',
+      errorLabel: `${label}失败`,
+    }, () => api('POST', '/api/keys/bulk', { service, action, ids }));
+    if (action === 'delete') selected.clear();
+    const count = Number(action === 'delete' ? result?.deleted : result?.updated) || ids.length;
+    showToast(`已${label} ${count} 个 API Key`, 'success');
+    await refreshAfterMutation(`API Key 批量${label}已完成`, { force: true, scope: getRefreshScopeForService(service) });
+  } catch (error) {
+    showToast(`批量${label} API Key 失败：${error.message}`, 'error');
   } finally {
     pendingMutations.delete(pendingKey);
   }
