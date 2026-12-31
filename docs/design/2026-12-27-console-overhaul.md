@@ -3105,3 +3105,10 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   不再重复工作模式与 Token 来源。
 - 测试：新增 `tests/test_console_social_board.py`（4 项：非完整去重、就绪与错误行、完整 v3、完整 legacy）；
   资源版本 `console-redesign-149`。
+
+## 192. 第一百八十五轮（2026-12-31）：MySearch 接入台命令面板支持 Token 直达
+
+- `getCommandPaletteItems` 在 `/mysearch` 页追加 `token-mysearch-<id>` 条目（分组 Token，标签
+  `<名称或掩码> · MySearch`，运行 `openTokenDetail('mysearch', id)`），此前该页只能通过表格打开 Token 详情。
+- 测试：`test_console_command_palette` 更新 `/mysearch` 分支断言（保留工作台切换排除，断言 `token-mysearch-3`
+  存在且运行后调用 `openTokenDetail('mysearch', 3)`）；资源版本 `console-redesign-150`。

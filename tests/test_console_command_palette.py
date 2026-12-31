@@ -294,7 +294,7 @@ assert.deepEqual(calls, [['setActiveService', 'social'], ['setWorkspaceTab', 'so
 activeService = 'overview';
 assert.ok(!getCommandPaletteItems().some(item => item.group === '当前分区'));
 
-// MySearch 接入台页：分区 + 动作，不含工作台与 Token。
+// MySearch 接入台页：分区 + 动作 + 本页 Token，不含工作台。
 PAGE_KIND = 'mysearch';
 activeService = 'tavily';
 const mysearchItems = getCommandPaletteItems();
@@ -305,12 +305,15 @@ assert.ok(mysearchIds.includes('action-scroll-top'), 'back-to-top action is avai
 assert.ok(mysearchIds.includes('action-usage-logs'), 'usage logs action is available on mysearch too');
 assert.ok(mysearchIds.includes('action-usage-logs-failed'), 'failed logs action is available on mysearch too');
 assert.ok(!mysearchIds.includes('action-mix-mode'), 'mix dimension toggle is console-only');
-assert.ok(!mysearchIds.some(id => id.startsWith('workspace-') || id.startsWith('token-')));
+assert.ok(!mysearchIds.some(id => id.startsWith('workspace-')), 'workspace switches stay console-only');
+assert.ok(mysearchIds.includes('token-mysearch-3'), 'mysearch tokens are searchable from the palette');
 calls.length = 0;
 mysearchItems.find(item => item.id === 'quickstart-install').run();
 assert.deepEqual(calls, [['setQuickstartTab', 'install']]);
 mysearchItems.find(item => item.id === 'action-copy-env').run();
 assert.deepEqual(calls[1], ['copyMySearchEnv', null]);
+mysearchItems.find(item => item.id === 'token-mysearch-3').run();
+assert.deepEqual(calls[2], ['openTokenDetail', 'mysearch', 3]);
 mysearchItems.find(item => item.id === 'action-console').run();
 assert.equal(window.location.href, '/');
 """)

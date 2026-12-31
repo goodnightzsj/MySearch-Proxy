@@ -648,6 +648,16 @@ function getCommandPaletteItems() {
       });
     });
   } else {
+    (latestMySearch?.tokens || []).forEach((token) => {
+      items.push({
+        id: `token-mysearch-${token.id}`,
+        group: 'Token',
+        label: `${token.name || maskToken(token.token)} · MySearch`,
+        hint: '查看详情',
+        keywords: `token mysearch ${token.name || ''}`,
+        run: () => openTokenDetail('mysearch', token.id),
+      });
+    });
     items.push({
       id: 'action-console',
       group: '动作',
