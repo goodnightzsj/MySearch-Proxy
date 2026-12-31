@@ -465,6 +465,26 @@ def get_token_by_id(token_id):
         pass  # connection reused via thread-local
 
 
+def update_key_email(key_id, email):
+    conn = get_conn()
+    try:
+        conn.execute("UPDATE api_keys SET email = ? WHERE id = ?", (email, key_id))
+        conn.commit()
+        return conn.execute("SELECT * FROM api_keys WHERE id = ?", (key_id,)).fetchone()
+    finally:
+        pass  # connection reused via thread-local
+
+
+def update_token_name(token_id, name):
+    conn = get_conn()
+    try:
+        conn.execute("UPDATE tokens SET name = ? WHERE id = ?", (name, token_id))
+        conn.commit()
+        return conn.execute("SELECT * FROM tokens WHERE id = ?", (token_id,)).fetchone()
+    finally:
+        pass  # connection reused via thread-local
+
+
 def get_active_keys(service=None):
     conn = get_conn()
     try:

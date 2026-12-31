@@ -3255,3 +3255,18 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   服务按默认值重置；CSS `.table-page-size` 复用日志分页下拉样式。
 - 测试：新增 `tests/test_console_key_pagination.py`（2 项：默认值 / 显式覆盖 / 非法值忽略、标记与样式断言）；
   资源版本 `console-redesign-162`。
+
+## 210. 第一百九十八轮（2027-01-01）：Token 改名与 Key 邮箱内联编辑
+
+- DB 新增 `update_token_name(token_id, name)` / `update_key_email(key_id, email)`，更新后返回最新行。
+- 新增 `PATCH /api/tokens/{token_id}`（`{"name": ...}`，trim，最长 120，缺失 400，不存在 404，返回
+  `{"token": ...}`）与 `PATCH /api/keys/{key_id}`（`{"email": ...}`，trim，最长 200，缺失 400，不存在 404，
+  返回 `{"key": ...}` 经 `mask_key_rows` 脱敏且不含明文 Key）；均需管理员鉴权并 `reset_stats_cache()`。
+- 前端 Token 抽屉「备注名称」、Key 抽屉「账号邮箱」改为输入框 + 保存按钮（复用 `token-create-row` 网格样式），
+  新增 `renameToken(service, id, button)` / `updateKeyEmail(service, id, button)`：客户端长度校验、`pendingMutations`
+  去重、`runWithBusyButton`、`PATCH`、`refreshAfterMutation(..., {force:true})` 成功后在抽屉内重开详情以刷新标题 /
+  邮箱；刷新失败不重开旧数据。
+- 测试：新增 `tests/test_token_key_update_endpoints.py`（5 项：鉴权、trim/持久化/清空、400/404/非法 JSON、Key 脱敏）；
+  新增 `tests/test_console_resource_edit.py`（4 项：保存/清空/重开、刷新失败不重开、长度与错误处理、pending 去重）；
+  `test_console_token_summary.py` 与 `test_console_operations.py` 补抽屉输入框与转义断言；资源版本
+  `console-redesign-163`。

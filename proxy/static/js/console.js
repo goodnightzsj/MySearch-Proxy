@@ -7356,6 +7356,12 @@ function openTokenDetail(service, tokenId) {
           <span>完整值默认隐藏。需要使用时，通过下方维护动作直接复制。</span>
         </div>
       `),
+      drawerSection('备注名称', `
+        <div class="form-row token-create-row">
+          <input class="input-grow" type="text" id="token-name-input-${token.id}" maxlength="120" value="${escapeHtml(token.name || '')}" aria-label="Token 备注名称" placeholder="如 内容团队 / Claude Code">
+          <button class="btn btn-soft btn-sm" type="button" onclick="renameToken('${service}', ${token.id}, this)">保存名称</button>
+        </div>
+      `),
       drawerSection('配额策略', renderTokenQuota(token)),
       drawerSection('最近调用', `<div id="token-recent-calls" class="token-recent-calls"><p class="hint">正在读取最近调用…</p></div>`),
       drawerSection('代理统计', `
@@ -7480,7 +7486,12 @@ function openKeyDetail(service, keyId) {
       drawerMetric('最近使用', formatTime(key.last_used_at), key.usage_sync_error ? '存在同步异常' : '统计正常'),
     ].join(''),
     bodyHtml: [
-      drawerSection('账号邮箱', `<div class="table-note">${escapeHtml(key.email || '未填写邮箱')}</div>`),
+      drawerSection('账号邮箱', `
+        <div class="form-row token-create-row">
+          <input class="input-grow" type="text" id="key-email-input-${key.id}" maxlength="200" value="${escapeHtml(key.email || '')}" aria-label="Key 账号邮箱" placeholder="如 ops@example.com">
+          <button class="btn btn-soft btn-sm" type="button" onclick="updateKeyEmail('${service}', ${key.id}, this)">保存邮箱</button>
+        </div>
+      `),
       drawerSection('验证依据', renderKeyHealthEvidence(key)),
       drawerSection('Key 配额', renderKeyQuota(service, key)),
       drawerSection('账户额度', renderAccountQuota(service, key)),
@@ -7805,6 +7816,28 @@ async function createToken(service, button) {
   await refreshAfterMutation('Token 已创建', { force: true, scope: getRefreshScopeForService(service) });
 }
 
+async function renameToken(service, id, button) {
+  const pendingKey = `token:${id}`;
+  if (pendingMutations.has(pendingKey) || button?.disabled) return;
+  const input = document.getElementById(`token-name-input-${id}`);
+  const name = (input?.value || '').trim();
+  if (name.length > 120) {
+    showToast('Token 备注名称不能超过 120 个字符', 'warn');
+    return;
+  }
+  pendingMutations.add(pendingKey);
+  try {
+    await runWithBusyButton(button, { busyLabel: '保存中...', successLabel: '已保存', errorLabel: '保存失败' }, () => api('PATCH', `/api/tokens/${id}`, { name }));
+    showToast(name ? 'Token 名称已更新' : 'Token 名称已清空', 'success');
+    const refreshed = await refreshAfterMutation('Token 名称已更新', { force: true, scope: getRefreshScopeForService(service) });
+    if (refreshed && button?.isConnected && button.closest('.detail-drawer')) openTokenDetail(service, id);
+  } catch (error) {
+    showToast(`更新 Token 名称失败：${error.message}`, 'error');
+  } finally {
+    pendingMutations.delete(pendingKey);
+  }
+}
+
 async function delToken(service, id, button) {
   const pendingKey = `token:${id}`;
   if (pendingMutations.has(pendingKey) || button?.disabled) return;
@@ -7930,6 +7963,28 @@ async function toggleKey(service, id, active, button) {
     await refreshAfterMutation(`API Key 已${label}`, { force: true, scope: getRefreshScopeForService(service) });
   } catch (error) {
     showToast(`${label} API Key 失败：${error.message}`, 'error');
+  } finally {
+    pendingMutations.delete(pendingKey);
+  }
+}
+
+async function updateKeyEmail(service, id, button) {
+  const pendingKey = `key:${id}`;
+  if (pendingMutations.has(pendingKey) || button?.disabled) return;
+  const input = document.getElementById(`key-email-input-${id}`);
+  const email = (input?.value || '').trim();
+  if (email.length > 200) {
+    showToast('Key 邮箱不能超过 200 个字符', 'warn');
+    return;
+  }
+  pendingMutations.add(pendingKey);
+  try {
+    await runWithBusyButton(button, { busyLabel: '保存中...', successLabel: '已保存', errorLabel: '保存失败' }, () => api('PATCH', `/api/keys/${id}`, { email }));
+    showToast(email ? 'Key 邮箱已更新' : 'Key 邮箱已清空', 'success');
+    const refreshed = await refreshAfterMutation('Key 邮箱已更新', { force: true, scope: getRefreshScopeForService(service) });
+    if (refreshed && button?.isConnected && button.closest('.detail-drawer')) openKeyDetail(service, id);
+  } catch (error) {
+    showToast(`更新 Key 邮箱失败：${error.message}`, 'error');
   } finally {
     pendingMutations.delete(pendingKey);
   }

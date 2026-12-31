@@ -3461,6 +3461,27 @@ async def toggle_key(key_id: int, request: Request, _=Depends(verify_admin)):
     return {"ok": True}
 
 
+@app.patch("/api/keys/{key_id}")
+async def update_key_metadata(key_id: int, request: Request, _=Depends(verify_admin)):
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Expected JSON request body")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Expected JSON request body")
+    if "email" not in body:
+        raise HTTPException(status_code=400, detail="Provide 'email'")
+    email = str(body.get("email") or "").strip()
+    if len(email) > 200:
+        raise HTTPException(status_code=400, detail="Email too long (max 200)")
+    key_row = db.get_key_by_id(key_id)
+    if not key_row:
+        raise HTTPException(status_code=404, detail="Key not found")
+    updated = db.update_key_email(key_id, email)
+    reset_stats_cache()
+    return {"key": mask_key_rows([dict(updated)])[0]}
+
+
 @app.get("/api/tokens")
 async def list_tokens(request: Request, _=Depends(verify_admin)):
     raw_service = request.query_params.get("service")
@@ -3508,6 +3529,27 @@ async def create_token(request: Request, _=Depends(verify_admin)):
     token = db.create_token(body.get("name", ""), service=service)
     reset_stats_cache()
     return {"token": dict(token)}
+
+
+@app.patch("/api/tokens/{token_id}")
+async def update_token_metadata(token_id: int, request: Request, _=Depends(verify_admin)):
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Expected JSON request body")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Expected JSON request body")
+    if "name" not in body:
+        raise HTTPException(status_code=400, detail="Provide 'name'")
+    name = str(body.get("name") or "").strip()
+    if len(name) > 120:
+        raise HTTPException(status_code=400, detail="Name too long (max 120)")
+    token_row = db.get_token_by_id(token_id)
+    if not token_row:
+        raise HTTPException(status_code=404, detail="Token not found")
+    updated = db.update_token_name(token_id, name)
+    reset_stats_cache()
+    return {"token": dict(updated)}
 
 
 @app.delete("/api/tokens/{token_id}")

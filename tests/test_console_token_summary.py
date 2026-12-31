@@ -66,6 +66,27 @@ assert.ok(partial.includes('今日 2 · 成功率 100%'), partial);
 assert.ok(partial.includes('本月 0</div>'), partial);
 """)
 
+    def test_token_drawer_exposes_name_editor_with_escaped_value(self) -> None:
+        self.run_console(("formatSuccessRate", "openTokenDetail"), r"""
+const escapeHtml = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+let payload = {tokens: [{id: 3, name: 'Team <A> "ops"', token: 'tvly-abc', stats: {}}]};
+const getServicePayload = () => payload;
+const getServiceDisplayLabel = () => 'Tavily';
+let drawer;
+const openDetailDrawer = value => { drawer = value; };
+const loadTokenRecentCalls = () => {};
+const maskToken = value => value;
+const renderTokenQuota = () => '';
+const drawerMetric = (label, value, hint = '') => `${label}:${value}:${hint}`;
+const drawerSection = (title, body) => `<section>${title}:${body}</section>`;
+const renderDrawerActionGroup = (title, body) => `<group>${title}:${body}</group>`;
+openTokenDetail('tavily', 3);
+assert.ok(drawer.bodyHtml.includes('id="token-name-input-3"'), drawer.bodyHtml);
+assert.ok(drawer.bodyHtml.includes('value="Team &lt;A&gt; &quot;ops&quot;"'), drawer.bodyHtml);
+assert.ok(drawer.bodyHtml.includes('maxlength="120"'), drawer.bodyHtml);
+assert.ok(drawer.bodyHtml.includes(`onclick="renameToken('tavily', 3, this)"`), drawer.bodyHtml);
+""")
+
     def test_token_drawer_shows_rate_cards_and_hints(self) -> None:
         self.run_console(("formatSuccessRate", "openTokenDetail"), r"""
 const escapeHtml = value => String(value ?? '');

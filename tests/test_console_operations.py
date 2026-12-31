@@ -150,6 +150,10 @@ for (const service of ['tavily', 'firecrawl', 'exa']) {
   assert.ok(drawer.bodyHtml.includes('id="key-recent-calls"'), 'key drawer embeds recent calls container');
   assert.deepEqual(recentCalls[recentCalls.length - 1], [key.id, service, 'key'], 'key drawer loads recent calls by key scope');
   assert.ok(drawer.bodyHtml.includes(escapeHtml(key.email)));
+  assert.ok(drawer.bodyHtml.includes(`id="key-email-input-${key.id}"`), 'key drawer exposes email editor');
+  assert.ok(drawer.bodyHtml.includes(`value="${escapeHtml(key.email)}"`), 'key drawer email editor keeps current value');
+  assert.ok(drawer.bodyHtml.includes(`onclick="updateKeyEmail('${service}', ${key.id}, this)"`), 'key drawer saves email');
+  assert.ok(drawer.bodyHtml.includes('maxlength="200"'), 'key drawer bounds email length');
   assert.ok(drawer.bodyHtml.includes(escapeHtml(key.disabled_detail.trim())));
   assert.match(drawer.bodyHtml, /SYNC_MARKER &lt;unsafe&gt;/);
   assert.doesNotMatch(drawer.bodyHtml, /<unsafe>/);
