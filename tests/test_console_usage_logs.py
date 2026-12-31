@@ -87,6 +87,7 @@ elements['usage-logs-scope'] = makeEl('usage-logs-scope', {classes: ['hidden']})
 elements['usage-logs-hours'] = makeEl('usage-logs-hours', {value: '168'});
 elements['usage-logs-date'] = makeEl('usage-logs-date', {value: ''});
 elements['usage-logs-date-to'] = makeEl('usage-logs-date-to', {value: ''});
+elements['usage-logs-month'] = makeEl('usage-logs-month', {value: ''});
 elements['usage-logs-service'] = makeEl('usage-logs-service', {value: 'all'});
 elements['usage-logs-result'] = makeEl('usage-logs-result', {value: 'all'});
 elements['usage-logs-reason'] = makeEl('usage-logs-reason', {value: ''});
@@ -655,6 +656,77 @@ openUsageLogs({ service: 'all', month: '2026-12', hour: '2026-12-29T14' });
 await flush();
 assert.equal(usageLogsState.hour, '2026-12-29T14');
 assert.equal(usageLogsState.month, '', 'hour overrides month');
+""")
+
+
+    def test_month_input_filter_apply_and_clear(self) -> None:
+        self.run_console(r"""
+globalThis.window = {
+  location: {hash: ''},
+  history: {replaceState: (state, title, url) => { window.location.hash = url; }},
+};
+globalThis.USAGE_LOGS_SERVICE_VALUES = ['all', 'tavily', 'firecrawl', 'exa', 'social', 'mysearch'];
+globalThis.isShellVisible = id => id === 'usage-logs' && !elements['usage-logs'].classList.contains('hidden');
+apiPayloads.push({hours: 168, total: 1, month: '2026-12', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+openUsageLogs({ service: 'all', month: '2026-12' });
+await flush();
+assert.equal(elements['usage-logs-month'].value, '2026-12', 'deep-linked month fills the month input');
+assert.equal(elements['usage-logs-month'].disabled, false, 'active month input stays enabled');
+assert.equal(elements['usage-logs-date'].disabled, true, 'month filter disables the date input');
+assert.equal(elements['usage-logs-date-to'].disabled, true, 'month filter disables the date-to input');
+
+apiPayloads.push({hours: 168, total: 0, month: '2026-11', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+elements['usage-logs-month'].value = '2026-11';
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.month, '2026-11');
+assert.ok(apiCalls.at(-1)[1].includes('month=2026-11'), apiCalls.at(-1)[1]);
+assert.ok(elements['usage-logs-scope'].innerHTML.includes('月份 2026-11 UTC'));
+
+apiPayloads.push({hours: 168, total: 0, month: '2026-11', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+elements['usage-logs-month'].value = '2026-1';
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.month, '', 'non-padded month input is ignored');
+assert.ok(!apiCalls.at(-1)[1].includes('month='), apiCalls.at(-1)[1]);
+
+apiPayloads.push({hours: 168, total: 0, month: '2026-12', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+elements['usage-logs-month'].value = '2026-12';
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.month, '2026-12');
+assert.equal(elements['usage-logs-date'].disabled, true, 'month disables the date input');
+apiPayloads.push({hours: 168, total: 0, month: '', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+clearUsageLogsScope('month');
+await flush();
+assert.equal(usageLogsState.month, '');
+assert.equal(elements['usage-logs-month'].value, '', 'chip removal clears the month input');
+assert.equal(elements['usage-logs-date'].disabled, false, 'clearing month re-enables the date input');
+assert.equal(elements['usage-logs-month'].disabled, false, 'clearing month keeps month input enabled');
+
+apiPayloads.push({hours: 168, total: 0, date: '2026-12-20', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+elements['usage-logs-date'].value = '2026-12-20';
+elements['usage-logs-month'].value = '2026-11';
+applyUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.date, '2026-12-20');
+assert.equal(usageLogsState.month, '', 'date input overrides month');
+assert.equal(elements['usage-logs-month'].value, '', 'month input is cleared when a date filter applies');
+assert.equal(elements['usage-logs-month'].disabled, true, 'date filter disables the month input');
+assert.ok(elements['usage-logs-month'].title.includes('移除日期'), elements['usage-logs-month'].title);
+assert.ok(!apiCalls.at(-1)[1].includes('month='), apiCalls.at(-1)[1]);
+
+elements['usage-logs-date'].value = '';
+elements['usage-logs-date-to'].value = '';
+elements['usage-logs-month'].value = '2026-12';
+apiPayloads.push({hours: 168, total: 0, month: '2026-12', page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+applyUsageLogsFilters();
+await flush();
+apiPayloads.push({hours: 168, total: 0, page: 1, page_size: 50, pages: 1, service: 'all', result: 'all', q: '', sort: 'newest', rows: []});
+resetUsageLogsFilters();
+await flush();
+assert.equal(usageLogsState.month, '');
+assert.equal(elements['usage-logs-month'].value, '', 'reset clears the month input');
 """)
 
     def test_min_ms_filter_query_hash_and_export(self) -> None:

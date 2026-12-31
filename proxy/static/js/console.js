@@ -6652,6 +6652,13 @@ function renderUsageLogsScope() {
       ? '已按小时筛选，移除小时后可改选结束日期'
       : (usageLogsState.month ? '已按月份筛选，移除月份后可改选结束日期' : '');
   }
+  const monthInput = document.getElementById('usage-logs-month');
+  if (monthInput) {
+    monthInput.disabled = Boolean(usageLogsState.hour || usageLogsState.date || usageLogsState.dateTo);
+    monthInput.title = usageLogsState.hour
+      ? '已按小时筛选，移除小时后可改选月份'
+      : (usageLogsState.date || usageLogsState.dateTo ? '已按日期筛选，移除日期后可改选月份' : '');
+  }
 }
 
 function clearUsageLogsScope(kind) {
@@ -6667,7 +6674,11 @@ function clearUsageLogsScope(kind) {
     if (dateToInput) dateToInput.value = '';
   }
   if (kind === 'hour') usageLogsState.hour = '';
-  if (kind === 'month') usageLogsState.month = '';
+  if (kind === 'month') {
+    usageLogsState.month = '';
+    const monthInput = document.getElementById('usage-logs-month');
+    if (monthInput) monthInput.value = '';
+  }
   usageLogsState.page = 1;
   renderUsageLogsScope();
   loadUsageLogs();
@@ -6745,6 +6756,7 @@ function resetUsageLogsFilters() {
   setValue('usage-logs-q', '');
   setValue('usage-logs-date', '');
   setValue('usage-logs-date-to', '');
+  setValue('usage-logs-month', '');
   renderUsageLogsScope();
   loadUsageLogs();
 }
@@ -6828,6 +6840,7 @@ function openUsageLogs(options = {}) {
   setValue('usage-logs-page-size', String(usageLogsState.pageSize));
   setValue('usage-logs-date', usageLogsState.date);
   setValue('usage-logs-date-to', usageLogsState.dateTo);
+  setValue('usage-logs-month', usageLogsState.month);
   setValue('usage-logs-min-ms', String(usageLogsState.minMs || 0));
   const reasonSelect = document.getElementById('usage-logs-reason');
   if (reasonSelect) reasonSelect.value = usageLogsState.reason;
@@ -6881,6 +6894,14 @@ function applyUsageLogsFilters() {
     if (dateToInput && dateToInput.value) dateToInput.value = '';
   }
   usageLogsState.dateTo = dateToValue;
+  const rawMonth = String(read('usage-logs-month', '')).trim();
+  const monthValue = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : '';
+  const monthAllowed = !usageLogsState.date && !usageLogsState.dateTo;
+  usageLogsState.month = monthAllowed ? monthValue : '';
+  if (!monthAllowed && rawMonth) {
+    const monthInput = document.getElementById('usage-logs-month');
+    if (monthInput) monthInput.value = '';
+  }
   const minMsValue = Number(read('usage-logs-min-ms', '0'));
   usageLogsState.minMs = USAGE_LOGS_MIN_MS_OPTIONS.includes(minMsValue) ? minMsValue : 0;
   usageLogsState.page = 1;

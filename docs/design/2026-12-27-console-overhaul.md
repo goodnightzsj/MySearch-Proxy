@@ -3515,3 +3515,12 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
   表单重排为 2×2（类别 / 时间范围 / 每页条数 / 搜索），`loadAdminEvents` 在 `hours > 0` 时附加 `&hours=`。
 - 测试：`tests/test_admin_events_endpoint.py` +2（hours 过滤与 total / 夹取 / 非法、hours + offset + target 组合）；
   `tests/test_console_admin_events.py` +1（时间范围请求参数与非法回退）；资源版本 `console-redesign-178`。
+
+## 231. 第二百一十四轮（2027-01-01）：调用日志月份（UTC）原生输入
+
+- 调用日志弹层筛选栏新增「月份（UTC）」原生 `<input type="month" id="usage-logs-month">`（此前 `month` 只能经命令面板
+  / 深链进入）：`applyUsageLogsFilters` 读取并校验 `^\d{4}-\d{2}$`（非法忽略），`openUsageLogs` / `resetUsageLogsFilters` /
+  `clearUsageLogsScope('month')` 同步回填 / 清空输入；存在日期过滤时月份输入置灰（title 提示移除日期）并清空月份，
+  月份生效时日期输入置灰（沿用既有互斥逻辑）；CSS 为 `input[type="month"]` 补 `color-scheme` 与移动端 44px 触控高度。
+- 测试：`tests/test_console_usage_logs.py` +1（月份输入回填 / 应用 / 非法忽略 / 与日期互斥 / chip 与重置清空，26 项）；
+  资源版本 `console-redesign-179`。
