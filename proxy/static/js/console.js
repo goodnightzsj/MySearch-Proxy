@@ -8641,19 +8641,32 @@ async function syncUsage(service, force, button) {
   }
   const actionButton = button || document.getElementById(`sync-btn-${service}`);
   if (actionButton?.disabled) return;
+  let payload;
   try {
-    await runWithBusyButton(actionButton, {
+    payload = await runWithBusyButton(actionButton, {
       busyLabel: '同步中...',
       successLabel: '已同步',
       errorLabel: '同步失败',
-    }, async () => {
-      await api('POST', '/api/usage/sync', { service, force });
-    });
+    }, async () => api('POST', '/api/usage/sync', { service, force }));
   } catch (error) {
     showToast(`同步 ${SERVICE_META[service].label} 额度失败: ${error.message}`, 'error');
     return;
   }
-  await refreshAfterMutation(`${SERVICE_META[service].label} 额度同步已完成`, { force: true, scope: getRefreshScopeForService(service) });
+  const summary = payload?.result || {};
+  const label = SERVICE_META[service].label;
+  if (summary.supported === false) {
+    showToast(summary.detail || `${label} 额度同步不可用`, 'warn');
+  } else {
+    const synced = Number(summary.synced || 0);
+    const skipped = Number(summary.skipped || 0);
+    const errors = Number(summary.errors || 0);
+    const requested = Number(summary.requested || 0);
+    showToast(
+      `${label} 额度同步完成（成功 ${fmtNum(synced)} · 跳过 ${fmtNum(skipped)} · 错误 ${fmtNum(errors)}${requested ? ` · 共 ${fmtNum(requested)} 个 Key` : ''}）`,
+      errors ? 'warn' : 'success',
+    );
+  }
+  await refreshAfterMutation(`${label} 额度同步已完成`, { force: true, scope: getRefreshScopeForService(service) });
 }
 
 // 重置界面偏好：只清本机浏览器里的界面偏好，不动密码、Token 与 Key；随后重载页面让偏好回到默认。

@@ -507,6 +507,45 @@ await lateSave;
 assert.equal(node('settings-tavily-upstream-base-url').value, 'https://reopened-draft.example');
 """)
 
+    def test_sync_usage_reports_result_counts_and_unsupported_detail(self) -> None:
+        self.run_console(("syncUsage",), r"""
+SERVICE_META.firecrawl = {label: 'Firecrawl', syncSupported: true};
+const button = node('sync-button');
+let refreshCalls = 0;
+refresh = async () => { refreshCalls += 1; };
+api = async () => ({ok: true, service: 'firecrawl', result: {requested: 477, synced: 12, skipped: 465, errors: 3}});
+await syncUsage('firecrawl', true, button);
+flushTimers();
+assert.equal(refreshCalls, 1, 'successful write still refreshes');
+assert.equal(button.disabled, false, 'button is re-enabled');
+assert.deepEqual(toasts[toasts.length - 1], {message: 'Firecrawl 额度同步完成（成功 12 · 跳过 465 · 错误 3 · 共 477 个 Key）', type: 'warn'});
+toasts.length = 0;
+api = async () => ({ok: true, service: 'firecrawl', result: {requested: 477, synced: 477, skipped: 0, errors: 0}});
+await syncUsage('firecrawl', true, button);
+flushTimers();
+assert.deepEqual(toasts[toasts.length - 1], {message: 'Firecrawl 额度同步完成（成功 477 · 跳过 0 · 错误 0 · 共 477 个 Key）', type: 'success'});
+toasts.length = 0;
+api = async () => ({ok: true, service: 'tavily', result: {requested: 60, synced: 0, skipped: 60, errors: 0, supported: false, detail: '当前走 Tavily 上游 Gateway，本地 API Key 池额度同步已停用'}});
+await syncUsage('tavily', true, button);
+flushTimers();
+assert.deepEqual(toasts[toasts.length - 1], {message: '当前走 Tavily 上游 Gateway，本地 API Key 池额度同步已停用', type: 'warn'});
+toasts.length = 0;
+api = async () => ({ok: true, service: 'tavily', result: {supported: false}});
+await syncUsage('tavily', true, button);
+flushTimers();
+assert.deepEqual(toasts[toasts.length - 1], {message: 'Tavily 额度同步不可用', type: 'warn'});
+toasts.length = 0;
+api = async () => ({ok: true, service: 'tavily'});
+await syncUsage('tavily', true, button);
+flushTimers();
+assert.deepEqual(toasts[toasts.length - 1], {message: 'Tavily 额度同步完成（成功 0 · 跳过 0 · 错误 0）', type: 'success'});
+toasts.length = 0;
+api = async () => { throw new Error('boom'); };
+await syncUsage('tavily', true, button);
+flushTimers();
+assert.ok(toasts.some(t => t.type === 'error' && t.message.includes('boom')), JSON.stringify(toasts));
+""")
+
     def test_all_mutations_distinguish_write_success_from_refresh_failure(self) -> None:
         names = (
             "createToken", "createMySearchBootstrapToken", "addSingleKey", "importKeys",

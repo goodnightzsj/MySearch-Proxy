@@ -3731,3 +3731,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_console_operations.py` 新增 `test_sync_error_json_is_unwrapped_for_display`（JSON 提取、截断 JSON 回退、
   非 JSON 原文、120 字符截断、抽屉 / 配额分支渲染与转义），相关用例的函数提取列表补 `formatSyncError`；资源版本
   `console-redesign-188`。
+
+## 246. 第二百二十七轮（2027-01-01）：整池额度同步结果反馈
+
+- 背景：Key 详情抽屉的「同步此 Key 额度」（`syncKeyUsage`）已用 toast 反馈成功 / 跳过 / 错误计数，但工作台 Live Status 的
+  整池「同步额度」按钮（`syncUsage`）此前丢弃 `/api/usage/sync` 返回的 `result`，只把按钮改成「已同步」；生产 firecrawl
+  477 个 Key 同步一次耗时较长且用户看不到实际同步了多少、跳过了多少、失败了多少。
+- 改动：`syncUsage` 捕获响应 `result`（`requested` / `synced` / `skipped` / `errors`），成功后 toast
+  `「<Provider> 额度同步完成（成功 S · 跳过 K · 错误 E · 共 N 个 Key）」`（有错误时 warn，`requested` 为 0 时省略「共 N 个 Key」）；
+  `supported: false` 时提示 `detail`（缺省「<Provider> 额度同步不可用」，warn）；刷新失败仍由 `refreshAfterMutation` 单独告警。
+- 测试：`tests/test_console_operations.py` 新增 `test_sync_usage_reports_result_counts_and_unsupported_detail`（计数 toast、
+  有错误 warn、全部成功 success、`supported:false` detail / 缺省文案、无 `result` 字段兼容、写入失败 error 且不刷新）；
+  资源版本 `console-redesign-189`。
