@@ -7667,12 +7667,35 @@ function renderTokens(service, tokens) {
   }).join('');
 }
 
+function formatSyncError(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  let message = raw;
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw);
+      const candidate = parsed?.error ?? parsed?.message ?? parsed?.detail ?? parsed?.msg;
+      if (typeof candidate === 'string' && candidate.trim()) {
+        message = candidate.trim();
+      } else if (parsed && typeof parsed === 'object') {
+        const first = Object.values(parsed).find((item) => typeof item === 'string' && item.trim());
+        if (first) message = first.trim();
+      }
+    } catch {
+      // 上游 JSON 可能被截断，退而提取 "error": "..." 文案；仍失败则按原文显示。
+      const matched = raw.match(/"error"\s*:\s*"([^"]+)/);
+      if (matched) message = matched[1].trim();
+    }
+  }
+  return message.length > 120 ? `${message.slice(0, 119)}…` : message;
+}
+
 function renderKeyQuota(service, key) {
   if (service === 'exa') {
     return `
       <div class="table-note muted">Exa 实时额度暂时无法查询。</div>
       <div class="table-note muted">当前只展示代理层调用统计。</div>
-      ${key.usage_sync_error ? `<div class="table-note" style="color: var(--warn); margin-top: 6px">最近错误: ${escapeHtml(key.usage_sync_error)}</div>` : ''}
+      ${key.usage_sync_error ? `<div class="table-note" style="color: var(--warn); margin-top: 6px">最近错误: ${escapeHtml(formatSyncError(key.usage_sync_error))}</div>` : ''}
     `;
   }
 
@@ -7683,7 +7706,7 @@ function renderKeyQuota(service, key) {
       <div class="table-note"><b style="color:${remain > 0 ? 'var(--ok)' : 'var(--danger)'}">剩余 ${fmtNum(remain)}</b></div>
       ${quotaBar(key.usage_key_used, key.usage_key_limit)}
       <div class="table-note muted" style="margin-top:6px">同步 ${formatTime(key.usage_synced_at)}</div>
-      ${key.usage_sync_error ? `<div class="table-note" style="color: var(--warn); margin-top: 6px">最近错误: ${escapeHtml(key.usage_sync_error)}</div>` : ''}
+      ${key.usage_sync_error ? `<div class="table-note" style="color: var(--warn); margin-top: 6px">最近错误: ${escapeHtml(formatSyncError(key.usage_sync_error))}</div>` : ''}
     `;
   }
 
@@ -7691,12 +7714,12 @@ function renderKeyQuota(service, key) {
     return `
       <div class="table-note muted">Firecrawl 当前主要返回账户级 credits。</div>
       <div class="table-note muted">单 Key 独立限额请看右侧账户额度。</div>
-      ${key.usage_sync_error ? `<div class="table-note" style="color: var(--warn); margin-top: 6px">最近错误: ${escapeHtml(key.usage_sync_error)}</div>` : ''}
+      ${key.usage_sync_error ? `<div class="table-note" style="color: var(--warn); margin-top: 6px">最近错误: ${escapeHtml(formatSyncError(key.usage_sync_error))}</div>` : ''}
     `;
   }
 
   if (key.usage_sync_error) {
-    return `<div class="table-note" style="color: var(--warn)">同步失败：${escapeHtml(key.usage_sync_error)}</div>`;
+    return `<div class="table-note" style="color: var(--warn)">同步失败：${escapeHtml(formatSyncError(key.usage_sync_error))}</div>`;
   }
 
   return '<span class="muted">额度未知 · 尚未同步</span>';
@@ -8053,7 +8076,7 @@ function openKeyDetail(service, keyId) {
           <div class="drawer-inline-card"><span>成功率</span><strong>${keyRate || '—'}</strong></div>
           <div class="drawer-inline-card"><span>最近使用</span><strong>${escapeHtml(formatTime(key.last_used_at))}</strong></div>
         </div>
-        ${key.usage_sync_error ? `<div class="table-note danger" style="margin-top: 10px;">同步异常：${escapeHtml(key.usage_sync_error)}</div>` : ''}
+        ${key.usage_sync_error ? `<div class="table-note danger" style="margin-top: 10px;">同步异常：${escapeHtml(formatSyncError(key.usage_sync_error))}</div>` : ''}
       `),
     ].join(''),
     actionsHtml: [

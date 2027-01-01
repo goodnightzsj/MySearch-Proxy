@@ -3719,3 +3719,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 待办（未执行，需管理员决定）：生产 `backups/` 约 261 个 `.db`（约 989 MB），清理入口已上线但冒烟只验证了取消路径，
   未删除任何生产备份。
 - 真相：`docs/design/2026-12-27-console-overhaul.md` §240–§244；`.codex-tasks/20261227-design-overhaul/{PROGRESS.md,RESULTS.md,SUBTASKS.csv,raw/deploy-*.md}`。
+
+## 245. 第二百二十六轮（2027-01-01）：同步错误文案解析（JSON 错误提取可读信息）
+
+- 背景：生产 firecrawl 477 个 Key 的 `usage_sync_error` 都是上游原始 JSON
+  `{"success":false,"error":"Unauthorized: This account has been banned. …"}`，Key 详情抽屉「Key 配额」「代理统计」直接显示整段 JSON。
+- 控制台新增 `formatSyncError(value)`：对以 `{` 开头的值尝试 `JSON.parse` 并提取 `error` / `message` / `detail` / `msg`
+  （否则取首个字符串值）；解析失败（如上游 JSON 被 200 字符截断）时用 `/"error"\s*:\s*"([^"]+)/` 提取文案；非 JSON
+  保持原文；结果超过 120 字符截断并追加 `…`；调用处仍走 `escapeHtml`。`renderKeyQuota` 的 4 个分支与 Key 抽屉
+  「代理统计」的同步异常提示统一使用该函数。
+- 测试：`tests/test_console_operations.py` 新增 `test_sync_error_json_is_unwrapped_for_display`（JSON 提取、截断 JSON 回退、
+  非 JSON 原文、120 字符截断、抽屉 / 配额分支渲染与转义），相关用例的函数提取列表补 `formatSyncError`；资源版本
+  `console-redesign-188`。

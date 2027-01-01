@@ -112,7 +112,7 @@ class ConsoleOperationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_scheduling_history_and_unknown_quota_are_not_current_health(self) -> None:
-        self.run_console(("getKeyAvailability", "renderKeyHealthEvidence", "renderKeyQuota", "renderAccountQuota"), r"""
+        self.run_console(("getKeyAvailability", "renderKeyHealthEvidence", "formatSyncError", "renderKeyQuota", "renderAccountQuota"), r"""
 const key = {active: 1, total_used: 115, total_failed: 17, last_used_at: '2026-11-20T21:55:09Z'};
 assert.equal(getKeyAvailability(key).label, '可调度');
 assert.match(getKeyAvailability(key).detail, /不代表实时健康/);
@@ -127,7 +127,7 @@ assert.doesNotMatch(renderKeyQuota('tavily', key), /NaN|剩余 0/);
 
     def test_key_table_summary_keeps_errors_in_detail_and_zero_distinct_from_unknown(self) -> None:
         self.run_console(("getKeyAvailability", "formatDisabledDetail", "renderKeyStatusSummary",
-                          "renderKeyQuotaSummary", "renderKeyHealthEvidence", "renderKeyQuota", "renderAccountQuota", "quotaBar",
+                          "renderKeyQuotaSummary", "renderKeyHealthEvidence", "formatSyncError", "renderKeyQuota", "renderAccountQuota", "quotaBar",
                           "drawerMetric", "drawerSection", "renderDrawerActionGroup", "getKeyDetailNeighbors", "renderDrawerNeighborNav", "openKeyDetail"), r"""
 global.getFilteredKeys = (service, keys) => keys;
 const key = {id: 251, key_masked: 'fc-demo***41f3', email: 'synthetic@example.invalid', active: 0,
@@ -169,6 +169,33 @@ for (const service of ['tavily', 'firecrawl', 'exa']) {
   openKeyDetail(service, key.id);
   assert.match(drawer.bodyHtml, /ENDPOINT_MARKER &lt;unsafe&gt;/);
 }
+""")
+
+    def test_sync_error_json_is_unwrapped_for_display(self) -> None:
+        self.run_console(("getKeyAvailability", "renderKeyHealthEvidence", "formatSyncError", "renderKeyQuota", "renderAccountQuota", "quotaBar"), r"""
+assert.equal(formatSyncError('{"success":false,"error":"Unauthorized: This account has been banned."}'), 'Unauthorized: This account has been banned.');
+assert.equal(formatSyncError('{"message":"plain msg"}'), 'plain msg');
+assert.equal(formatSyncError('{"detail":"d"}'), 'd');
+assert.equal(formatSyncError('{"msg":"m"}'), 'm');
+assert.equal(formatSyncError('{"error":"truncated json without closing brace'), 'truncated json without closing brace');
+assert.equal(formatSyncError('plain error <unsafe>'), 'plain error <unsafe>');
+assert.equal(formatSyncError(''), '');
+assert.equal(formatSyncError(null), '');
+assert.equal(formatSyncError(undefined), '');
+const long = formatSyncError('x'.repeat(200));
+assert.equal(long.length, 120);
+assert.ok(long.endsWith('…'));
+const key = {active: 1, usage_key_limit: 500, usage_key_used: 90, usage_key_remaining: 400,
+  usage_synced_at: '2026-12-29T11:16:08Z',
+  usage_sync_error: '{"success":false,"error":"Unauthorized: This account has been banned."}'};
+const quota = renderKeyQuota('firecrawl', key);
+assert.ok(quota.includes('最近错误: Unauthorized: This account has been banned.'), quota);
+assert.ok(!quota.includes('{"success"'), quota);
+assert.ok(!quota.includes('success'), 'raw JSON envelope is not shown');
+const unknownKey = {active: 1, usage_sync_error: '{"success":false,"error":"Boom <unsafe>"}'};
+const fallback = renderKeyQuota('tavily', unknownKey);
+assert.ok(fallback.includes('同步失败：Boom &lt;unsafe&gt;'), fallback);
+assert.ok(!fallback.includes('<unsafe>'), fallback);
 """)
 
     def test_shared_key_rows_bound_email_and_preserve_actions_and_keyboard_entry(self) -> None:
@@ -235,7 +262,7 @@ for (const mode of ['local', 'upstream']) {
 """)
 
     def test_key_usage_summary_rate_and_drawer_metric_hint(self) -> None:
-        self.run_console(("getKeyAvailability", "formatDisabledDetail", "renderKeyUsageSummary", "renderKeyHealthEvidence", "renderKeyQuota", "renderAccountQuota", "quotaBar",
+        self.run_console(("getKeyAvailability", "formatDisabledDetail", "renderKeyUsageSummary", "renderKeyHealthEvidence", "formatSyncError", "renderKeyQuota", "renderAccountQuota", "quotaBar",
                           "drawerMetric", "drawerSection", "renderDrawerActionGroup", "getKeyDetailNeighbors", "renderDrawerNeighborNav", "openKeyDetail"), r"""
 const html = renderKeyUsageSummary({total_used: 115, total_failed: 17, last_used_at: '2026-11-20T21:55:09Z'});
 assert.ok(html.includes('成功率 <b>87%</b>'), html);
@@ -255,7 +282,7 @@ assert.ok(drawer.bodyHtml.includes('<span>成功率</span><strong>92%</strong>')
 """)
 
     def test_key_drawer_navigation_buttons_follow_list_order(self) -> None:
-        self.run_console(("getKeyAvailability", "formatDisabledDetail", "renderKeyHealthEvidence", "renderKeyQuota", "renderAccountQuota", "quotaBar",
+        self.run_console(("getKeyAvailability", "formatDisabledDetail", "renderKeyHealthEvidence", "formatSyncError", "renderKeyQuota", "renderAccountQuota", "quotaBar",
                           "drawerMetric", "drawerSection", "renderDrawerActionGroup", "getKeyDetailNeighbors", "renderDrawerNeighborNav", "openKeyDetail"), r"""
 global.getFilteredKeys = (service, keys) => keys;
 const keys = [
