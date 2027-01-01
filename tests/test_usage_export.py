@@ -39,7 +39,9 @@ class ExportUsageLogsTests(unittest.TestCase):
         self._env.start()
         self.db = _load_database_module("test_database_usage_export_module")
         self.db.init_db()
-        self.now = datetime.now(timezone.utc)
+        # 锚定 UTC 正午：export_usage_logs(days=N) 按 UTC 自然日截断，若用真实当前时刻，
+        # UTC 零点后「1 小时前」会落到昨天，days=1 断言在每天 00:00–01:00 UTC 随机失败。
+        self.now = datetime.now(timezone.utc).replace(hour=12, minute=0, second=0, microsecond=0)
 
     def tearDown(self) -> None:
         self._env.stop()
