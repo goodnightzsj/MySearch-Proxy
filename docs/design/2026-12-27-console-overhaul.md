@@ -3690,3 +3690,32 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_system_endpoint.py` 的 `test_runtime_revision_from_env` 替换为
   `test_runtime_revision_prefers_build_file_over_env`（文件优先于过期 env、空白文件回退 env、64 字符截断、文件与 env
   都缺失为空串）；`tests/test_console_system_info.py` 不变；无 JS / CSS / 模板改动，资源版本保持 `console-redesign-187`。
+
+## 244. 窗口总结（2027-01-01 07:00–08:20）：r221–r224
+
+- 交付 r221–r224（均 commit + push + CI 成功 + 部署 122）：
+  r221 `d7bc00f` 备份占用与清理旧备份（`/api/system` `backups.total_bytes`、「最近备份」卡「合计 X」、
+  `POST /api/system/backups/prune` 保留最近 `keep` 个 `.db` 并清理更早的与 `-wal`/`-shm` 旁文件、管理事件
+  `system.backup_prune`、设置弹窗「清理旧备份」危险确认流程，资源 186）；
+  r222 `07dd282` 运行版本可见（Dockerfile `ARG GIT_REVISION`、CI `build-args: GIT_REVISION=${{ github.sha }}`、
+  `/api/system` runtime `revision`、「运行时长」卡 `版本 <前 7 位>`，资源 187）；
+  r223 `35ca409` 重复路由装饰器（`/api/search`、`/api/extract`、`/firecrawl/{path:path}` 各留 1 个）与无引用
+  `database.check_quota` 兼容桩清理，新增路由唯一性回归测试（资源保持 187）；
+  r224 `fdcaf01` 修正 r222 缺陷：旧容器 env 快照的 `MYSEARCH_REVISION` 覆盖新镜像 ENV（部署 35ca409 后显示「版本 07dd282」，
+  watchtower 重建同样受影响）→ 改为构建时写镜像内 `/app/BUILD_REVISION` 文件，`_build_revision()` 文件优先、env 兜底，
+  部署脚本快照 env 过滤 `MYSEARCH_REVISION`（资源保持 187）。
+- 生产终态：122 `mysearch-stack` 运行 `:latest` revision `fdcaf01`
+  （`fdcaf01999b128265f5127a33d62468fe3d1d216`，`console-redesign-187`，restarts=0）；容器 env 无 `MYSEARCH_REVISION`、
+  `/app/BUILD_REVISION` = 完整 sha；`/health` 200 / MCP 406 / DB integrity ok / G2 实时搜索 ok；备份
+  `backups/proxy-before-fdcaf01-20270101-080252.db`；rollback 均已删除。
+- QA：v115（r221，asset 186）333 状态 0 问题；v116（r222，asset 187）333 状态 0 问题；v117（r223）未跑（被 r224 取代）；
+  v118（r224）失败 4 条 `provider-month-hint`（UTC 跨月 0/0 省略成功率与旧正则冲突，非产品缺陷）；v119
+  （raw/prod_qa_r136.py，asset 187）333 状态 0 问题 0 pageerror。
+- 验证：每轮 CI `docker-publish.yml` Verify + 三镜像成功；本地全量 unittest 1782 → 1784 项 OK；ruff 每轮通过；
+  预览冒烟 `/tmp/preview_r221.py` … `r223.py`、生产冒烟 `/tmp/prod_smoke_r221.py` … `r224.py` 通过；`ui_sweep` 150/150。
+- 部署序列：r221 `d7bc00f`（stop ~1m23s）、r222 `07dd282`（stop 3s）、r223 `35ca409`（stop 24s）、r224 `fdcaf01`（stop 2s），均未 kill。
+- 环境注意：本机 Chromium 自 ~08:03 起直连 `192.168.31.122` 报 `ERR_ADDRESS_UNREACHABLE`（curl 正常，
+  `--no-proxy-server` 无效），r224 的生产冒烟与 QA 改走 SSH 隧道 `ssh -N -L 19874:127.0.0.1:9874 192.168.31.122`。
+- 待办（未执行，需管理员决定）：生产 `backups/` 约 261 个 `.db`（约 989 MB），清理入口已上线但冒烟只验证了取消路径，
+  未删除任何生产备份。
+- 真相：`docs/design/2026-12-27-console-overhaul.md` §240–§244；`.codex-tasks/20261227-design-overhaul/{PROGRESS.md,RESULTS.md,SUBTASKS.csv,raw/deploy-*.md}`。
