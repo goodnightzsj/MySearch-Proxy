@@ -173,6 +173,29 @@ def _ensure_list(value: str | list | None) -> list | None:
     return value
 
 
+SearchModeArg = Literal["auto", "web", "news", "social", "docs", "research", "github", "pdf"]
+SearchIntentArg = Literal[
+    "auto",
+    "factual",
+    "status",
+    "comparison",
+    "tutorial",
+    "exploratory",
+    "news",
+    "resource",
+]
+SearchStrategyArg = Literal["auto", "fast", "balanced", "verify", "deep"]
+ModeField = Field(description="搜索模式：auto 自动路由；web 网页；news 新闻；social X/社交；docs 文档；research 学术/研究；github GitHub 仓库；pdf PDF。")
+IntentField = Field(description="查询意图，影响排序与补搜：auto；factual 事实；status 状态；comparison 对比；tutorial 教程；exploratory 探索；news 新闻；resource 资源。")
+StrategyField = Field(description="检索策略：auto；fast 单 provider 最快；balanced 主 provider 不足再补搜；verify 多 provider 交叉验证；deep 小研究（更大候选池 + 更多正文抓取）。")
+IncludeDomainsField = Field(description="限定只搜索这些域名（单个字符串或数组），如 [\"github.com\"]。")
+ExcludeDomainsField = Field(description="排除这些域名（单个字符串或数组）。")
+AllowedXHandlesField = Field(description="只保留这些 X 账号的结果（单个字符串或数组，如 \"elonmusk\"，可带 @）。")
+ExcludedXHandlesField = Field(description="排除这些 X 账号的结果（单个字符串或数组，可带 @）。")
+FromDateField = Field(description="起始日期（YYYY-MM-DD，UTC），只返回该日期之后发布的内容。")
+ToDateField = Field(description="结束日期（YYYY-MM-DD，UTC），只返回该日期之前发布的内容。")
+
+
 def build_mcp(config: MySearchConfig) -> tuple[MySearchClient, FastMCP]:
     client = MySearchClient(config)
     atexit.register(client.close)
@@ -193,32 +216,23 @@ def build_mcp(config: MySearchConfig) -> tuple[MySearchClient, FastMCP]:
 
     @mcp.tool(annotations=read_annotations)
     async def search(
-        query: str,
-        mode: Literal["auto", "web", "news", "social", "docs", "research", "github", "pdf"] = "auto",
-        intent: Literal[
-            "auto",
-            "factual",
-            "status",
-            "comparison",
-            "tutorial",
-            "exploratory",
-            "news",
-            "resource",
-        ] = "auto",
-        strategy: Literal["auto", "fast", "balanced", "verify", "deep"] = "auto",
-        provider: Literal["auto", "tavily", "firecrawl", "exa", "xai"] = "auto",
-        sources: Literal["web", "x"] | list[Literal["web", "x"]] | None = None,
-        max_results: int = 5,
-        include_content: bool = False,
-        include_answer: bool = True,
-        include_domains: str | list[str] | None = None,
-        exclude_domains: str | list[str] | None = None,
-        allowed_x_handles: str | list[str] | None = None,
-        excluded_x_handles: str | list[str] | None = None,
-        from_date: str | None = None,
-        to_date: str | None = None,
-        include_x_images: bool = False,
-        include_x_videos: bool = False,
+        query: Annotated[str, Field(description="搜索查询词（必填）。")],
+        mode: Annotated[SearchModeArg, ModeField] = "auto",
+        intent: Annotated[SearchIntentArg, IntentField] = "auto",
+        strategy: Annotated[SearchStrategyArg, StrategyField] = "auto",
+        provider: Annotated[Literal["auto", "tavily", "firecrawl", "exa", "xai"], Field(description="强制指定 provider：auto 自动路由；tavily；firecrawl；exa（需显式启用）；xai。")] = "auto",
+        sources: Annotated[Literal["web", "x"] | list[Literal["web", "x"]] | None, Field(description="来源：web、x 或 [\"web\", \"x\"]；默认按 mode 推导（social 或带 X 账号过滤时为 x，否则 web）。")] = None,
+        max_results: Annotated[int, Field(description="返回结果条数上限，默认 5。")] = 5,
+        include_content: Annotated[bool, Field(description="是否同时返回每条结果的正文内容（更长更慢），默认 false。")] = False,
+        include_answer: Annotated[bool, Field(description="是否请求并返回搜索答案摘要（provider 支持时），默认 true。")] = True,
+        include_domains: Annotated[str | list[str] | None, IncludeDomainsField] = None,
+        exclude_domains: Annotated[str | list[str] | None, ExcludeDomainsField] = None,
+        allowed_x_handles: Annotated[str | list[str] | None, AllowedXHandlesField] = None,
+        excluded_x_handles: Annotated[str | list[str] | None, ExcludedXHandlesField] = None,
+        from_date: Annotated[str | None, FromDateField] = None,
+        to_date: Annotated[str | None, ToDateField] = None,
+        include_x_images: Annotated[bool, Field(description="X 结果中是否包含图片，默认 false。")] = False,
+        include_x_videos: Annotated[bool, Field(description="X 结果中是否包含视频，默认 false。")] = False,
         ctx: Context = None,
     ) -> Annotated[CallToolResult, SearchResult]:
         """按任务自动选择 Tavily / Firecrawl / xAI。Exa 默认停用，显式启用后可补位。"""
@@ -247,13 +261,13 @@ def build_mcp(config: MySearchConfig) -> tuple[MySearchClient, FastMCP]:
 
     @mcp.tool(annotations=read_annotations)
     async def extract_url(
-        url: str,
-        formats: str | list[str] | None = None,
-        only_main_content: bool = True,
-        provider: Literal["auto", "firecrawl", "tavily"] = "auto",
-        max_age_seconds: Annotated[int, Field(ge=0, strict=True)] | None = None,
-        offset: Annotated[int, Field(ge=0, strict=True)] = 0,
-        max_chars: Annotated[int, Field(ge=1, strict=True)] | None = None,
+        url: Annotated[str, Field(description="要抓取的绝对 http(s) URL（必填）。")],
+        formats: Annotated[str | list[str] | None, Field(description="返回格式，默认 [\"markdown\"]（单个字符串或数组，provider 支持时可加 html 等）。")] = None,
+        only_main_content: Annotated[bool, Field(description="只保留正文主体、去除导航 / 页脚等噪声，默认 true。")] = True,
+        provider: Annotated[Literal["auto", "firecrawl", "tavily"], Field(description="抓取 provider：auto（Firecrawl 优先，失败回退 Tavily）；firecrawl；tavily。")] = "auto",
+        max_age_seconds: Annotated[Annotated[int, Field(ge=0, strict=True)] | None, Field(description="Firecrawl 缓存新鲜度上限（秒）；0 表示请求实时抓取；仅显式 provider=\"firecrawl\" 时可用。")] = None,
+        offset: Annotated[Annotated[int, Field(ge=0, strict=True)], Field(description="正文分页起始字符偏移，默认 0；配合 max_chars 分段读取长文。")] = 0,
+        max_chars: Annotated[Annotated[int, Field(ge=1, strict=True)] | None, Field(description="本次最多返回的字符数；省略返回全文。")] = None,
         ctx: Context = None,
     ) -> ExtractResult:
         """抓取正文，默认 Firecrawl 后回退 Tavily。max_age_seconds 仅用于显式 Firecrawl，0 请求实时抓取；offset/max_chars 可分页读取，省略时返回全文。"""
@@ -277,29 +291,20 @@ def build_mcp(config: MySearchConfig) -> tuple[MySearchClient, FastMCP]:
 
     @mcp.tool(annotations=read_annotations)
     async def research(
-        query: str,
-        web_max_results: int = 5,
-        social_max_results: int = 5,
-        scrape_top_n: int = 3,
-        include_social: bool = True,
-        mode: Literal["auto", "web", "news", "social", "docs", "research", "github", "pdf"] = "auto",
-        intent: Literal[
-            "auto",
-            "factual",
-            "status",
-            "comparison",
-            "tutorial",
-            "exploratory",
-            "news",
-            "resource",
-        ] = "auto",
-        strategy: Literal["auto", "fast", "balanced", "verify", "deep"] = "auto",
-        include_domains: str | list[str] | None = None,
-        exclude_domains: str | list[str] | None = None,
-        allowed_x_handles: str | list[str] | None = None,
-        excluded_x_handles: str | list[str] | None = None,
-        from_date: str | None = None,
-        to_date: str | None = None,
+        query: Annotated[str, Field(description="研究主题或问题（必填）。")],
+        web_max_results: Annotated[int, Field(description="网页搜索结果条数上限，默认 5。")] = 5,
+        social_max_results: Annotated[int, Field(description="X/社交结果条数上限，默认 5。")] = 5,
+        scrape_top_n: Annotated[int, Field(description="抓取正文的网页数量上限，默认 3。")] = 3,
+        include_social: Annotated[bool, Field(description="是否补充 X/社交舆情结果，默认 true。")] = True,
+        mode: Annotated[SearchModeArg, ModeField] = "auto",
+        intent: Annotated[SearchIntentArg, IntentField] = "auto",
+        strategy: Annotated[SearchStrategyArg, StrategyField] = "auto",
+        include_domains: Annotated[str | list[str] | None, IncludeDomainsField] = None,
+        exclude_domains: Annotated[str | list[str] | None, ExcludeDomainsField] = None,
+        allowed_x_handles: Annotated[str | list[str] | None, AllowedXHandlesField] = None,
+        excluded_x_handles: Annotated[str | list[str] | None, ExcludedXHandlesField] = None,
+        from_date: Annotated[str | None, FromDateField] = None,
+        to_date: Annotated[str | None, ToDateField] = None,
         ctx: Context = None,
     ) -> ResearchResult:
         """小型研究工作流：网页发现 + 正文抓取 + 可选 X 舆情补充。"""
@@ -323,9 +328,9 @@ def build_mcp(config: MySearchConfig) -> tuple[MySearchClient, FastMCP]:
 
     @mcp.tool(annotations=read_annotations)
     async def map_site(
-        url: str,
-        limit: int = 50,
-        search: str | None = None,
+        url: Annotated[str, Field(description="站点根地址或任一页面 URL（必填）。")],
+        limit: Annotated[int, Field(description="最多返回的 URL 数量，默认 50。")] = 50,
+        search: Annotated[str | None, Field(description="可选关键词，只返回 URL 中包含该关键词的结果。")] = None,
         ctx: Context = None,
     ) -> MapResult:
         """获取站点地图：返回某站点下可发现的 URL 列表（基于 Firecrawl map）。"""
@@ -333,10 +338,10 @@ def build_mcp(config: MySearchConfig) -> tuple[MySearchClient, FastMCP]:
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True))
     async def crawl_site(
-        url: str,
-        limit: int = 20,
-        max_depth: int | None = None,
-        crawl_entire_domain: bool = True,
+        url: Annotated[str, Field(description="起始 URL（必填）。")],
+        limit: Annotated[int, Field(description="最多抓取的页面数量，默认 20。")] = 20,
+        max_depth: Annotated[int | None, Field(description="最大爬取深度；省略时使用 Firecrawl 默认值。")] = None,
+        crawl_entire_domain: Annotated[bool, Field(description="是否扩展到整个域名（而不只限起始路径），默认 true。")] = True,
         ctx: Context = None,
     ) -> CrawlResult:
         """爬取整站：抓取某站点多页正文并清洗（基于 Firecrawl crawl，正文复用 extract 清洗）。"""

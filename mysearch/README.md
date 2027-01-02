@@ -84,7 +84,7 @@ Firecrawl 作业完成后，若入口 URL 缺失或其正文为空，会在原�
 
 ## MCP 合同与诊断
 
-六个工具提供 `outputSchema` 与 annotations，保留既有文本结果及扩展字段；`crawl_site` 会创建上游作业，因此不声明只读或幂等。携带 progress token 的调用可收到排队、已完成阶段和终态通知。
+六个工具提供 `outputSchema` 与 annotations，保留既有文本结果及扩展字段；`crawl_site` 会创建上游作业，因此不声明只读或幂等。六个工具的全部输入参数都在 `inputSchema` 中带中文 `description`（模式 / 意图 / 策略取值含义、日期 `YYYY-MM-DD` 格式、X 账号过滤、分页参数等），便于 MCP 客户端与模型直接读取参数语义。携带 progress token 的调用可收到排队、已完成阶段和终态通知。
 
 使用显式 `MYSEARCH_PROXY_BASE_URL` 与 `MYSEARCH_PROXY_API_KEY` 时，每次工具调用向 Proxy 上报一条终态记录，关联 runtime 调用和 Proxy 实际上游尝试。缓存命中也有新的请求 ID；用量缺失记为未知，不跨 provider 或单位相加。诊断不记录 query、URL、正文或凭证。上报最多等待 2 秒，不重试；失败只记 warning，不改工具结果。诊断耗时不包含该上报等待，用户端实际延迟仍包含它。
 

@@ -121,6 +121,20 @@ class McpToolContractTests(unittest.TestCase):
                     f"{name} 缺少参数: {expected['params'] - present}",
                 )
 
+    def test_every_tool_parameter_documents_itself(self) -> None:
+        for name, tool in self._tools.items():
+            props = tool.inputSchema.get("properties") or {}
+            with self.subTest(tool=name):
+                self.assertTrue(str(tool.description or "").strip(), f"{name} 缺少工具说明")
+                missing = [
+                    param for param, schema in props.items()
+                    if not str(schema.get("description") or "").strip()
+                ]
+                self.assertEqual(missing, [], f"{name} 缺少参数说明: {missing}")
+        search_props = self._tools["search"].inputSchema["properties"]
+        self.assertIn("YYYY-MM-DD", search_props["from_date"]["description"])
+        self.assertIn("verify", search_props["strategy"]["description"])
+
     def test_sources_and_domain_filters_accept_string_or_list(self) -> None:
         # MCP 入口用 _ensure_list 兼容标量输入，避免模型把单元素数组写成字符串而校验失败。
         for tool_name, param in [

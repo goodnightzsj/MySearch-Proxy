@@ -3743,3 +3743,17 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_console_operations.py` 新增 `test_sync_usage_reports_result_counts_and_unsupported_detail`（计数 toast、
   有错误 warn、全部成功 success、`supported:false` detail / 缺省文案、无 `result` 字段兼容、写入失败 error 且不刷新）；
   资源版本 `console-redesign-189`。
+
+## 247. 第二百二十八轮（2027-01-02）：MCP 工具参数说明补全（面向模型客户端的接口文档）
+
+- 背景：`mysearch/server.py` 的六个 MCP 工具此前 `inputSchema` 只有枚举与默认值、没有任何参数 `description`，模型客户端只能靠猜
+  （如 `strategy` 各档含义、`from_date` 日期格式、`max_age_seconds` 仅限显式 firecrawl、`crawl_entire_domain` 语义）。
+- 改动：为 `search`（17 个参数）、`extract_url`（7）、`research`（14）、`map_site`（3）、`crawl_site`（4）的全部参数加
+  `Annotated[..., Field(description=...)]` 中文说明；共享别名 `SearchModeArg` / `SearchIntentArg` / `SearchStrategyArg` 与
+  `ModeField` / `IntentField` / `StrategyField` / `IncludeDomainsField` / `ExcludeDomainsField` / `AllowedXHandlesField` /
+  `ExcludedXHandlesField` / `FromDateField` / `ToDateField` 提到模块级（`from __future__ import annotations` 下 FastMCP 用
+  `inspect.signature(eval_str=True)` 求值，函数内局部名不可见）；`max_age_seconds` / `offset` / `max_chars` 的约束
+  （`ge` / `strict`）保持不变。行为与参数校验零变化。
+- 测试：`tests/test_grok_registry_and_mcp_contract.py` 新增 `test_every_tool_parameter_documents_itself`（每个工具与每个参数
+  都必须有说明，`from_date` 含 `YYYY-MM-DD`，`strategy` 含 `verify`）；MCP 相关测试全部通过；`scripts/check_sync.sh`
+  （openclaw 运行时 31 个文件）不受影响（`server.py` 不在打包集合内）。
