@@ -3578,7 +3578,10 @@ async def list_tokens(request: Request, _=Depends(verify_admin)):
         stats_by_service.setdefault(token["service"], []).append(token["id"])
     token_stats = {}
     for token_service, token_ids in stats_by_service.items():
-        token_stats.update(db.get_token_usage_stats(token_ids, service=token_service))
+        # 历史遗留的 token service（如旧版 social）不在 usage_logs 的服务过滤集合内：
+        # 这类 Token 只按 token_id 聚合（与 mysearch 通用 Token 同口径），避免 normalize_service 抛 500。
+        stats_service = token_service if token_service in (*db.SUPPORTED_SERVICES, "mysearch") else None
+        token_stats.update(db.get_token_usage_stats(token_ids, service=stats_service))
     for token in tokens:
         token["stats"] = token_stats[token["id"]]
     return {"tokens": tokens}

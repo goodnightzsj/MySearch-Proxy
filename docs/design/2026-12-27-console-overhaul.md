@@ -3757,3 +3757,15 @@ Tavily（pool 模式）、Firecrawl、Exa 三条代理路由各有一份结构�
 - 测试：`tests/test_grok_registry_and_mcp_contract.py` 新增 `test_every_tool_parameter_documents_itself`（每个工具与每个参数
   都必须有说明，`from_date` 含 `YYYY-MM-DD`，`strategy` 含 `verify`）；MCP 相关测试全部通过；`scripts/check_sync.sh`
   （openclaw 运行时 31 个文件）不受影响（`server.py` 不在打包集合内）。
+
+## 248. 第二百二十九轮（2027-01-02）：修复 GET /api/tokens 在遗留 token service 上的 500
+
+- 发现：对 Proxy 全部 GET 端点做非法参数模糊测试（12 个端点 × 31 种异常查询串 = 372 次请求）时，
+  `GET /api/tokens`（不带 `service`）返回 500：`ValueError: unsupported service: social` —— 预览库中存在历史遗留的
+  `tokens.service = 'social'` 行（当前 `create_token` 已不会产生），`list_tokens` 按 token 自身 service 分组调用
+  `get_token_usage_stats(ids, service=token_service)`，而 `normalize_service` 只接受 tavily / firecrawl / exa。
+- 修复：`list_tokens` 仅在 token service 属于 `SUPPORTED_SERVICES` 或 `mysearch` 时传 service 过滤；其它遗留 service
+  传 `None`，只按 `token_id` 聚合（与 mysearch 通用 Token 同口径）。
+- 测试：`tests/test_token_key_update_endpoints.py` 新增 `test_list_tokens_includes_legacy_service_token_without_500`
+  （tavily / mysearch / 遗留 social 三种 Token 的统计与 `?service=tavily` 过滤）；修复后同一 GET 模糊测试 372 请求 0 个 5xx；
+  另对 31 个写操作端点做非法 payload 模糊测试，除设计内的 503（social 模型评测需上游模式）外全部 4xx，无 5xx。

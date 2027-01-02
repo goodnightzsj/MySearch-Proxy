@@ -450,6 +450,7 @@ curl http://localhost:9874/api/keys \
 ```
 
 - `GET /api/tokens`
+  - 列出 Token 与各 Token 统计（管理员鉴权）：可选 `service`（`tavily` / `firecrawl` / `exa` / `mysearch`，非法值返回 400）；不带 `service` 返回全部服务，历史遗留 service（如旧版 `social`）的 Token 只按 `token_id` 聚合统计（与 mysearch 同口径，不按 `usage_logs.service` 过滤），不会因不在支持列表而 500。
 - `POST /api/tokens`
 - `PATCH /api/tokens/{token_id}`
   - 修改 Token 备注名称（管理员鉴权）：请求体 `{"name": "内容团队"}`，去除首尾空白，最长 120 字符（超长返回 400，缺失 `name` 返回 400，Token 不存在返回 404）；空字符串可清空备注，响应 `{"token": ...}`。

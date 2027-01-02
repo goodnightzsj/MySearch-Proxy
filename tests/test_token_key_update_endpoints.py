@@ -45,6 +45,27 @@ class TokenKeyUpdateEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.env.stop()
         self.directory.cleanup()
 
+    async def test_list_tokens_includes_legacy_service_token_without_500(self) -> None:
+        conn = server.db.get_conn()
+        tavily = server.db.create_token("Team A", service="tavily")
+        mysearch = server.db.create_token("Desk", service="mysearch")
+        # 历史遗留的 social token 行（当前 create_token 已不产生），无 service 过滤时不应 500。
+        conn.execute("INSERT INTO tokens (service, token, name) VALUES ('social', 'soc-legacy-1', 'Legacy')")
+        legacy_id = conn.execute("SELECT id FROM tokens WHERE token = 'soc-legacy-1'").fetchone()["id"]
+        server.db.log_usage(tavily["id"], None, "search", 1, 100, service="tavily")
+        server.db.log_usage(mysearch["id"], None, "social/search", 1, 100, service="mysearch")
+        server.db.log_usage(legacy_id, None, "social/search", 1, 100, service="mysearch")
+        response = await self.client.get("/api/tokens", headers=HEADERS)
+        self.assertEqual(response.status_code, 200, response.text)
+        tokens = {row["id"]: row for row in response.json()["tokens"]}
+        self.assertEqual(set(tokens), {tavily["id"], mysearch["id"], legacy_id})
+        self.assertEqual(tokens[tavily["id"]]["stats"]["today_success"], 1)
+        self.assertEqual(tokens[mysearch["id"]]["stats"]["today_success"], 1)
+        self.assertEqual(tokens[legacy_id]["stats"]["today_success"], 1)
+        filtered = await self.client.get("/api/tokens?service=tavily", headers=HEADERS)
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual([row["id"] for row in filtered.json()["tokens"]], [tavily["id"]])
+
     async def test_patch_endpoints_require_admin(self) -> None:
         token = server.db.create_token("A", service="tavily")
         key = server.db.add_key("fc-secret-key-1234567890", "", "firecrawl")
